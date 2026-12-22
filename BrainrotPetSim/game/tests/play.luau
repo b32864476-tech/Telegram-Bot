@@ -92,7 +92,7 @@ local function server(name, ...) local a = { ... }; local out; E.task.spawn(func
 local state: any
 S("ReplicatedStorage").Net.Push.OnClientEvent:Connect(function(n, a) if n == "State" then state = a end end)
 local function go(p, t) hrp = me.Character.HumanoidRootPart; me.Character:PivotTo(CF(p)); E.go(t or 0.8) end
-local function win() local w = gui.Windows for _, c in w:GetChildren() do if c:IsA("Frame") or c:IsA("CanvasGroup") then return c end end return nil end
+local function win() local w = gui.Windows.Full for _, c in w:GetChildren() do if c:IsA("Frame") or c:IsA("CanvasGroup") then return c end end return nil end
 local function near(b) return b.cf.Position + V(9, 3, 0) end
 -- the test looks over the shoulder of the server (to give coins) and of the UI (to open windows)
 local saved: any, ctx: any
@@ -102,12 +102,12 @@ Core.act = function(env, s, ...) saved = s; return realAct(env, s, ...) end
 local Win = E.module(folder.ui.Windows)
 local realInv = Win.Inventory
 Win.Inventory = function(c) ctx = c; return realInv(c) end
-E.fire(E.sig(S("UserInputService"), "InputBegan"), { UserInputType = E.Enum.UserInputType.Keyboard, KeyCode = E.Enum.KeyCode.E }, false)
+press(find("Pets", gui.Hud), "Pets")
 E.go(0.6)
 assert(ctx, "inventory key does not work")
 function E.ctxOpen(n) ctx.open(n) end
 function E.ctxAct(...) local a = { ... }; E.task.spawn(function() ctx.act(table.unpack(a)) end) end
-function E.ctxClose() E.fire(E.sig(S("UserInputService"), "InputBegan"), { UserInputType = E.Enum.UserInputType.Keyboard, KeyCode = E.Enum.KeyCode.E }, false); E.go(0.4) end
+function E.ctxClose() E.fire(E.sig(S("UserInputService"), "InputBegan"), { UserInputType = E.Enum.UserInputType.Gamepad1, KeyCode = E.Enum.KeyCode.ButtonB }, false); E.go(0.4) end
 function E.give(c, g) saved.coins, saved.gems = c, g; server("Setting", "sfx", true) end
 E.ctxClose()
 -- 1. break the first pile by tapping it
@@ -132,6 +132,10 @@ say("coins after codes", state.coins, "gems", state.gems)
 local egg = M.Pets.eggs[1]
 assert(egg, "egg is not on its pedestal")
 go(egg.pos + V(0, 3, 14), 1)
+assert(not win(), "a window opened by itself")
+E.fire(E.sig(S("UserInputService"), "InputBegan"), { UserInputType = E.Enum.UserInputType.Keyboard, KeyCode = E.Enum.KeyCode.E }, false); E.go(0.3)
+assert(not win(), "the E key opens a window")
+press(find("Open Eggs", gui.Hud), "Open Eggs"); E.go(0.5)
 local w = win()
 assert(w, "egg window did not open")
 press(find("100", w), "egg price")

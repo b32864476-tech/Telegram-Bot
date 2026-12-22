@@ -543,8 +543,8 @@ UIS.InputBegan:Connect(function(i, used)
 		tap(p)
 	elseif i.KeyCode == Enum.KeyCode.F or i.KeyCode == Enum.KeyCode.ButtonX then
 		setTarget(nearest(Config.HitRange))
-	elseif i.KeyCode == Enum.KeyCode.E or i.KeyCode == Enum.KeyCode.ButtonB then
-		if win then close() else open("Inventory") end
+	elseif i.KeyCode == Enum.KeyCode.ButtonB and win then -- gamepad: back. Windows open only by the buttons on the screen
+		close()
 	end
 end)
 UIS.TouchTapInWorld:Connect(function(p, used) if not used then tap(p) end end)
@@ -682,7 +682,35 @@ local function findSpots()
 	for _, e in d.eggs do table.insert(spots, { kind = "Egg", win = "Egg", at = O + Vector3.new(e[2], e[3] - 11, e[4]), r = 23, egg = Data.eggs[(World.id - 1) * 4 + e[1]].id }) end
 end
 local inside: any = nil
+-- nothing opens by itself: near a shop, an egg or a portal a button appears
+local GO: { [string]: { any } } = {
+	Shop = { "Open Shop", "Cart", Theme.Red }, Fusion = { "Fusion Lab", "PotionDamage", Theme.Teal }, Upgrades = { "Upgrades", "Bolt", Theme.Blue }, Rebirth = { "Rebirth", "Rebirth", Theme.Pink },
+	Wheel = { "Spin the Wheel", "Wheel", Theme.Purple }, Teleport = { "Travel", "Globe", Theme.Blue }, Egg = { "Open Eggs", "Gift", Theme.Green }, [""] = { "Open Chest", "Chest", Theme.Yellow },
+}
+local goButton: any = nil
+local function offer(at: any)
+	if goButton then goButton:Destroy() end
+	goButton = nil
+	if not at then return end
+	local q = GO[at.win]
+	goButton = Kit.button(q[1], q[3], { Name = "Go", Size = px(330, 82), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -248), TextSize = 32, Icon = q[2], ZIndex = 8, Parent = hudFull }, function()
+		if locked or inside ~= at then return end
+		if at.kind == "Chest" then
+			offer(nil)
+			if act("Daily") then Fx.burst(at.at + Vector3.new(0, 6, 0), Theme.Yellow, 60, 30, 1.6) end
+			return
+		end
+		if at.egg then ctx.ui.egg = at.egg end
+		open(at.win)
+	end)
+	local sc = goButton:FindFirstChildOfClass("UIScale")
+	if sc then
+		sc.Scale = 0.3
+		Fx.tween(sc, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+	end
+end
 local function walkUp(p: Vector3)
+	if goButton then goButton.Visible = win == nil and not locked end
 	local at = nil
 	for _, q in spots do
 		if (Vector3.new(q.at.X, p.Y, q.at.Z) - p).Magnitude < q.r and math.abs(q.at.Y - p.Y) < 16 then at = q break end
@@ -691,17 +719,11 @@ local function walkUp(p: Vector3)
 	local old = inside
 	inside = at
 	if old and win and win.name == old.win and not locked then close() end
-	if not at then return end
-	if at.kind == "Chest" then
-		if s and now() - s.daily >= Config.Daily.wait then
-			act("Daily")
-			Fx.burst(at.at + Vector3.new(0, 6, 0), Theme.Yellow, 60, 30, 1.6)
-		elseif s then
-			note("Daily chest opens in " .. L.clock(Config.Daily.wait - (now() - s.daily)))
-		end
+	if at and at.kind == "Chest" and s and now() - s.daily < Config.Daily.wait then
+		offer(nil)
+		note("Daily chest opens in " .. L.clock(Config.Daily.wait - (now() - s.daily)))
 	else
-		if at.egg then ctx.ui.egg = at.egg end
-		open(at.win)
+		offer(at)
 	end
 end
 

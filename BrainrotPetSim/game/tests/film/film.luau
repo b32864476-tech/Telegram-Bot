@@ -293,9 +293,9 @@ local function piles(zone, near) local out = {}; for _, x in M.World.breaks do i
 local function hud(on) gui.Hud.Enabled = on end
 local function on(name) return not ONLY or ONLY == name end
 local function scene(name, f) if on(name) then R.start(name); f(); R.stop(); F.cam, F.cap, F.cursor = nil, nil, nil end end
-local function closeWin() F.cursor = nil; E.fire(E.sig(S("UserInputService"), "InputBegan"), { UserInputType = E.Enum.UserInputType.Keyboard, KeyCode = E.Enum.KeyCode.E }, false); go(0.35) end
+local function closeWin() F.cursor = nil; E.fire(E.sig(S("UserInputService"), "InputBegan"), { UserInputType = E.Enum.UserInputType.Gamepad1, KeyCode = E.Enum.KeyCode.ButtonB }, false); go(0.35) end
 local function menu(name) return gui.Hud.Hud.Menu:FindFirstChild(name) end
-local function window() for _, c in gui.Windows:GetChildren() do if c:IsA("Frame") then return c end end return nil end
+local function window() for _, c in gui.Windows.Full:GetChildren() do if c:IsA("Frame") then return c end end return nil end
 
 go(60, function() return M.World.progress >= 1 end)
 assert(find("PLAY") or go(5, function() return find("PLAY") ~= nil end), "no welcome")
