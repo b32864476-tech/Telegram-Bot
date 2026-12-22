@@ -5,7 +5,7 @@ local Pack = require(script.Parent.Parent.Shared.Pack)
 local Config = require(script.Parent.Parent.Shared.Config)
 local M = {}
 export type Item = { part: BasePart, offset: Vector3, limb: string?, neon: boolean, rest: Instance? }
-export type Model = { items: { Item }, rig: { any }?, kind: string?, size: Vector3, center: Vector3, view: Vector3?, depth: number?, span: number? }
+export type Model = { items: { Item }, rig: { any }?, kind: string?, size: Vector3, center: Vector3, view: Vector3?, depth: number?, span: number?, floor: { any }? }
 local Assets = RS:WaitForChild("Assets")
 local cache: { [string]: Model } = {}
 local busy: { [string]: { thread } } = {}
@@ -235,7 +235,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 	local yaw = M.Yaw[folder]
 	local a, b = Vector3.one * 1e6, Vector3.one * -1e6
 	for _, g in groups do
-		local shape = Pack.shape(g.layers, if folder == "Pets" or folder == "Eggs" then Pack.STUD elseif folder == "Ground" then M.Field elseif name == "PiggyBank" then 1 elseif wild(name) then 1.05 else 2)
+		local shape = Pack.shape(g.layers, if folder == "Pets" or folder == "Eggs" then Pack.STUD elseif folder == "Ground" then M.Field elseif string.sub(name, 1, 4) == "Cube" then M.Field / 0.75 elseif name == "PiggyBank" then 1 elseif wild(name) then 1.05 else 2)
 		lo, hi = lo:Min(shape.center - shape.size / 2), hi:Max(shape.center + shape.size / 2)
 		if yaw then
 			local turn, tilt = CFrame.Angles(0, yaw, 0), CFrame.Angles(-M.Tilt, 0, 0)
@@ -249,7 +249,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 			local ok, res = pcall(build, shape, if g.neon then Enum.CollisionFidelity.Box else collide or Enum.CollisionFidelity.Box, lift(folder), folder == "Eggs" or folder == "Pets")
 			if ok then
 				part = res
-				local img = if folder == "Ground" then fieldImage() else studImage()
+				local img = if folder == "Ground" or string.sub(name, 1, 4) == "Cube" then fieldImage() else studImage()
 				if img and not g.neon and g.name ~= "Water" then pcall(function() (part :: any).TextureContent = img end) end
 			else
 				if M.built > 0 then -- memory for meshes was full for a moment: once more, later
@@ -284,12 +284,38 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 	end
 	model.size, model.center = hi - lo, (lo + hi) / 2
 	if yaw then model.view, model.depth, model.span = CFrame.Angles(M.Tilt, 0, 0) * ((a + b) / 2), (b.Z - a.Z) / 2, math.max(b.X - a.X, b.Y - a.Y) / 2 end
+	if folder == "Ground" then model.floor = layers end
 	cache[key] = model
 	M.built += 1
 	local w = busy[key]
 	busy[key] = nil
 	for _, th in w do task.spawn(th, model) end
 	return model
+end
+-- colour of the floor under a point, exactly as it is painted there. p: in the coordinates of the world
+function M.floorColor(world: number, p: Vector3): Color3?
+	local best, top = nil :: Color3?, -1e9 -- paths lie a little above the grass: the uppermost layer counts
+	local from = "Ground/W" .. world .. "_"
+	for key, m in cache do
+		if not m.floor or string.sub(key, 1, #from) ~= from then continue end
+		local d, h = p - m.center, m.size / 2
+		if math.abs(d.X) > h.X + 0.1 or math.abs(d.Z) > h.Z + 0.1 then continue end
+		for _, L in m.floor do
+			if L.name == "Neon" or L.name == "Water" or L.name == "Outline" or L.name == "Line" then continue end
+			local V, T = L.verts, L.tris
+			for t = 1, #T, 3 do
+				local a, b, c = V[T[t]], V[T[t + 1]], V[T[t + 2]]
+				local k = (b.Z - c.Z) * (a.X - c.X) + (c.X - b.X) * (a.Z - c.Z)
+				if math.abs(k) < 1e-6 then continue end
+				local u = ((b.Z - c.Z) * (p.X - c.X) + (c.X - b.X) * (p.Z - c.Z)) / k
+				local v = ((c.Z - a.Z) * (p.X - c.X) + (a.X - c.X) * (p.Z - c.Z)) / k
+				if u < -0.001 or v < -0.001 or u + v > 1.001 then continue end
+				local y = u * a.Y + v * b.Y + (1 - u - v) * c.Y
+				if y > top and math.abs(y - p.Y) < 1.6 then best, top = ground(L.colors[L.pal[(t + 2) // 3]]), y end
+			end
+		end
+	end
+	return best
 end
 -- a copy of the model that stands still. returns Model and the list of its parts
 function M.place(m: Model, cf: CFrame, scale: Vector3, parent: Instance?): { BasePart }

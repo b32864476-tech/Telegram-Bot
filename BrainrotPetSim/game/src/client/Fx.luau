@@ -193,13 +193,13 @@ function Fx.burst(at: Vector3, color: Color3, n: number, speed: number, size: nu
 end
 -- flat studs that fly out and fall: breaking things, confetti
 Fx.cube = nil :: BasePart? -- a cube with a square stud on every side, comes from the models
-function Fx.chips(at: Vector3, color: Color3, n: number, speed: number, size: number)
+function Fx.chips(at: Vector3, color: Color3, n: number, speed: number, size: number, exact: boolean?)
 	if Fx.low then n = math.ceil(n / 2) end
 	for _ = 1, n do
 		local p = if Fx.cube then Fx.cube:Clone() else Instance.new("Part") :: BasePart
 		p.Anchored, p.CastShadow = false, false
 		p.Size = Vector3.one * size * (0.5 + math.random() * 0.8)
-		p.Color = color:Lerp(Color3.new(1, 1, 1), math.random() * 0.25)
+		p.Color = if exact then color else color:Lerp(Color3.new(1, 1, 1), math.random() * 0.25)
 		p.Material, p.CanCollide, p.CanQuery, p.CanTouch, p.Massless = Enum.Material.SmoothPlastic, false, false, false, true
 		p.CFrame = CFrame.new(at) * CFrame.Angles(math.random() * 6, math.random() * 6, 0)
 		p.AssemblyLinearVelocity = Vector3.new(math.random() - 0.5, 0.5 + math.random() * 0.6, math.random() - 0.5) * speed
