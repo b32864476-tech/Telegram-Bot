@@ -2,7 +2,6 @@
 -- Opening an egg: the camera flies in, the egg fights back, bursts in two, the pet jumps out. No cuts, everything eases.
 local RunS, Players, Lighting = game:GetService("RunService"), game:GetService("Players"), game:GetService("Lighting")
 local Shared = script.Parent.Parent.Shared
-local Mesh = require(script.Parent.Mesh)
 local Puppet, Fx, Pets = require(script.Parent.Puppet), require(script.Parent.Fx), require(script.Parent.Pets)
 local Kit = require(script.Parent.ui.Kit)
 local Mut = require(Shared.Mutations)

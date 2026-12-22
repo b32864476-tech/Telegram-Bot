@@ -208,7 +208,7 @@ function Fx.loot(gem: boolean, size: number, n: number): BasePart
 	if not from and not gem then p.Shape = Enum.PartType.Cylinder end
 	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
 	p.Material = Enum.Material.SmoothPlastic
-	p.Color = if gem then (if n % 2 == 0 then Color3.fromRGB(255, 84, 190) else Color3.fromRGB(80, 214, 255)) else (if n % 3 == 0 then Color3.fromRGB(255, 228, 110) else Color3.fromRGB(255, 196, 36))
+	p.Color = if gem then (if n % 2 == 0 then Color3.fromRGB(255, 84, 190) else Color3.fromRGB(80, 214, 255)) else (if n % 3 == 0 then Color3.fromRGB(255, 208, 96) else Color3.fromRGB(255, 180, 44))
 	p.Size = if gem then Vector3.new(size, size * 0.84, size) else Vector3.new(size * 0.24, size, size)
 	p.Parent = workspace.CurrentCamera
 	return p
