@@ -55,8 +55,9 @@ return {
 	Settings = { { id = "music", name = "Music" }, { id = "sfx", name = "Sounds" }, { id = "fast", name = "Low Graphics" }, { id = "others", name = "Show Other Pets" }, { id = "auto", name = "Auto Farm" }, { id = "skip", name = "Short Egg Animation" } },
 	Boards = { { id = "Coins", name = "MOST COINS" }, { id = "Power", name = "STRONGEST TEAM" }, { id = "Rebirths", name = "MOST REBIRTHS" }, { id = "Donated", name = "TOP SUPPORTERS" } },
 	-- your uploaded audio ids (files are in /audio). 0 = silent
-	Music = { Hub = 0, Meadow = 0, Beach = 0, Arcade = 0, Lava = 0 } :: { [string]: number },
-	Sounds = { click = 0, coin = 0, hit = 0, crack = 0, reveal = 0, rare = 0, buy = 0, error = 0 } :: { [string]: number },
+	-- one track for a whole world (W1..W5), or for one zone of all worlds (Hub, Meadow...), or for one zone of one world (W2Hub, W4Lava...)
+	Music = { W1 = 0, W2 = 0, W3 = 0, W4 = 0, W5 = 0, Hub = 0, Meadow = 0, Beach = 0, Arcade = 0, Lava = 0 } :: { [string]: number },
+	Sounds = { click = 0, coin = 0, hit = 0, crack = 0, reveal = 0, rare = 0, buy = 0, error = 0, crit = 0, whoosh = 0, boom = 0, splash = 0, jump = 0, chime = 0, tick = 0, ice = 0 } :: { [string]: number },
 	-- uploaded stud textures (out/FloorTile.png). 0 = plain colour
 	FloorTexture = 0,
 }

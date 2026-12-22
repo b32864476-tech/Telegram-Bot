@@ -73,15 +73,16 @@ local current = ""
 local NAMES = { "Meadow", "Beach", "Arcade", "Lava" }
 function Fx.zoneMusic(world: number, zone: number)
 	local base = if zone == 0 then "Hub" else NAMES[zone]
-	local key = if Config.Music["W" .. world .. base] then "W" .. world .. base else base
+	local key = base
+	for _, k in { "W" .. world .. base, "W" .. world } do
+		if (Config.Music[k] or 0) ~= 0 then key = k; break end
+	end
 	if key == current then return end
 	current = key
 	local id = Config.Music[key] or 0
 	if id ~= 0 and not tracks[key] then
 		local s = Instance.new("Sound")
 		s.Name, s.SoundId, s.Looped, s.Volume, s.Parent = key, "rbxassetid://" .. id, true, 0, SS
-		-- every world plays the same calm themes in its own mood
-		s.PlaybackSpeed = 1
 		s:Play()
 		tracks[key] = s
 	end
