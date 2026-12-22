@@ -54,6 +54,29 @@ for i, m in { "You got 2.4K coins!", "You got 250 gems!" } do
 	local w = E.load("src/shared/Config").Wheel[if i == 1 then 1 else 8]
 	out["Reward" .. i] = dump(E.load("src/client/ui/Reward").build("YOU WON!", w.icon, m, E.load("src/shared/Theme").Wheel[if i == 1 then 1 else 8], function() end).root)
 end
+do -- signs of the map; in the game their letters fit by themselves, here the size is counted
+	local G, R = E.load("src/client/ui/Sign"), E.load("src/shared/Theme").Rarity
+	local new = E.load("src/client/ui/Kit").new
+	local all = new("Frame", { Size = roblox.UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
+	local y = 30
+	for i, x in { { G.egg(new("Frame", {}), "Stud Meadow Egg", "100", "Volpino Lampadino", R.Legendary), 680, 256 }, { G.pet(new("Frame", {}), "Cagnolino Burritolo", "Epic", "+23% better egg luck in Stud Island"), 600, 200 }, { new("Frame", {}), 480, 138 } } do
+		local f = new("Frame", { Name = "Sign", BackgroundTransparency = 1, Size = roblox.UDim2.fromOffset(x[2], x[3]), Position = roblox.UDim2.fromOffset(460, y), Parent = all })
+		if i == 3 then G.price({ f = f, w = 480, h = 138 }, 10, 10, 460, 118, "6.3K") else for _, c in x[1]:GetChildren() do c.Parent = f end end
+		y += x[3] + 24
+		local function walk(o, w, h)
+			for _, c in o:GetChildren() do
+				if c:IsA("GuiObject") then
+					local cw, ch = c.Size.X.Scale * w, c.Size.Y.Scale * h
+					if c:IsA("TextLabel") then c.TextSize = math.min(ch * 0.82, cw / (#c.Text * 0.6)) end
+					walk(c, cw, ch)
+				elseif c:IsA("UICorner") then c.CornerRadius = roblox.UDim.new(0, c.CornerRadius.Scale * math.min(w, h))
+				elseif c:IsA("UIStroke") then c.Thickness = if o:IsA("TextLabel") then o.TextSize * 0.085 elseif o.Name == "Rim" then 4 else 7 end
+			end
+		end
+		walk(f, x[2], x[3])
+	end
+	out.Signs = dump(all)
+end
 do
 	local q = E.load("src/client/ui/Quest")
 	local b = q.build()

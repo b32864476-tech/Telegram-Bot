@@ -314,6 +314,7 @@ function Methods.Stop(o) if raw[o].class ~= "AnimationTrack" then return end raw
 function Methods.AdjustSpeed(o, v) raw[o].p.Speed = v end
 M.tracks = {} :: any
 function Methods.GetState(h) return if h.FloorMaterial == Enum.Material.Air then Enum.HumanoidStateType.Freefall else Enum.HumanoidStateType.Running end
+function Methods.FindFirstAncestor(o, n) local a = raw[o].parent; while a do if raw[a].p.Name == n or a.Name == n then return a end a = raw[a].parent end return nil end
 function Methods.GetScale(o) return raw[o].scale or 1 end
 function Methods.ScaleTo(o, k)
 	local q = k / (raw[o].scale or 1); raw[o].scale = k

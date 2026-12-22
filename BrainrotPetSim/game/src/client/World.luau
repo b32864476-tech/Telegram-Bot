@@ -2,6 +2,7 @@
 -- Builds one world out of data: ground, collisions, props, breakables, signs, moving parts.
 local RS = game:GetService("ReplicatedStorage")
 local Shared = script.Parent.Parent.Shared
+local Sign = require(script.Parent.ui.Sign)
 local Mesh, Fx = require(script.Parent.Mesh), require(script.Parent.Fx)
 local Config, L, Places, Theme = require(Shared.Config), require(Shared.Logic), require(Shared.Places), require(Shared.Theme)
 local W = {}
@@ -249,8 +250,14 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 				wall.Color = color
 				local name, cost = sign(kind, cf, sc)
 				name.Text = string.upper(zone.name)
-				local _, price = label(F, cf * CFrame.new(0, 9 * sc.Y, 1) * CFrame.Angles(0, math.pi, 0), "", 4 * sc.Y, Color3.fromRGB(255, 218, 84), 24 * sc.X)
-				W.gates[z] = { cf = cf, wall = wall, price = price, cost = cost, name = name, zone = z }
+				-- the price hangs in the gate until it is open
+				local held = solid(Vector3.new(16, 4.6, 0.05) * sc, cf * CFrame.new(0, 9 * sc.Y, 1) * CFrame.Angles(0, math.pi, 0))
+				held.CanCollide = false
+				local pg = Instance.new("SurfaceGui")
+				pg.Face, pg.SizingMode, pg.PixelsPerStud, pg.LightInfluence, pg.MaxDistance, pg.ZIndexBehavior = Enum.NormalId.Front, Enum.SurfaceGuiSizingMode.PixelsPerStud, 30, 0, 420, Enum.ZIndexBehavior.Sibling
+				local plate, price = Sign.price({ f = pg, w = 480, h = 138 }, 10, 10, 460, 118, "")
+				pg.Parent = held
+				W.gates[z] = { cf = cf, wall = wall, price = price, cost = cost, name = name, zone = z, plate = plate.f }
 			elseif kind == "Board" then
 				local bi = index[i]
 				local info = Config.Boards[bi]

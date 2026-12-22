@@ -224,7 +224,7 @@ local function refreshHud()
 		local open = s.unlocked[World.id .. "" .. z] == true
 		g.wall.Transparency = if open then 1 else 0.35
 		local price = L.zonePrice(World.id, z)
-		g.price.Text = if open then "" else L.fmt(price)
+		g.plate.Visible, g.price.Text = not open, L.fmt(price)
 		g.cost.Text = if open then "OPEN" else L.fmt(price) .. " COINS"
 	end
 end
@@ -663,7 +663,7 @@ local function drawBoards()
 		for i = 1, 6 do
 			local r = (boards[id] or {})[i]
 			local y = (i - 1) / 6
-			Kit.new("TextLabel", { BackgroundTransparency = 1, Font = Theme.Font, TextScaled = true, Text = "#" .. i .. "  " .. (if r then r.name else "---"), TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromScale(0.64, 0.1), Position = UDim2.fromScale(0.05, y + 0.035), Parent = g }, { Kit.stroke(2, nil, true) })
+			Kit.new("TextLabel", { BackgroundTransparency = 1, Font = Theme.Font, TextScaled = true, Text = "#" .. i .. "  " .. (if r then r.name else "Nobody yet"), TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromScale(0.64, 0.1), Position = UDim2.fromScale(0.05, y + 0.035), Parent = g }, { Kit.stroke(2, nil, true) })
 			if r then Kit.new("TextLabel", { BackgroundTransparency = 1, Font = Theme.Font, TextScaled = true, Text = L.fmt(r.value), TextColor3 = Color3.fromRGB(255, 226, 60), TextXAlignment = Enum.TextXAlignment.Right, Size = UDim2.fromScale(0.26, 0.1), Position = UDim2.fromScale(0.69, y + 0.035), Parent = g }, { Kit.stroke(2, nil, true) }) end
 		end
 	end

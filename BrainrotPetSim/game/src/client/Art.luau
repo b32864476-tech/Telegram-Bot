@@ -65,6 +65,7 @@ local function show(v: ImageLabel)
 	end
 	fit()
 	v:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	v.AncestryChanged:Connect(fit)
 end
 function M.load()
 	local head, pixels = unpackSheet()
@@ -135,7 +136,13 @@ function M.studs(v: ImageLabel)
 	v.ImageContent = c
 	local want = v:GetAttribute("Studs") :: number
 	local function fit()
+		local nx, ny = v:GetAttribute("Nx") :: number?, v:GetAttribute("Ny") :: number?
+		if nx and ny then v.TileSize = UDim2.fromScale(1 / nx, 1 / ny) return end
+		-- the interface, the windows and the top layer have different scales
 		local size, scale = v.AbsoluteSize, M.scale
+		local full = v:FindFirstAncestor("Full")
+		local by = full and full:FindFirstChildOfClass("UIScale")
+		if by then scale = by.Scale end
 		if size.X > 0 and size.Y > 0 then
 			v.TileSize = UDim2.fromScale(1 / math.max(math.round(size.X / scale / want), 1), 1 / math.max(math.round(size.Y / scale / want), 1))
 		end
