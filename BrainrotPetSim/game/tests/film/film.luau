@@ -176,7 +176,7 @@ local function click(b, after)
 	E.fire(E.sig(b, "Activated"))
 	go(after or 1)
 end
-local function cap(big, small, top) F.cap = if big then { big, small or "", top == true } else nil end
+local function cap(big, small, top) F.cap = if big and not process.env.NOCAP then { big, small or "", top == true } else nil end
 -- curve through points
 local function spline(P, k)
 	local n = #P
