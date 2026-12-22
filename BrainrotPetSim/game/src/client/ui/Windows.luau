@@ -300,24 +300,24 @@ end
 function W.Wheel(ctx)
 	local s = ctx.s
 	local w = Kit.window("LUCKY WHEEL", "Wheel", T.Purple, 720, 560)
-	local cols = { T.Red, T.Blue, T.Yellow, T.Green, T.Purple, T.Teal, T.Orange, T.Pink }
-	local disc = new("Frame", { Name = "Disc", BackgroundTransparency = 1, Size = px(420, 420), Position = px(6, 16), Rotation = ctx.ui.wheel or 0, Parent = w.body })
-	block(T.Ink, { Size = sc(1, 1), Radius = 210, Stroke = 6, Parent = disc })
+	-- the disc turns, the golden ring, the star and the arrow stay
+	local disc = new("Frame", { Name = "Disc", BackgroundTransparency = 1, Size = px(436, 436), Position = px(4, 18), Rotation = ctx.ui.wheel or 0, Parent = w.body }, { icon("WheelDisc", { ZIndex = 1 }) })
 	for i, p in Config.Wheel do
 		local a = math.rad((i - 1) * 45 - 90)
-		block(cols[i], { Size = px(112, 112), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(210 + math.cos(a) * 142, 210 + math.sin(a) * 142), Radius = 56, Stroke = 4, ZIndex = 2, Rotation = (i - 1) * 45, Parent = disc }, { icon(p.icon, { Size = px(54, 54), Position = px(29, 12), ZIndex = 3 }), text(p.text, 16, { Position = px(-4, 74), Size = px(120, 22), ZIndex = 3 }) })
+		new("Frame", { BackgroundTransparency = 1, Size = px(110, 100), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(218 + math.cos(a) * 128, 218 + math.sin(a) * 128), ZIndex = 2, Rotation = (i - 1) * 45, Parent = disc }, { text(p.text, Kit.fit(p.text, 18, 108), { Position = px(-6, 3), Size = px(122, 22), ZIndex = 3 }), icon(p.icon, { Size = px(62, 62), Position = px(24, 28), ZIndex = 3 }) })
 	end
-	block(T.Yellow, { Size = px(96, 96), Position = px(162, 162), Radius = 48, Stroke = 5, ZIndex = 3, Parent = disc }, { icon("Rebirth", { Size = px(70, 70), Position = px(13, 13), ZIndex = 4 }) })
-	block(T.Red, { Name = "Pointer", Size = px(30, 44), Position = px(201, -2), Radius = 8, Stroke = 4, ZIndex = 5, Parent = w.body })
+	icon("WheelRing", { Size = px(436, 436), Position = px(4, 18), ZIndex = 4, Parent = w.body })
+	icon("Rebirth", { Size = px(66, 66), Position = px(189, 202), ZIndex = 5, Parent = w.body })
+	icon("WheelArrow", { Name = "Pointer", Size = px(80, 95), Position = px(182, -24), ZIndex = 6, Parent = w.body })
 	local free = ctx.now - s.spin >= Config.WheelWait
-	text("One free spin", 25, { Position = px(446, 60), Size = px(236, 30), Parent = w.body })
-	text("every day", 25, { Position = px(446, 90), Size = px(236, 30), Parent = w.body })
-	text(if free then "Ready now!" else "Next in " .. L.clock(Config.WheelWait - (ctx.now - s.spin)), 20, { Position = px(446, 128), Size = px(236, 28), TextColor3 = if free then Color3.fromRGB(130, 255, 140) else T.Dim, Parent = w.body })
-	button("Free Spin", if free then T.Green else T.Grey, { Size = px(222, 66), Position = px(454, 176), TextSize = 28, Parent = w.body }, function() ctx.act("Spin", false) end)
-	button(tostring(Config.WheelCost), T.Blue, { Size = px(222, 60), Position = px(454, 256), Icon = "Gem", TextSize = 26, Parent = w.body }, function() ctx.act("Spin", true) end)
+	text("One free spin", 25, { Position = px(454, 84), Size = px(228, 30), Parent = w.body })
+	text("every day", 25, { Position = px(454, 114), Size = px(228, 30), Parent = w.body })
+	text(if free then "Ready now!" else "Next in " .. L.clock(Config.WheelWait - (ctx.now - s.spin)), 20, { Position = px(454, 152), Size = px(228, 28), TextColor3 = if free then Color3.fromRGB(130, 255, 140) else T.Dim, Parent = w.body })
+	button("Free Spin", if free then T.Green else T.Grey, { Size = px(222, 70), Position = px(457, 198), TextSize = 28, Parent = w.body }, function() ctx.act("Spin", false) end)
+	button(tostring(Config.WheelCost), T.Blue, { Size = px(222, 66), Position = px(457, 284), Icon = "Gem", TextSize = 26, Parent = w.body }, function() ctx.act("Spin", true) end)
 	local sum = 0
 	for _, p in Config.Wheel do sum += p.w end
-	text("Best prize: 250 gems, " .. string.format("%.0f%%", 100 * Config.Wheel[8].w / sum), 17, { Position = px(446, 328), Size = px(236, 24), TextColor3 = T.Dim, Parent = w.body })
+	text("Best prize: 250 gems, " .. string.format("%.0f%%", 100 * Config.Wheel[8].w / sum), 17, { Position = px(454, 364), Size = px(228, 24), TextColor3 = T.Dim, Parent = w.body })
 	return w
 end
 

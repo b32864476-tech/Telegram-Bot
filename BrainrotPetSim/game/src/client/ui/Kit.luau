@@ -55,7 +55,7 @@ function Kit.fit(t: string, size: number, width: number): number
 end
 function Kit.text(text: string, size: number, props: Props?): any
 	local p: Props = { Text = text, TextSize = size, FontFace = T.Face, TextColor3 = T.Text, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, size + 6), TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center }
-	local outline = math.clamp(size / 7.5, 1.6, 5)
+	local outline = math.clamp(size / 11, 1.4, 4)
 	for k, v in props or {} do
 		if k == "Outline" then outline = v else p[k] = v end
 	end

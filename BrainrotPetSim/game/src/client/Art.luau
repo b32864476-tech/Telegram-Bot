@@ -11,6 +11,21 @@ type Head = { w: number, h: number, p: number, cols: number, cell: number, names
 local place: { [string]: Vector2 }, small: { [string]: Vector2 } = {}, {}
 local cell, content = 170, nil :: any
 local waiting: { ImageLabel } = {}
+-- pictures of the lucky wheel: see Shared/Disc
+local Disc, Theme = require(script.Parent.Parent.Shared.Disc), require(script.Parent.Parent.Shared.Theme)
+local big: { [string]: any } = {}
+local function wheel(name: string): any
+	if big[name] == nil then
+		big[name] = false
+		local ok, res = pcall(function()
+			local img = AssetService:CreateEditableImage({ Size = Disc.Size[name] })
+			img:WritePixelsBuffer(Vector2.zero, Disc.Size[name], Disc.draw(name, Theme.Wheel, task.wait))
+			return Content.fromObject(img)
+		end)
+		if ok then big[name] = res end
+	end
+	return big[name]
+end
 
 local function unpackSheet(): (Head, buffer)
 	local folder = RS:WaitForChild("Assets"):WaitForChild("Sheet")
@@ -72,8 +87,14 @@ function M.load()
 	end
 	for _, v in waiting do show(v) end
 	table.clear(waiting)
+	for name in Disc.Size do wheel(name) end
 end
 function M.draw(v: ImageLabel)
+	local name = v:GetAttribute("Icon") :: string
+	if Disc.Size[name] then
+		if big[name] then v.ImageContent = big[name] end
+		return
+	end
 	if content then show(v) else table.insert(waiting, v) end
 end
 

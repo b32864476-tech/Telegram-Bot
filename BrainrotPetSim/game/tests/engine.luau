@@ -91,7 +91,7 @@ local function new(name: string, force: boolean?): any
 	raw[o] = { class = name, c = c, p = { Name = name }, kids = {}, sig = {}, attr = {} }
 	return o
 end
-M.new = new
+M.new, M.raw = new, raw
 local function sig(o: any, k: string): any
 	local r = raw[o]
 	r.sig[k] = r.sig[k] or signal()
@@ -156,6 +156,7 @@ local function setParent(o: any, to: any)
 		if w and w[r.p.Name] then for _, th in w[r.p.Name] do at(M.now, th, o) end; w[r.p.Name] = nil end
 		fire(sig(to, "ChildAdded"), o)
 	end
+	if M.rec then M.rec.struct(o) end
 end
 I.__newindex = function(o, k, v)
 	local r = raw[o]
@@ -166,8 +167,9 @@ I.__newindex = function(o, k, v)
 	if k == "Parent" then if v ~= nil and not isInst(v) then error("bad Parent " .. tostring(v), 2) end setParent(o, v) return end
 	check(r, k, m, v)
 	if k == "WorldPosition" then k = "Position" end
-	if k == "Position" and r.c.supers.BasePart then local c = r.p.CFrame or DEF.CFrame; r.p.CFrame = c.Rotation + v return end
+	if k == "Position" and r.c.supers.BasePart then local c = r.p.CFrame or DEF.CFrame; r.p.CFrame = c.Rotation + v if M.rec then M.rec.prop(o, "CFrame") end return end
 	r.p[k] = v
+	if M.rec then M.rec.prop(o, k) end
 	local s = r.sig["*" .. k]
 	if s then fire(s) end
 end
@@ -176,7 +178,13 @@ function Methods.Destroy(o) local r = raw[o]; if r.dead then return end; setPare
 function Methods.ClearAllChildren(o) for _, c in table.clone(raw[o].kids) do Methods.Destroy(c) end end
 function Methods.GetChildren(o) return table.clone(raw[o].kids) end
 function Methods.GetDescendants(o) local out = {}; local function go(x) for _, c in raw[x].kids do table.insert(out, c); go(c) end end; go(o); return out end
-function Methods.FindFirstChild(o, k) assert(type(k) == "string"); return child(o, k) end
+function Methods.FindFirstChild(o, k, deep)
+	assert(type(k) == "string")
+	local c = child(o, k)
+	if c or not deep then return c end
+	for _, x in raw[o].kids do c = Methods.FindFirstChild(x, k, true); if c then return c end end
+	return nil
+end
 function Methods.FindFirstChildOfClass(o, k) assert(API.c[k], k); for _, c in raw[o].kids do if raw[c].class == k then return c end end return nil end
 function Methods.WaitForChild(o, k, t)
 	local c = child(o, k)
@@ -193,13 +201,13 @@ end
 function Methods.IsA(o, k) assert(API.c[k], "no class " .. k); return raw[o].c.supers[k] == true end
 function Methods.GetFullName(o) local s = raw[o].p.Name; local p = raw[o].parent; while p do s = raw[p].p.Name .. "." .. s; p = raw[p].parent end return s end
 function Methods.Clone(o) local r = raw[o]; local n = new(r.class, true); for k, v in r.p do raw[n].p[k] = v end; for _, c in r.kids do Methods.Clone(c).Parent = n end return n end
-function Methods.SetAttribute(o, k, v) raw[o].attr[k] = v end
+function Methods.SetAttribute(o, k, v) raw[o].attr[k] = v; if M.rec then M.rec.prop(o, "Attr") end end
 function Methods.GetAttribute(o, k) return raw[o].attr[k] end
 function Methods.GetPropertyChangedSignal(o, k) assert(raw[o].c.members[k], k); return sig(o, "*" .. k) end
 function Methods.GetPivot(o) local r = raw[o]; if r.c.supers.BasePart then return o.CFrame end; local h = child(o, "HumanoidRootPart"); return if h then h.CFrame else DEF.CFrame end
 function Methods.PivotTo(o, cf) local h = child(o, "HumanoidRootPart"); local d = cf * h.CFrame:Inverse(); for _, p in raw[o].kids do if raw[p].c.supers.BasePart then p.CFrame = d * p.CFrame end end end
-Methods["Sound.Play"] = function(o) M.sounds += 1; task.delay(1.5, function() if not raw[o].dead then fire(sig(o, "Ended"), "") end end) end
-function Methods.Emit(_, n) assert(type(n) == "number") end
+Methods["Sound.Play"] = function(o) M.sounds += 1; if M.rec then M.rec.sound(o) end task.delay(1.5, function() if not raw[o].dead then fire(sig(o, "Ended"), "") end end) end
+function Methods.Emit(o, n) assert(type(n) == "number"); if M.rec then M.rec.emit(o, n) end end
 M.root = new("DataModel", true)
 raw[M.root].p.Name = "Game"
 raw[M.root].p.JobId = "job1"
@@ -225,10 +233,10 @@ function Methods.Create(_, o, inf, props)
 	local r = raw[o]
 	for k, v in props do local m = r.c.members[k] or error("TweenService:Create no property named '" .. k .. "' for object '" .. r.p.Name .. "'", 2); check(r, k, m, v) end
 	local t = new("Tween", true)
-	raw[t].run = { o = o, props = props, t = inf.Time }
+	raw[t].run = { o = o, props = props, t = inf.Time, style = inf.Style, dir = inf.Dir }
 	return t
 end
-Methods["Tween.Play"] = function(t) local x = raw[t].run; task.delay(x.t, function() if not raw[x.o].dead then for k, v in x.props do x.o[k] = v end end fire(sig(t, "Completed")) end) end
+Methods["Tween.Play"] = function(t) local x = raw[t].run; if M.rec then M.rec.tween(t, x) return end task.delay(x.t, function() if not raw[x.o].dead then for k, v in x.props do x.o[k] = v end end fire(sig(t, "Completed")) end) end
 function Methods.AddItem(_, o, t) assert(isInst(o)); task.delay(t or 10, function() Methods.Destroy(o) end) end
 function Methods.JSONDecode(_, s) return serde.decode("json", s) end
 local gid = 0
@@ -241,18 +249,18 @@ function Methods.ViewportPointToRay(c, x, y) return { Origin = c.CFrame.Position
 function Methods.BulkMoveTo(_, parts, frames, mode)
 	assert(#parts == #frames, "BulkMoveTo sizes " .. #parts .. " " .. #frames); assert(kindOf(mode) == "EnumItem")
 	M.moved = #parts
-	for i, p in parts do if not isInst(p) then error("BulkMoveTo part") end local c = frames[i]; if c.X ~= c.X then error("BulkMoveTo NaN") end raw[p].p.CFrame = c end
+	for i, p in parts do if not isInst(p) then error("BulkMoveTo part") end local c = frames[i]; if c.X ~= c.X then error("BulkMoveTo NaN") end raw[p].p.CFrame = c; if M.rec then M.rec.prop(p, "CFrame") end end
 end
 function Methods.Raycast(_, from, dir, params) return M.ray and M.ray(from, dir) or nil end
 -- meshes
 function Methods.CreateEditableMesh() M.meshes += 1; return new("EditableMesh", true) end
 function Methods.CreateEditableImage(_, o) assert(kindOf(o.Size) == "Vector2"); return new("EditableImage", true) end
-function Methods.BatchAdd(_, a, list, alpha) assert(kindOf(a) == "EnumItem" and a.EnumType == "MeshAttribute"); assert(#list > 0, "empty batch"); local out = table.create(#list); for i = 1, #list do out[i] = i end return out end
+function Methods.BatchAdd(em, a, list, alpha) if a.Name == "Vertex" then local lo, hi = list[1], list[1]; for _, v in list do lo, hi = lo:Min(v), hi:Max(v) end; raw[em].size = hi - lo end assert(kindOf(a) == "EnumItem" and a.EnumType == "MeshAttribute"); assert(#list > 0, "empty batch"); local out = table.create(#list); for i = 1, #list do out[i] = i end return out end
 function Methods.AddColor(_, c, a) assert(kindOf(c) == "Color3" and type(a) == "number"); return 1 end
 function Methods.BatchSetFaceAttributes(_, f, ids) assert(#f == #ids, "faces " .. #f .. " ids " .. #ids); for _, t in ids do assert(t[1] and t[2] and t[3], "missing id") end end
 function Methods.WritePixelsBuffer(_, at, size, b) assert(buffer.len(b) >= size.X * size.Y * 4, "pixels do not fill the picture"); end
 function Methods.CreateDataModelContentAsync(_, c) assert(kindOf(c) == "Content"); return Enum.CreateContentResult.Success, c end
-function Methods.CreateMeshPartAsync(_, c, o) assert(kindOf(c) == "Content"); for k, v in o do assert(k == "CollisionFidelity" or k == "RenderFidelity" or k == "FluidFidelity"); assert(kindOf(v) == "EnumItem" and v.EnumType == k) end return new("MeshPart", true) end
+function Methods.CreateMeshPartAsync(_, c, o) assert(kindOf(c) == "Content"); for k, v in o do assert(k == "CollisionFidelity" or k == "RenderFidelity" or k == "FluidFidelity"); assert(kindOf(v) == "EnumItem" and v.EnumType == k) end local p = new("MeshPart", true); raw[p].p.Size = raw[c.Object].size; return p end
 -- data stores
 M.stores = {}
 local function store(kind) return function(_, n) local s = new(kind, true); M.stores[n] = M.stores[n] or {}; raw[s].name = n; return s end end
@@ -319,9 +327,19 @@ function Methods.FireServer(r, ...) local a, n = { ... }, select("#", ...); task
 -- ---------- running scripts ----------
 local G: any = {}
 for k, v in roblox :: any do G[k] = v end
+-- CFrame.lookAt of Lune is wrong (its matrix is turned over), so it is built here the way Roblox does it
+local function lookAt(at, to, up)
+	local back = (at - to).Unit
+	local right = (up or roblox.Vector3.yAxis):Cross(back)
+	if right.Magnitude < 1e-5 then right = (if math.abs(back.Y) > 0.9 then roblox.Vector3.xAxis else roblox.Vector3.yAxis):Cross(back) end
+	right = right.Unit
+	return roblox.CFrame.fromMatrix(at, right, back:Cross(right), back)
+end
+M.lookAt = lookAt
+G.CFrame = setmetatable({ lookAt = lookAt }, { __index = roblox.CFrame })
 G.Enum, G.game, G.workspace, G.task, G.typeof = Enum, M.root, M.workspace, task, kindOf
 G.Instance = { new = function(n, p) local o = new(n); if p then o.Parent = p end return o end }
-G.TweenInfo = { new = function(t, s, d) assert(type(t) == "number" and t == t); if s then assert(s.EnumType == "EasingStyle") end; if d then assert(d.EnumType == "EasingDirection") end return { __type = "TweenInfo", Time = t } end }
+G.TweenInfo = { new = function(t, s, d) assert(type(t) == "number" and t == t); if s then assert(s.EnumType == "EasingStyle") end; if d then assert(d.EnumType == "EasingDirection") end return { __type = "TweenInfo", Time = t, Style = if s then s.Name else "Quad", Dir = if d then d.Name else "Out" } end }
 G.RaycastParams = { new = function() return setmetatable({}, { __newindex = function(t, k, v) assert(k == "FilterType" or k == "FilterDescendantsInstances" or k == "IgnoreWater" or k == "RespectCanCollide", k .. " is not in RaycastParams"); rawset(t, k, v) end }) end }
 G.Content = { fromObject = function(o) assert(isInst(o)); return { __type = "Content", Object = o } end }
 G.Font = { new = function(f, w) assert(type(f) == "string" and w.EnumType == "FontWeight"); return { __type = "Font", Family = f, Weight = w } end }

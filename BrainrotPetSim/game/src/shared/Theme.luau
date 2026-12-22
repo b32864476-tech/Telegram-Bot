@@ -2,7 +2,7 @@
 -- Colours and fonts of the whole interface. Font: letters on the map. Face: letters of the windows and buttons.
 return {
 	Font = Enum.Font.FredokaOne,
-	Face = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy),
+	Face = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.ExtraBold),
 	Ink = Color3.fromRGB(11, 12, 18),
 	Panel = Color3.fromRGB(30, 36, 54),
 	Panel2 = Color3.fromRGB(41, 49, 73),
@@ -18,6 +18,7 @@ return {
 	Pink = Color3.fromRGB(255, 70, 158),
 	Teal = Color3.fromRGB(10, 196, 190),
 	Grey = Color3.fromRGB(122, 134, 168),
+	Wheel = { Color3.fromRGB(255, 56, 60), Color3.fromRGB(30, 136, 255), Color3.fromRGB(255, 170, 14), Color3.fromRGB(64, 200, 40), Color3.fromRGB(150, 70, 255), Color3.fromRGB(10, 188, 190), Color3.fromRGB(255, 120, 20), Color3.fromRGB(255, 70, 158) },
 	Rarity = {
 		Common = Color3.fromRGB(150, 164, 196),
 		Uncommon = Color3.fromRGB(74, 214, 38),

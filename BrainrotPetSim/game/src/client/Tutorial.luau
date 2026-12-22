@@ -13,14 +13,15 @@ local smooth = Fx.smooth
 
 -- ---------- welcome ----------
 -- straight letters that drop in one after another
+local WIDE: { [string]: number } = { B = 0.769, R = 0.74, A = 0.786, I = 0.339, N = 0.806, O = 0.846, T = 0.635, P = 0.737, E = 0.672, S = 0.647, M = 0.954, U = 0.786, L = 0.61, [" "] = 0.29 } -- real widths of the letters, so that they never touch
 function T.logo(parent: GuiObject, words: { { any } }): { any }
 	local all = {}
 	for row, w in words do
-		local line = Kit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, w[2] * 1.15), Position = UDim2.fromOffset(0, w[4]), ZIndex = 41, Parent = parent }, { Kit.list(-2, true, Enum.HorizontalAlignment.Center) })
+		local line = Kit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, w[2] * 1.15), Position = UDim2.fromOffset(0, w[4]), ZIndex = 41, Parent = parent }, { Kit.list(0, true, Enum.HorizontalAlignment.Center) })
 		for i = 1, #w[1] do
 			local ch = string.sub(w[1], i, i)
-			local box = Kit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(if ch == " " then w[2] * 0.3 elseif ch == "I" then w[2] * 0.36 elseif ch == "M" then w[2] * 0.9 else w[2] * 0.68, w[2] * 1.15), LayoutOrder = i, ZIndex = 41, Parent = line })
-			local l = Kit.text(ch, w[2], { Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0, -5), TextColor3 = w[3], Outline = w[2] / 11, ZIndex = 42, Parent = box })
+			local box = Kit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(w[2] * ((WIDE[ch] or 0.75) + 0.035), w[2] * 1.15), LayoutOrder = i, ZIndex = 41, Parent = line })
+			local l = Kit.text(ch, w[2], { Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0, -5), TextColor3 = w[3], Outline = w[2] / 20, ZIndex = 42, Parent = box })
 			table.insert(all, { l = l, d = (row - 1) * 0.35 + i * 0.045 })
 		end
 	end

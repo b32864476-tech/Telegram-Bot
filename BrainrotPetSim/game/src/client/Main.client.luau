@@ -84,15 +84,22 @@ local Hud, Windows = require(C.ui.Hud), require(C.ui.Windows) :: { [string]: (an
 -- ---------- messages ----------
 local toastList = Kit.new("Frame", { BackgroundTransparency = 1, Size = px(620, 240), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 156), ZIndex = 30, Parent = topGui }, { Kit.list(8) })
 local toastN = 0
-local function note(text: string, good: boolean?)
+local function note(text: string, good: boolean?, alone: boolean?) -- alone: takes the place of all earlier messages (3, 2, 1)
 	toastN += 1
+	if alone then
+		for _, c in toastList:GetChildren() do if c:IsA("Frame") then c:Destroy() end end
+	end
+	local size = Kit.fit(text, 27, 580)
 	local wrap = Kit.new("Frame", { BackgroundTransparency = 1, Size = px(600, 46), LayoutOrder = toastN, ZIndex = 30, Parent = toastList })
-	local l = Kit.text(text, 27, { Size = UDim2.fromScale(1, 1), TextColor3 = if good == false then Color3.fromRGB(255, 120, 120) elseif good then Color3.fromRGB(140, 255, 150) else Theme.Text, ZIndex = 31, Parent = wrap })
-	local s = Kit.new("UIScale", { Scale = 0.2, Parent = l })
+	-- dark plate: a message never mixes with the text under it
+	local pill = Kit.new("Frame", { BackgroundColor3 = Theme.Ink, BackgroundTransparency = 0.12, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = px(math.clamp(#text * size * 0.62 + 46, 60, 600), 46), ZIndex = 30, Parent = wrap }, { Kit.corner(14) })
+	local l = Kit.text(text, size, { Size = UDim2.fromScale(1, 1), TextColor3 = if good == false then Color3.fromRGB(255, 120, 120) elseif good then Color3.fromRGB(140, 255, 150) else Theme.Text, ZIndex = 31, Parent = pill })
+	local s = Kit.new("UIScale", { Scale = 0.2, Parent = pill })
 	Fx.tween(s, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
-	task.delay(2.4, function()
+	task.delay(if alone then 0.5 else 2.4, function()
 		if not wrap.Parent then return end -- pushed out by newer messages
 		Fx.tween(l, 0.3, { TextTransparency = 1 })
+		Fx.tween(pill, 0.3, { BackgroundTransparency = 1 })
 		Fx.tween(l:FindFirstChildOfClass("UIStroke") :: UIStroke, 0.3, { Transparency = 1 })
 		task.wait(0.32)
 		wrap:Destroy()
@@ -655,7 +662,7 @@ local function cannon(x: any, root: BasePart)
 	local a = root.CFrame
 	Fx.sound("whoosh", 1.5)
 	Fx.run(0.45, function(k) root.CFrame = a:Lerp(mouth, Fx.smooth(k)) + Vector3.new(0, 6 * k * (1 - k) * 4, 0) end)
-	for i = 3, 1, -1 do note(tostring(i)); Fx.sound("tick", 0.6, 1.5); task.wait(0.4) end
+	for i = 3, 1, -1 do note(tostring(i), nil, true); Fx.sound("tick", 0.6, 1.5); task.wait(0.4) end
 	Fx.sound("boom", 1, 1)
 	Fx.shake(1)
 	Fx.burst(mouth.Position, Color3.fromRGB(255, 170, 60), 60, 45, 3)

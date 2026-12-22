@@ -55,6 +55,9 @@ export type Shape = { v: { Vector3 }, n: { Vector3 }, uv: { Vector2 }, c: { Colo
 function M.shape(layers: { Layer }, stud: number): Shape
 	local lo, hi = Vector3.one * 1e6, Vector3.one * -1e6
 	for _, L in layers do lo, hi = lo:Min(L.lo), hi:Max(L.lo + L.size) end
+	-- a perfectly flat piece has zero height and its light breaks (black ground): a tiny hidden triangle below gives it a body
+	local flatY = hi.Y - lo.Y < 0.05
+	if flatY then lo -= Vector3.yAxis end
 	local center = (lo + hi) / 2
 	local S: Shape = { v = {}, n = {}, uv = { Vector2.new(0.02, 0.02) }, c = {}, fv = {}, fn = {}, fu = {}, fc = {}, center = center, size = hi - lo }
 	for _, L in layers do
@@ -129,6 +132,13 @@ function M.shape(layers: { Layer }, stud: number): Shape
 				table.insert(S.fu, f)
 			end
 		end
+	end
+	if flatY then
+		local p, k = layers[1].verts[1] - center, #S.v
+		local low = Vector3.new(p.X, lo.Y - center.Y, p.Z)
+		S.v[k + 1], S.v[k + 2], S.v[k + 3] = low, low + Vector3.new(0.05, 0, 0), low + Vector3.new(0, 0, 0.05)
+		table.insert(S.n, -Vector3.yAxis)
+		table.insert(S.fv, { k + 1, k + 2, k + 3 }); table.insert(S.fn, { #S.n, #S.n, #S.n }); table.insert(S.fu, { 1, 1, 1 }); table.insert(S.fc, { 1, 1, 1 })
 	end
 	return S
 end

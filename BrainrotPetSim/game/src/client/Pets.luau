@@ -159,6 +159,7 @@ local stands: { any } = {}
 function M.info(at: BasePart | Attachment, lines: { { any } }, height: number, wide: number): BillboardGui
 	local g = Instance.new("BillboardGui")
 	g.Size, g.StudsOffsetWorldSpace, g.LightInfluence, g.MaxDistance = UDim2.fromScale(wide, height), Vector3.new(0, 0, 0), 0, 95
+	;(g :: any).DistanceLowerLimit = 34 -- a name right in front of the camera does not cover the screen
 	g.Adornee = at
 	local y = 0
 	for _, l in lines do
@@ -200,11 +201,11 @@ function M.fill(data: any)
 		if World.folder ~= mine then if rig then rig:destroy() end return end
 		if rig then
 			local at = O + Vector3.new(e[2], e[3] - 2.0, e[4])
-			local s = { rig = rig, egg = egg, pos = at, yaw = math.rad(e[5]), seed = e[1] * 7.3, zone = e[1] }
+			local s = { rig = rig, egg = egg, pos = at, yaw = math.rad(e[5]), seed = e[1] * 7.3, zone = e[1], info = nil :: BillboardGui? }
 			table.insert(stands, s)
 			M.eggs[e[1]] = s
 			local a = spot(folder, at + Vector3.new(0, rig.height + 4.6, 0))
-			M.info(a, { { egg.name, Color3.new(1, 1, 1), 0.36 }, { L.fmt(egg.price) .. " coins", Color3.fromRGB(255, 218, 84), 0.36 }, { "Best: " .. L.pet(egg.pets[5].id).name, Theme.Rarity[L.pet(egg.pets[5].id).rarity], 0.28 } }, 5.2, 17)
+			s.info = M.info(a, { { egg.name, Color3.new(1, 1, 1), 0.36 }, { L.fmt(egg.price) .. " coins", Color3.fromRGB(255, 218, 84), 0.36 }, { "Best: " .. L.pet(egg.pets[5].id).name, Theme.Rarity[L.pet(egg.pets[5].id).rarity], 0.28 } }, 5.2, 17)
 			local glow = Instance.new("Attachment")
 			glow.Parent, glow.WorldPosition = workspace.Terrain, at + Vector3.new(0, 1, 0)
 			table.insert(stands, { gone = glow })

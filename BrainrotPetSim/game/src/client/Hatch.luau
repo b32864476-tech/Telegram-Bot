@@ -2,6 +2,7 @@
 -- Opening an egg: the camera flies in, the egg fights back, bursts in two, the pet jumps out. No cuts, everything eases.
 local RunS, Players, Lighting = game:GetService("RunService"), game:GetService("Players"), game:GetService("Lighting")
 local Shared = script.Parent.Parent.Shared
+local Mesh = require(script.Parent.Mesh)
 local Puppet, Fx, Pets = require(script.Parent.Puppet), require(script.Parent.Fx), require(script.Parent.Pets)
 local Kit = require(script.Parent.ui.Kit)
 local L, Theme, Config = require(Shared.Logic), require(Shared.Theme), require(Shared.Config)
@@ -54,7 +55,10 @@ function H.play(eggId: string, got: { { id: string, new: boolean } }, quick: num
 		eggs[i] = { rig = Puppet.new("Eggs", eggId, 1.25, folder), at = at, cf = CFrame.new(at) }
 		halves[i] = Puppet.new("Eggs", eggId .. "_open", 1.25, folder)
 		for _, p in halves[i].parts do p.CFrame = CFrame.new(0, -5000, 0) end
-		pets[i] = { rig = Puppet.new("Pets", g.id, 1.5, folder), at = at, cf = CFrame.new(0, -5000, 0) }
+		-- tall and wide pets are made smaller so that the whole pet is in the frame
+		local m = Mesh.get("Pets", g.id)
+		local fit = if m then math.min(1.5, 5.9 / m.size.Y, (if n > 1 then 7.2 else 11) / m.size.X) else 1.5
+		pets[i] = { rig = Puppet.new("Pets", g.id, fit, folder), at = at, cf = CFrame.new(0, -5000, 0) }
 		for _, p in pets[i].rig.parts do p.CFrame = CFrame.new(0, -5000, 0) end
 	end
 	local dof = Instance.new("DepthOfFieldEffect")
@@ -69,7 +73,7 @@ function H.play(eggId: string, got: { { id: string, new: boolean } }, quick: num
 		bars[i + 1] = b
 	end
 	local flash = Kit.new("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 19, Parent = gui })
-	if stand then stand.off = true; for _, p in stand.rig.parts do p.CFrame = CFrame.new(0, -5000, 0) end end
+	if stand then stand.off = true; stand.info.Enabled = false; for _, p in stand.rig.parts do p.CFrame = CFrame.new(0, -5000, 0) end end
 	cam.CameraType = Enum.CameraType.Scriptable
 	local top = 1
 	for _, g in got do top = math.max(top, RANK[L.pet(g.id).rarity]) end
@@ -190,7 +194,7 @@ function H.play(eggId: string, got: { { id: string, new: boolean } }, quick: num
 	lamp:Destroy()
 	for _, b in bars do b:Destroy() end
 	for _, c in cards do (c.Parent :: any):Destroy() end
-	if stand then stand.off = false end
+	if stand then stand.off = false; stand.info.Enabled = true end
 	Fx.refreshMusic()
 	H.busy = false
 end

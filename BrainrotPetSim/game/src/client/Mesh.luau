@@ -47,12 +47,23 @@ local function vivid(c: Color3): Color3
 	if h > 0.29 and h < 0.43 then h -= 0.05 * math.min(1, (0.43 - h) / 0.04) end -- fresh grass instead of cold green
 	return Color3.fromHSV(h, if s > 0.1 then math.min(1, s * 1.1 + 0.08) else s, v ^ 0.58)
 end
-local function build(shape: any, collide: Enum.CollisionFidelity, map: boolean): MeshPart
+-- pets and eggs are lifted too, so that they are as bright as the world around them; black noses, claws and tyres stay black
+local LIFT = { Pets = { 0.24, 1.35, 0.12 }, Eggs = { 0.45, 1.12, 0.06 } } :: { [string]: { number } }
+local function lift(folder: string): (Color3) -> Color3
+	local q = LIFT[folder]
+	if not q then return vivid end
+	return function(c)
+		local h, s, v = c:ToHSV()
+		if v < 0.16 then return c end
+		return Color3.fromHSV(h, if s > 0.1 then math.min(1, s * q[2] + q[3]) else s, v ^ q[1])
+	end
+end
+local function build(shape: any, collide: Enum.CollisionFidelity, paint: (Color3) -> Color3): MeshPart
 	local em = AssetService:CreateEditableMesh()
 	assert(em, "editable mesh budget is used up")
 	local A = Enum.MeshAttribute
 	local v, n, u, c = em:BatchAdd(A.Vertex, shape.v), em:BatchAdd(A.Normal, shape.n), em:BatchAdd(A.UV, shape.uv), {}
-	for i, col in shape.c do c[i] = em:AddColor(if map then vivid(col) else col, 1) end
+	for i, col in shape.c do c[i] = em:AddColor(paint(col), 1) end
 	local function ids(list: { { number } }, map: any): any
 		local out = table.create(#list)
 		for i, t in list do out[i] = { map[t[1]], map[t[2]], map[t[3]] } end
@@ -115,7 +126,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 		end
 		local part: BasePart
 		if not M.broken then
-			local ok, res = pcall(build, shape, if g.neon then Enum.CollisionFidelity.Box else collide or Enum.CollisionFidelity.Box, folder == "Props" or folder == "Ground")
+			local ok, res = pcall(build, shape, if g.neon then Enum.CollisionFidelity.Box else collide or Enum.CollisionFidelity.Box, lift(folder))
 			if ok then
 				part = res
 				local img = studImage()
@@ -128,7 +139,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 		if not part then
 			part = Instance.new("Part")
 			part.Size = shape.size:Max(Vector3.one * 0.05)
-			part.Color = (if folder == "Props" or folder == "Ground" then vivid else function(c) return c end)(g.layers[1].colors[1] or Color3.new(1, 1, 1))
+			part.Color = lift(folder)(g.layers[1].colors[1] or Color3.new(1, 1, 1))
 		else
 			part.Color = Color3.new(1, 1, 1)
 		end

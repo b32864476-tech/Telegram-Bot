@@ -50,5 +50,8 @@ for name in Windows do
 		end
 	end
 end
+-- the wheel pictures as raw dots for tests/shot.js
+local Disc = E.load("src/shared/Disc")
+for name in Disc.Size do fs.writeFile(process.args[1] .. "." .. name, Disc.draw(name, E.load("src/shared/Theme").Wheel)) end
 fs.writeFile(process.args[1], serde.encode("json", out))
 print("windows", (function() local c = 0; for _ in out do c += 1 end; return c end)())
