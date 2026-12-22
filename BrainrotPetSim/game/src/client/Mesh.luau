@@ -1,0 +1,144 @@
+--!strict
+-- Packed text -> real MeshParts, built on the player's device. Every model is built once and then cloned.
+local AssetService, Http, RS = game:GetService("AssetService"), game:GetService("HttpService"), game:GetService("ReplicatedStorage")
+local Pack = require(script.Parent.Parent.Shared.Pack)
+local M = {}
+export type Item = { part: BasePart, offset: Vector3, limb: string?, neon: boolean }
+export type Model = { items: { Item }, rig: { any }?, kind: string?, size: Vector3, center: Vector3 }
+local Assets = RS:WaitForChild("Assets")
+local cache: { [string]: Model } = {}
+local busy: { [string]: { thread } } = {}
+M.broken = nil :: string? -- reason why real meshes are not available
+M.built = 0
+
+-- one square stud with a soft shade, drawn once
+local stud: any = nil
+local function studImage(): any
+	if stud ~= nil then return stud end
+	local ok, res = pcall(function()
+		local n = 128
+		local img = AssetService:CreateEditableImage({ Size = Vector2.new(n, n) })
+		local b = buffer.create(n * n * 4)
+		for y = 0, n - 1 do
+			for x = 0, n - 1 do
+				local d = math.max(math.abs(x - 62), math.abs(y - 62))
+				local s = math.max(math.abs(x - 67), math.abs(y - 67))
+				local v = if d <= 36 then 255 elseif d <= 38 then 245 elseif s <= 38 then 158 else 230
+				buffer.writeu32(b, (y * n + x) * 4, 0xFF000000 + v * 65793)
+			end
+		end
+		img:WritePixelsBuffer(Vector2.zero, Vector2.new(n, n), b)
+		return Content.fromObject(img)
+	end)
+	stud = if ok then res else false
+	if ok then
+		local ok2, r, c = pcall(function() return AssetService:CreateDataModelContentAsync(res) end)
+		if ok2 and r == Enum.CreateContentResult.Success then stud = c end
+	end
+	return stud
+end
+M.studImage = studImage
+
+local function build(shape: any, collide: Enum.CollisionFidelity): MeshPart
+	local em = AssetService:CreateEditableMesh()
+	assert(em, "editable mesh budget is used up")
+	local A = Enum.MeshAttribute
+	local alphas = table.create(#shape.c, 1)
+	local v, n, u, c = em:BatchAdd(A.Vertex, shape.v), em:BatchAdd(A.Normal, shape.n), em:BatchAdd(A.UV, shape.uv), (em :: any):BatchAdd(A.Color, shape.c, alphas)
+	local function ids(list: { { number } }, map: any): any
+		local out = table.create(#list)
+		for i, t in list do out[i] = { map[t[1]], map[t[2]], map[t[3]] } end
+		return out
+	end
+	local f = em:BatchAdd(A.Face, ids(shape.fv, v))
+	em:BatchSetFaceAttributes(f, ids(shape.fn, n))
+	em:BatchSetFaceAttributes(f, ids(shape.fu, u))
+	em:BatchSetFaceAttributes(f, ids(shape.fc, c))
+	local content = Content.fromObject(em)
+	local ok, r, opaque = pcall(function() return AssetService:CreateDataModelContentAsync(content) end)
+	local light = ok and r == Enum.CreateContentResult.Success
+	local part = AssetService:CreateMeshPartAsync(if light then opaque else content, { CollisionFidelity = collide, RenderFidelity = Enum.RenderFidelity.Automatic })
+	if light then em:Destroy() end
+	return part
+end
+local function dress(p: BasePart, neon: boolean)
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Massless = true, false, false, false, true
+	p.CastShadow = not neon
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+end
+-- folder: Pets, Props, Icons, Ground, Eggs
+function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): Model?
+	local key = folder .. "/" .. name
+	if cache[key] then return cache[key] end
+	if busy[key] then
+		table.insert(busy[key], coroutine.running())
+		return coroutine.yield()
+	end
+	local src = Assets:FindFirstChild(folder) and Assets[folder]:FindFirstChild(name)
+	if not src then return nil end
+	busy[key] = {}
+	local head, layers = Pack.read((src :: StringValue).Value, function(s) return Http:JSONDecode(s) end)
+	-- body, spikes and outline of one limb become one mesh; every glow colour is its own Neon part
+	local groups: { any }, by: { [string]: any } = {}, {}
+	for _, L in layers do
+		local neon = L.name == "Neon"
+		local id = (L.limb or "") .. (if neon then "#" .. L.colors[1]:ToHex() elseif L.name == "Water" or L.name == "Glass" then "#" .. L.name else "")
+		if not by[id] then
+			by[id] = { limb = L.limb, neon = neon, name = L.name, layers = {} }
+			table.insert(groups, by[id])
+		end
+		table.insert(by[id].layers, L)
+	end
+	local model: Model = { items = {}, rig = head.r, kind = head.k, size = Vector3.one, center = Vector3.zero }
+	local lo, hi = Vector3.one * math.huge, Vector3.one * -math.huge
+	for _, g in groups do
+		local shape = Pack.shape(g.layers, if folder == "Pets" or folder == "Icons" or folder == "Eggs" then Pack.STUD elseif folder == "Ground" then 4 else 2)
+		lo, hi = lo:Min(shape.center - shape.size / 2), hi:Max(shape.center + shape.size / 2)
+		local part: BasePart
+		if not M.broken then
+			local ok, res = pcall(build, shape, if g.neon then Enum.CollisionFidelity.Box else collide or Enum.CollisionFidelity.Box)
+			if ok then
+				part = res
+				local img = studImage()
+				if img and not g.neon then pcall(function() (part :: any).TextureContent = img end) end
+			else
+				M.broken = tostring(res)
+				warn("[Brainrot Pet Simulator] Meshes are switched off, showing simple blocks. Turn on: Game Settings > Security > Allow Mesh / Image APIs. Reason: " .. tostring(res))
+			end
+		end
+		if not part then
+			part = Instance.new("Part")
+			part.Size = shape.size:Max(Vector3.one * 0.05)
+			part.Color = g.layers[1].colors[1] or Color3.new(1, 1, 1)
+		else
+			part.Color = Color3.new(1, 1, 1)
+		end
+		part.Material = if g.neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		if g.neon then part.Color = g.layers[1].colors[1] end
+		if g.name == "Glass" then part.Transparency = 0.65 end
+		if g.name == "Water" then part.Transparency, part.Reflectance = 0.2, 0.08 end
+		part.Name = if g.neon then "Neon" else g.name
+		dress(part, g.neon)
+		table.insert(model.items, { part = part, offset = shape.center, limb = g.limb, neon = g.neon })
+	end
+	model.size, model.center = hi - lo, (lo + hi) / 2
+	cache[key] = model
+	M.built += 1
+	local w = busy[key]
+	busy[key] = nil
+	for _, th in w do task.spawn(th, model) end
+	return model
+end
+-- a copy of the model that stands still. returns Model and the list of its parts
+function M.place(m: Model, cf: CFrame, scale: Vector3, parent: Instance?): { BasePart }
+	local out = {}
+	for _, it in m.items do
+		local p = it.part:Clone()
+		p.Size = it.part.Size * scale
+		p.CFrame = cf * CFrame.new(it.offset * scale)
+		p.Parent = parent
+		table.insert(out, p)
+	end
+	return out
+end
+return M

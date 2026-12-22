@@ -52,19 +52,26 @@ def limbs(name,parts,meta=None,density=.55):
         return split_(code,q,np.ones(len(q),bool))
     def split_(code,q,m):
         L=np.array([res(code,p,zm) for p in q]); return [(l,m&(L==l)) for l in np.unique(L)]
+    flat=lambda s: s.limb if isinstance(s,Sc) and isinstance(s.limb,str) else None
+    def seen(s,P):   # triangles buried in other parts of the same limb are never visible
+        o=[q for q in sc if q is not s and flat(s) and flat(q)==flat(s) and q.mat!='glass']
+        if not o or not len(P): return np.ones(len(P),bool)
+        p=np.concatenate([P,P.mean(1,keepdims=True)],1).astype('f4').reshape(-1,3); return ~np.logical_or.reduce([(q.field(p).reshape(-1,4)<-.05).all(1) for q in o])
     for s,P,c in raw:
         k={'glow':'Neon','glass':'Glass'}.get(s.mat,'Body'); _,c,uv=low.finish(P,c,s.mat,isinstance(s,Raw)); c=low.grade(P,c,y0,H) if k=='Body' else c; ink=getattr(s,'ink',.8 if k=='Neon' else 1); O=None
         if k!='Glass' and ink:
             if isinstance(s,Veins): O=low.tidy(np.array(s.B),np.zeros(len(s.B),int))[0]
             elif isinstance(s,Raw): O=low.hull(P,low.LINE*ink*getattr(s,'thin',1))
+            elif flat(s): pass      # one common shell for the whole limb, below
             else: O=low.sdfhull(s,low.LINE*ink*getattr(s,'thin',1)*float(np.clip(np.ptp(P.reshape(-1,3),axis=0).max()/.9,.4,1)))
+        if isinstance(s,Sc): m=seen(s,P); P,c=P[m],c[m]; O=O if O is None else O[seen(s,O)]
         plain=isinstance(s,Raw); k='Plain' if plain and k=='Body' else k
         for lay,Q,col in((k,P,c),('Outline',O,None)):
             if Q is None or not len(Q): continue
             col=np.zeros((len(Q),3)) if col is None else col
             if isinstance(s,Sc) or getattr(s,'limb',None): lab=split(s.limb,Q)
             elif isinstance(s,Veins): lab=split(s.sc.limb,Q)
-            elif isinstance(s,Slab): lab=split('H' if all(True for _ in[0]) and getattr(s,'eye',0) else s.sc.limb,Q)
+            elif isinstance(s,Slab): lab=split(s.sc.limb,Q)
             else:   # every spike goes with the part it stands on
                 lab=[]; t0=np.array(s.V)[np.array(s.T)]; own=np.zeros(len(s.T),int); T=np.array(s.T)
                 for j,(o,e,*_) in enumerate(s.sh): own[(T[:,0]>=o)&(T[:,0]<e)]=j
@@ -77,11 +84,50 @@ def limbs(name,parts,meta=None,density=.55):
                     pass
                 L=np.array([code.get(j,'B') for j in own]); L=L if len(L)==len(Q) else np.resize(L,len(Q)); lab=[(l,L==l) for l in np.unique(L)]
             for l,m in lab: m.any() and add(l,lay,Q[m],col[m])
+    grp={}
+    for s,P,c in raw:
+        if flat(s) and s.mat!='glass' and len(P): grp.setdefault(s.limb,[]).append((s,P,c))
+    for l,ps in grp.items():      # ONE smooth shell around everything that moves together: no lines crossing each other
+        T=[low.LINE*getattr(s,'ink',.85 if s.mat=='glow' else 1)*float(np.clip(np.ptp(P.reshape(-1,3),axis=0).max()/.9,.45,1)) for s,P,_ in ps]
+        h=Sc('glow',.045); h.shade=0; h.g=ps[0][0].g; F=[s.field for s,_,_ in ps]; h.field=lambda p,F=F,T=T:np.minimum.reduce([f(p)-t for f,t in zip(F,T)]); V,I,_=h.mesh(); sym=all(getattr(s,'sym',False) for s,_,_ in ps)
+        q=low.decimate(V,I,int(np.clip(sum(len(P) for _,P,_ in ps)*1.0,160,2200)),sym); q=q if low.vol(q)<0 else q[:,::-1]
+        for k,m in split_(l,q.mean(1),np.ones(len(q),bool)): m.any() and add(k,'Outline',q[m],np.zeros((m.sum(),3)))
+        # thin ink where two different materials or colours touch
+        for i in range(len(ps)):
+            for j in range(i+1,len(ps)):
+                a,b=ps[i],ps[j]
+                if a[0].mat=='glow' or b[0].mat=='glow' or np.abs(a[2].mean(0)**.45-b[2].mean(0)**.45).max()<.16: continue
+                q=low.seams([(a[1],False),(b[1],False)],.022)
+                if len(q): [m.any() and add(k,'Outline',q[m],np.zeros((m.sum(),3))) for k,m in split_(l,q.mean(1),np.ones(len(q),bool))]
     # joints
     rows=[]; have=list(G)
     for l in have:
-        g=l.replace('Q','q'); side=-1 if g.rstrip('2')[-1]=='L' and l not in('L',) and len(l)>1 else 1; key=l if l in pv else (l[:-1]+'*' if l[-1] in'LR' and len(l)>1 else l[:-2]+'*2' if l[-1]=='2' and l[-2] in 'LR' else l)
+        side=-1 if len(l)>1 and l.rstrip('2')[-1]=='L' else 1; key=l if l in pv else (l[:-1]+'*' if l[-1] in'LR' and len(l)>1 else l[:-2]+'*2' if l[-1]=='2' and l[-2] in 'LR' else l)
         if l!='B' and key not in pv: raise KeyError((name,l,list(pv)))
-        p=pv.get(key,(0,0,0)); p=(p[0]*side,p[1],p[2]); par='' if l=='B' else l[:-1] if l[-1]=='2' else 'H' if l in('J','N') else op if l=='O' else 'B'
+        p=pv.get(key,(0,0,0)); p=(p[0]*side,p[1],p[2]); par='' if l=='B' else l[:-1] if l[-1]=='2' and l[0]!='Q' or l[0]=='Q' and len(l)==4 else 'H' if l in('J','N') else op if l=='O' else 'B'
         rows.append([l,par if par in have or par=='' else 'B',*[round(float(v),3) for v in p]])
     return G,rows,kind
+
+MAT={'Plain':0,'Outline':0}
+def pack(name,density=.55,limit=190000):
+    """assets/Pets/<name>.txt: per limb one mesh (body+spikes+outline) and its neon; header = rig"""
+    import pack as pk,base64,struct,json,zoo
+    if not getattr(zoo,'_in',0): zoo.install(); zoo._in=1
+    N=low.brain.NEW; three=dict(low.pets3.PETS[:3]); f=three.get(name) or N[name][0]
+    for d in(density,.42,.32,.24,.18):
+        G,rows,kind=limbs(name,low.pet(name,f),getattr(f,'rig',None),d); L=[]
+        for l,x in G.items():
+            for lay in('Body','Plain','Outline','Neon','Glass'):
+                q=[(P,c) for k,P,c in x if k==lay]
+                if not q: continue
+                P=np.concatenate([a for a,_ in q]); c=np.concatenate([b for _,b in q]); L+=[(f'Neon@{l}',a,b) for _,a,b in pk.neon(P,c)] if lay=='Neon' else [(f'{lay}@{l}',P,c)]
+        t,n=pk.enc(L); raw=base64.b64decode(t); h=struct.unpack('<I',raw[:4])[0]; J=json.dumps(dict(l=json.loads(raw[4:4+h]),r=rows,k=kind),separators=(',',':')).encode(); t=base64.b64encode(struct.pack('<I',len(J))+J+raw[4+h:]).decode()
+        if len(t)<limit: break
+    open(f'{pk.OUT}/Pets/{name}.txt','w').write(t); return len(t),n,d,kind,[r[0] for r in rows]
+if __name__=='__main__':
+    import sys,time,bpy
+    for n in sys.argv[1:]:
+        t=time.time(); bpy.ops.wm.read_factory_settings(use_empty=True)
+        try: r=pack(n); print(n,*r[:4],'limbs',len(r[4]),round(time.time()-t,1),'s',flush=True)
+        except Exception as e:
+            import traceback; traceback.print_exc(); print('FAILED',n,repr(e),flush=True)

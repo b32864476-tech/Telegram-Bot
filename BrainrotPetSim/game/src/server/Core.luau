@@ -1,0 +1,204 @@
+--!strict
+-- Everything a player can ask the server for. No services here: Core.act(env, state, name, ...) -> ok, message, extra
+local Shared = script.Parent.Parent.Shared
+local Config, L, Codes = require(Shared.Config), require(Shared.Logic), require(Shared.Codes)
+local Core = {}
+export type Env = {
+	now: number, session: number, random: () -> number, uid: () -> string,
+	near: (what: string, world: number, zone: number) -> boolean, -- is the player really standing there
+	buy: (kind: string, id: number) -> (), toy: { [string]: number },
+}
+local A: { [string]: (Env, any, ...any) -> (boolean, string?, any) } = {}
+local function int(v: any, lo: number, hi: number): number?
+	if type(v) ~= "number" or v ~= v or v % 1 ~= 0 or v < lo or v > hi then return nil end
+	return v
+end
+local function text(v: any): string? return if type(v) == "string" and #v <= 60 then v else nil end
+
+function A.Best(_, s) L.best(s); return true end
+function A.Equip(_, s, uid) return L.equip(s, text(uid) or "") end
+function A.Delete(_, s, uid) return L.remove(s, text(uid) or "") end
+function A.Lock(_, s, uid)
+	for _, p in s.pets do
+		if p.uid == uid then p.lock = not p.lock; return true end
+	end
+	return false, "Pet not found"
+end
+function A.Upgrade(_, s, id) local k = text(id); if not k then return false end; return L.buyUpgrade(s, k) end
+function A.Boost(env, s, id)
+	for _, b in Config.Boosts do
+		if b.id == id then
+			if s.gems < b.cost then return false, "Not enough gems" end
+			s.gems -= b.cost
+			Core.boost(s, b.id, env.now)
+			return true, b.name .. " is active!"
+		end
+	end
+	return false, "No such boost"
+end
+function Core.boost(s: any, id: string, now: number)
+	for _, b in Config.Boosts do
+		if b.id == id then s.boosts[id] = math.max(s.boosts[id] or 0, now) + b.time end
+	end
+end
+local function prize(env: Env, s: any, g: any): string
+	local t = {}
+	if g.coins and g.coins > 0 then
+		local n = g.coins * L.scale(s)
+		Core.coins(s, n)
+		table.insert(t, L.fmt(n) .. " coins")
+	end
+	if g.gems and g.gems > 0 then s.gems += g.gems; table.insert(t, g.gems .. " gems") end
+	if g.boost then
+		Core.boost(s, g.boost, env.now)
+		for _, b in Config.Boosts do if b.id == g.boost then table.insert(t, b.name) end end
+	end
+	return "You got " .. table.concat(t, " + ") .. "!"
+end
+function Core.coins(s: any, n: number)
+	s.coins = math.min(s.coins + n, 1e300)
+	s.total = math.min(s.total + n, 1e300)
+end
+function A.Code(env, s, code)
+	local c = text(code)
+	c = if c then string.upper((string.gsub(c, "%s", ""))) else nil
+	local g = c and (Codes :: any)[c]
+	if not c or not g then return false, "This code does not exist" end
+	if s.codes[c] then return false, "You already used this code" end
+	s.codes[c] = true
+	return true, prize(env, s, g)
+end
+function A.Gift(env, s, i)
+	local n = int(i, 1, #Config.Gifts)
+	if not n then return false end
+	if s.gifts[tostring(n)] then return false, "Already claimed" end
+	if env.session < Config.Gifts[n].min * 60 then return false, "Not ready yet" end
+	s.gifts[tostring(n)] = true
+	return true, prize(env, s, Config.Gifts[n])
+end
+function A.Daily(env, s)
+	if not env.near("Chest", s.world, 0) then return false, "Come closer to the chest" end
+	local left = Config.Daily.wait - (env.now - s.daily)
+	if left > 0 then return false, "Opens again in " .. L.clock(left) end
+	s.daily = env.now
+	return true, prize(env, s, Config.Daily)
+end
+function A.Spin(env, s, paid)
+	if paid == true then
+		if s.gems < Config.WheelCost then return false, "Not enough gems" end
+		s.gems -= Config.WheelCost
+	else
+		if env.now - s.spin < Config.WheelWait then return false, "Next free spin in " .. L.clock(Config.WheelWait - (env.now - s.spin)) end
+		s.spin = env.now
+	end
+	s.spins += 1
+	local i = L.wheelPick(env.random())
+	return true, prize(env, s, Config.Wheel[i]), i
+end
+function A.Setting(_, s, id, on)
+	if type(id) ~= "string" or s.settings[id] == nil or type(on) ~= "boolean" then return false end
+	s.settings[id] = on
+	return true
+end
+function A.Fuse(env, s, id, tier)
+	local k, t = text(id), int(tier, 1, 2)
+	if not k or not t then return false end
+	local ok, msg = L.fuse(s, k, t, env.uid())
+	return ok, if ok then Config.Tiers[t + 1].name .. " " .. L.pet(k).name .. "!" else msg, if ok then { id = k, tier = t + 1 } else nil
+end
+function A.Rebirth(_, s)
+	local ok, msg = L.rebirth(s)
+	return ok, if ok then "Rebirth " .. s.rebirths .. "!  +" .. s.rebirths * 50 .. "% coins" else msg
+end
+function A.Unlock(env, s, w, z)
+	local a, b = int(w, 1, 5), int(z, 1, 4)
+	if not a or not b then return false end
+	local ok, msg = L.unlock(s, a, b)
+	return ok, if ok then L.zone(a, b).name .. " is open!" else msg
+end
+function A.Travel(_, s, w, z)
+	local a, b = int(w, 1, 5), int(z, 0, 4)
+	if not a or not b then return false end
+	if not s.unlocked[a .. "1"] or (b > 0 and not s.unlocked[a .. "" .. b]) then return false, "Unlock it first" end
+	s.world, s.zone = a, math.max(b, 1)
+	return true
+end
+function A.Hatch(env, s, eggId, count)
+	local id, n = text(eggId), int(count, 1, 3)
+	local e = id and L.egg(id)
+	if not id or not e or n == 2 or not n then return false, "No such egg" end
+	if n == 3 and not s.passes.Triple then return false, "You need the Triple Hatch pass" end
+	if s.world ~= e.world or not env.near("Egg", e.world, e.zone) then return false, "Come closer to the egg" end
+	local ok, msg = L.canHatch(s, id, n)
+	if not ok then return false, msg end
+	s.coins -= e.price * n
+	local luck, out = L.boost(s, "luck", e.world, e.zone, env.now), {}
+	for _ = 1, n do
+		local pet = L.roll(id, luck, env.random())
+		local fresh = not s.index[pet .. 1]
+		L.give(s, pet, env.uid())
+		s.eggs += 1
+		table.insert(out, { id = pet, new = fresh })
+	end
+	return true, nil, out
+end
+-- small rewards for playing with things on the map
+Core.Toys = { Trampoline = 1, Cannon = 3, Treadmill = 1, Hoop = 2, JumpPad = 1, Pen = 2, Windmill = 1, Cave = 4, Peak = 6 } :: { [string]: number }
+function A.Toy(env, s, kind, i)
+	local k, n = text(kind), int(i, 1, 40)
+	local r = k and Core.Toys[k]
+	if not r or not n or not k then return false end
+	local key = s.world .. k .. n
+	if env.now - (env.toy[key] or -1e9) < 45 or env.now - (env.toy.any or 0) < 1 then return false end
+	if not env.near(k, s.world, n) then return false end
+	env.toy[key], env.toy.any = env.now, env.now
+	local coins = L.scale(s) * r * 2
+	Core.coins(s, coins)
+	return true, "+" .. L.fmt(coins) .. " coins"
+end
+function A.Tutorial(_, s, step)
+	local n = int(step, 0, 20)
+	if not n then return false end
+	s.tutorial = math.max(s.tutorial or 0, n)
+	return true
+end
+function A.Pass(env, s, key)
+	for _, p in Config.Passes do
+		if p.key == key then
+			if s.passes[p.key] then return false, "You already own it" end
+			if p.id == 0 then return false, "Coming soon" end
+			env.buy("pass", p.id)
+			return true
+		end
+	end
+	return false
+end
+function A.Product(env, _, key)
+	for _, p in Config.Products do
+		if p.key == key then
+			if p.id == 0 then return false, "Coming soon" end
+			env.buy("product", p.id)
+			return true
+		end
+	end
+	return false
+end
+function Core.act(env: Env, s: any, name: any, ...: any): (boolean, string?, any)
+	local f = type(name) == "string" and A[name]
+	if not f then return false, "Unknown action" end
+	return f(env, s, ...)
+end
+-- one paid product; returns false when it is unknown
+function Core.product(s: any, id: number, robux: number): boolean
+	for _, p in Config.Products do
+		if p.id == id and id ~= 0 then
+			if p.gems then s.gems += p.gems end
+			s.donated += if robux > 0 then robux else p.robux
+			return true
+		end
+	end
+	return false
+end
+Core.names = {}
+for k in A do table.insert(Core.names, k) end
+return Core
