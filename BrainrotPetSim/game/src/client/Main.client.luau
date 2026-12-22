@@ -64,6 +64,7 @@ Hatch.gui, Travel.gui, Tutorial.gui, Boss.gui = topFull, topFull, topFull, topFu
 local loading = require(C.ui.Loading).build()
 local load, loadBar = loading.root, loading.bar
 load.Parent = topFull
+loading.view.Parent = topFull
 local letters = Tutorial.logo(loading.logo, { { "BRAINROT", 120, Color3.fromRGB(255, 226, 60), 0 }, { "PET SIMULATOR", 76, Color3.new(1, 1, 1), 140 } })
 for _, x in letters do task.delay(x.d * 0.6, function() Fx.tween(x.l, 0.4, { Position = UDim2.fromScale(0, 0) }, Enum.EasingStyle.Back) end) end
 do
@@ -729,7 +730,7 @@ function On.Break(i: number)
 				Pets.celebrate()
 			end
 			if b.prize and b.prize.pet then note("New pet: " .. L.pet(b.prize.pet).name .. "!", true) end
-			b.prize = nil
+			b.prize, Pets.keep = nil, false
 		end)
 		World.breakable(i, false)
 		if Pets.target == b then Pets.target = nil end
@@ -799,7 +800,7 @@ function On.Reward(i: number, coins: number, gems: number, pet: string?, fresh: 
 	local b = World.breaks[i]
 	if not b then return end
 	-- the coins wait until the thing really bursts
-	if b.boss then b.prize = { pet = pet, new = fresh == true } end
+	if b.boss then b.prize = { pet = pet, new = fresh == true }; Pets.keep = pet ~= nil end
 	local delay = if b.boss then Boss.BOOM elseif b.foe then 0.62 elseif b.kind == "Chest" or b.kind == "ChestSecret" then Chest.LID else 0.2
 	Gain.rewarded(delay + 0.95)
 	task.wait(delay)
@@ -1246,7 +1247,8 @@ RunS.RenderStepped:Connect(function(dt: number)
 	local b = Pets.target
 	if b and b.alive then
 		hpShown += (b.hp - hpShown) * (1 - math.exp(-dt * 14))
-		hpAt.WorldPosition = b.cf.Position + Vector3.new(0, (if b.boss then 15.5 elseif b.foe then 13.4 else 10.2) * b.s, 0)
+		hpAt.WorldPosition = b.cf.Position + Vector3.new(0, if b.boss then b.top + 2.5 else (if b.foe then 13.4 else 10.2) * b.s, 0)
+		hpGui.Size = if b.boss then UDim2.fromScale(22, 7) else UDim2.fromScale(9, 2.9)
 		hpName.Text = if b.boss then "" elseif b.foe then b.foe.title else FOE[b.kind] or b.kind
 		hpFill.Size = UDim2.fromScale(math.clamp(hpShown, 0.02, 1), 1)
 		hpFill.BackgroundColor3 = Color3.fromRGB(230, 62, 72):Lerp(Theme.Green, hpShown)
@@ -1293,6 +1295,8 @@ task.spawn(function()
 	while load.Parent do
 		Kit.fill(loadBar, World.progress)
 		loadBar.Label.Text = math.floor(World.progress * 100) .. "%"
+		Fx.tween(loading.paw, 0.2, { Position = UDim2.fromScale(math.clamp(World.progress, 0.03, 0.97), 0.5 - 0.16 * math.abs(math.sin(os.clock() * 7))), Rotation = 12 * math.sin(os.clock() * 7) }, Enum.EasingStyle.Sine)
+		for _, q in require(C.ui.Loading).Steps do if World.progress >= q[1] and World.progress < 1 then loading.title.Text = q[2] end end
 		if os.clock() - tipAt > 4 then
 			tipAt = os.clock()
 			local tips = require(C.ui.Loading).Tips
@@ -1302,6 +1306,44 @@ task.spawn(function()
 		task.wait(0.05)
 	end
 end)
+-- while the world is being built, pets run over the screen and catch coins
+local Stage = require(C.Stage)
+cinema(true, true) -- nothing of the game is seen before PLAY
+locked = true
+do
+	local zones, ids = {}, {}
+	for i, z in Data.worlds[w0].zones do zones[i] = Color3.fromHex(z.color):Lerp(Color3.fromRGB(70, 180, 60), if w0 == 1 and i == 1 then 0.5 else 0) end
+	for _, q in string.split((me:GetAttribute("Pets") :: string?) or "", ",") do
+		local id = string.match(q, "^(.-):%d$")
+		if id and #ids < 3 then table.insert(ids, id) end
+	end
+	for z = 4, 1, -1 do -- a new player sees what can be won
+		local e = Data.eggs[(w0 - 1) * 4 + z]
+		if #ids < 3 then table.insert(ids, e.pets[#e.pets].id) end
+	end
+	Stage.onCatch = function(all, row)
+		loading.score.N.Text = tostring(all)
+		local z = loading.score.UIScale
+		z.Scale = 1.12
+		Fx.tween(z, 0.2, { Scale = 1 })
+		loading.combo.Text = if row >= 3 then "COMBO x" .. row else ""
+		if row == 1 or row % 10 == 0 then Fx.sound("pop", 1.2, 0.5) end
+	end
+	Stage.start(w0, zones, ids)
+	task.spawn(function()
+		while not Stage.ready and World.progress < 1 do task.wait(0.1) end
+		if not Stage.ready then return end
+		task.wait(0.4)
+		if World.progress >= 1 then return end
+		Fx.tween(load, 0.7, { BackgroundTransparency = 1 })
+		Fx.tween(loading.studs, 0.7, { ImageTransparency = 1 })
+		task.delay(0.72, function() if World.progress < 1 then loading.studs.Visible = false end end)
+		Fx.tween(loading.score.UIScale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
+		Fx.tween(loading.hint.UIScale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
+		while Stage.caught < 3 and loading.hint.Parent do task.wait(0.2) end
+		if loading.hint.Parent then Fx.tween(loading.hint.UIScale, 0.3, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In) end
+	end)
+end
 World.build(w0, (select(3, Act:InvokeServer("World"))) :: any, nil)
 ambience()
 Air.set(w0)
@@ -1310,14 +1352,26 @@ findSpots()
 drawBoards()
 task.spawn(function() Pets.fill(Data) end)
 bossHere(w0)
-cinema(true, true)
-locked = true
 Fx.zoneMusic(w0, 0)
 Fx.sound("reveal", 1.1, 0.7)
-Fx.tween(load, 0.7, { Position = UDim2.fromScale(0.5, -2.6) }, Enum.EasingStyle.Quint, Enum.EasingDirection.In) -- the whole picture slides up like a curtain
-task.delay(0.75, function() load:Destroy() end)
+loading.title.Text = "READY!"
+Fx.tween(load, 0.35, { BackgroundTransparency = 0 }) -- the sky closes over the run, then the whole picture slides up like a curtain
+loading.studs.Visible = true
+Fx.tween(loading.studs, 0.35, { ImageTransparency = 0.35 })
+task.wait(0.4)
+if Stage.caught > 0 then
+	local n = Stage.caught
+	task.spawn(function()
+		local ok, got = Act:InvokeServer("Catch", n)
+		if ok and got then task.delay(1.2, function() note("The coins you caught: +" .. tostring(got), true) end) end
+	end)
+end
+Stage.stop()
+Fx.tween(load, 0.7, { Position = UDim2.fromScale(0.5, -2.6) }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+Fx.tween(loading.view, 0.7, { Position = UDim2.fromScale(0, -1.3) }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+task.delay(0.75, function() load:Destroy(); loading.view:Destroy() end)
 local fresh = (s.tutorial or 0) == 0 and s.total == 0
-Tutorial.welcome(fresh, me.DisplayName, info.offline or 0)
+Tutorial.welcome(fresh, me.DisplayName, info.offline or 0, { index = s.index, music = function() act("Setting", "music", not s.settings.music) end })
 refreshHud()
 cinema(false)
 locked = false

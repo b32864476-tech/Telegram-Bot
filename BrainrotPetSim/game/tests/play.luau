@@ -134,7 +134,7 @@ local function piles(kind, zone) local out = {}; for _, x in M.World.breaks do i
 E.fire(E.sig(S("UserInputService"), "InputBegan"), { UserInputType = E.Enum.UserInputType.Keyboard, KeyCode = E.Enum.KeyCode.E }, false); E.go(0.6)
 assert(not win(), "the E key opens a window far from everything")
 server("Setting", "sfx", true)
-assert(state.coins == 100, "a new player has no coins for the first egg")
+assert(state.coins >= 100 and state.coins <= 160, "a new player has no coins for the first egg")
 do
 	local b = piles("Coins", 1)[1]
 	cam.CFrame = CF(b.cf.Position + V(20, 20, 20))

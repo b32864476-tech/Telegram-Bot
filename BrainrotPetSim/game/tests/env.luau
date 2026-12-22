@@ -23,6 +23,8 @@ function M.load(path: string): any
 	for k, v in roblox :: any do env[k] = v end
 	env.Instance, env.script = roblox.Instance, node(path)
 	env.require = function(n) return M.load(n.__path) end
+	local quiet = setmetatable({}, { __index = function() return { Connect = function() end } end }) -- services: nobody presses anything here
+	env.game = { GetService = function() return quiet end }
 	for k, v in M.globals do env[k] = v end
 	local f = luau.load(fs.readFile(path .. ".luau"), { debugName = path, environment = env, injectGlobals = true } :: any)
 	cache[path] = { v = f() }

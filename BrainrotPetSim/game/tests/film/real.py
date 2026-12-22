@@ -24,8 +24,11 @@ t = np.arange(N) / R * 30
 for n, c in loops.items():
     c[:, 1] = np.where(c[:, 1] > 0, c[:, 1], np.nan); g = np.isfinite(c[:, 1]); c[:, 1] = np.interp(np.arange(len(c)), np.flatnonzero(g), c[g, 1]); v, p = np.interp(t, np.arange(len(c)), c[:, 0]), np.interp(t, np.arange(len(c)), c[:, 1]); mix += at(cut(n), np.cumsum(p * BASE[n][1])) * (v * BASE[n][2])[:, None]
 # music: softer during the trip, like in the game
-ids = {k: int(v) for k, v in re.findall(r'(\w+) = (\d{8,})', CO[CO.index('Music = {'):])}; vol = {k: float(v) for k, v in re.findall(r'(W\w*) = ([\d.]+)', CO[CO.index('MusicVolume = {'):])}; w = int(SC[0])
-trip = [any(q[0] == 'rumble' for q in f.get('l') or []) for f in L]; a, b = trip.index(True), len(trip) - trip[::-1].index(True)
-for k, lv in ((f'W{w - 1}', np.clip(1 - (t - a) / 30 * .9, 0, 1)), (f'W{w}', np.clip((t - b) / 30 * .55, 0, 1))): mix += at(pcm(ids[k]), np.arange(N) + 20. * R) * (lv ** 2 * (3 - 2 * lv) * vol[k] * .98)[:, None]
+ids = {k: int(v) for k, v in re.findall(r'(\w+) = (\d{8,})', CO[CO.index('Music = {'):])}; vol = {k: float(v) for k, v in re.findall(r'(W\w*) = ([\d.]+)', CO[CO.index('MusicVolume = {'):])}; w = int(SC[0]) if SC[0].isdigit() else 0
+if w:
+    trip = [any(q[0] == 'rumble' for q in f.get('l') or []) for f in L]; a, b = trip.index(True), len(trip) - trip[::-1].index(True)
+    for k, lv in ((f'W{w - 1}', np.clip(1 - (t - a) / 30 * .9, 0, 1)), (f'W{w}', np.clip((t - b) / 30 * .55, 0, 1))): mix += at(pcm(ids[k]), np.arange(N) + 20. * R) * (lv ** 2 * (3 - 2 * lv) * vol[k] * .98)[:, None]
+else: # any other scene: the music of one world (5th argument), softer while something hums
+    k = 'W' + (sys.argv[5] if len(sys.argv) > 5 else '1'); soft = np.convolve([.35 if f.get('l') else 1. for f in L], np.ones(24) / 24, 'same'); mix += at(pcm(ids[k]), np.arange(N) + 20. * R) * (np.interp(t, np.arange(len(L)), soft) * vol[k] * .98)[:, None]
 mix = np.tanh(mix * .8); w = wave.open(OUT, 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(R); w.writeframes((mix * 32000).astype('<i2').tobytes())
 print(f'{N / R:.1f} s', count, list(loops), 'peak', round(float(np.abs(mix).max()), 2), 'rms per second', [round(float(np.sqrt((mix[k * R:(k + 1) * R] ** 2).mean())), 3) for k in range(N // R)])

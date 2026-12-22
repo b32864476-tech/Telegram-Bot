@@ -378,7 +378,7 @@ G.TweenInfo = { new = function(t, s, d) assert(type(t) == "number" and t == t); 
 G.RaycastParams = { new = function() return setmetatable({}, { __newindex = function(t, k, v) assert(k == "FilterType" or k == "FilterDescendantsInstances" or k == "IgnoreWater" or k == "RespectCanCollide", k .. " is not in RaycastParams"); rawset(t, k, v) end }) end }
 G.Content = { fromObject = function(o) assert(isInst(o)); return { __type = "Content", Object = o } end }
 G.Font = { new = function(f, w) assert(type(f) == "string" and w.EnumType == "FontWeight"); return { __type = "Font", Family = f, Weight = w } end }
-G.Random = { new = function() return { NextNumber = function() return math.random() end, NextInteger = function(_, a, b) return math.random(a, b) end } end }
+G.Random = { new = function() return { NextNumber = function(_, a, b) return (a or 0) + ((b or 1) - (a or 0)) * math.random() end, NextInteger = function(_, a, b) return math.random(a, b) end } end }
 G.os = { clock = function() return M.now end, time = function() return 1800000000 + math.floor(M.now) end, date = os.date }
 G.warn = function(...) local a = { ... }; for i, v in a do a[i] = tostring(v) end table.insert(M.warns, table.concat(a, " ")) end
 G.print = print

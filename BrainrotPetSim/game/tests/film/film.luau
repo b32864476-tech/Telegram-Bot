@@ -201,6 +201,7 @@ end
 E.rec = R
 E.task.spawn(function() E.run(srv, "") end)
 E.go(2)
+if process.args[3] == "load" then R.start("load") end
 E.task.spawn(function() E.run(cli, "") end)
 local client = root.StarterPlayer.StarterPlayerScripts.Game.Client
 for _, k in { "World", "Pets", "Mesh", "Fx", "Tutorial", "Hatch", "Travel", "Sky" } do M[k] = E.module(client[k]) end
@@ -312,6 +313,20 @@ local function closeWin() F.cursor = nil; E.fire(E.sig(S("UserInputService"), "I
 local function menu(name) for _, x in gui.Hud:GetDescendants() do if x.Name == name and x.Parent.Name == "Menu" then return x end end return nil end
 local function window() for _, c in gui.Windows.Full:GetChildren() do if c:IsA("Frame") then return c end end return nil end
 
+if ONLY == "load" then -- the run on the loading screen (played well: jumps when a coin is near), then the menu and the start
+	local Stage: any = nil
+	local at, slow = 0, E.now
+	go(60, function()
+		Stage = Stage or E.module(client.Stage)
+		if Stage and Stage.ready and E.now > at then at = E.now + 1.35 + 0.5 * math.random(); E.fire(E.sig(S("UserInputService"), "InputBegan"), { UserInputType = E.Enum.UserInputType.Keyboard, KeyCode = E.Enum.KeyCode.Space }, false) end
+		return find("PLAY") ~= nil and E.now - slow > 6
+	end)
+	go(13)
+	click(find("Cheer"), 1.6)
+	click(find("PLAY"), 3.4)
+	R.stop()
+	print("done load", Stage.caught) process.exit(0)
+end
 go(60, function() return M.World.progress >= 1 end)
 assert(find("PLAY") or go(5, function() return find("PLAY") ~= nil end), "no welcome")
 local function intro()
@@ -538,6 +553,63 @@ else
 	local O = Places.Offset[w - 1]
 	put(Places.spawn(M.World.data, w - 1), O)
 	go(2)
+	if ONLY == "foes" or ONLY == "boss" then -- animals of the world before and their ends; its boss from the landing to the film
+		local W, Conf = M.World, E.module(S("ServerScriptService").Game.Shared.Config)
+		E.module(client.Water).set(w - 1)
+		Conf.Boss.mythic, Conf.Boss.secret = 1, 0
+		Conf.Breakables.Boss.hp = tonumber(process.env.HP) or 30
+		F.dist, F.up = 27, 13
+		if ONLY == "foes" then
+			local seen = {}
+			hud(false)
+			scene("foes", function()
+				for z = 1, 4 do
+					saved.pets = {}
+					team({ { rare(w - 1, z, 4), 1 }, { rare(w - 1, z, 3), 1 } })
+					local best, dir, score = nil, nil, -1
+					for _, x in W.breaks do
+						if x.foe and not x.boss and x.alive and x.zone == z and not seen[x.model] then
+							local d, c = way(x.cf.Position, 16)
+							if c > score then best, dir, score = x, d, c end
+						end
+					end
+					if not best then continue end
+					seen[best.model] = true
+					put(best.cf.Position + dir * 17, best.cf.Position)
+					cap(string.upper(best.foe.title), Data.worlds[w - 1].zones[z].name)
+					local side, a = dir:Cross(V(0, 1, 0)), clock
+					go(0.7)
+					F.cam = function(now) local k = math.min((now - a) / 7, 1); return E.lookAt(best.cf.Position + dir * (19 - 6 * k) + side * (21 + 3 * k) + V(0, 9, 0), best.cf.Position + V(0, 5.5, 0)), 50 end
+					body.face = best.cf.Position
+					go(0.1)
+					E.aim = (best.cf.Position + V(0, 2.5 * best.s, 0) - cam.CFrame.Position).Unit
+					E.fire(E.sig(S("UserInputService"), "InputBegan"), { UserInputType = E.Enum.UserInputType.MouseButton1, KeyCode = E.Enum.KeyCode.Space }, false)
+										go(14, function() return not best.alive end)
+					go(2)
+				end
+			end)
+		else
+			local i = #W.data.br + 1
+			local function b() return W.breaks[i] end
+			go(200, function() return b() ~= nil and b().alive end)
+			local x = b()
+			local dir = way(x.cf.Position, 40)
+			put(x.cf.Position + dir * 42, x.cf.Position)
+			scene("boss", function()
+				local side, a0 = dir:Cross(V(0, 1, 0)), clock
+				F.cam = function(now) local k = smooth((now - a0) / 12); return E.lookAt(x.cf.Position + dir * (62 - 8 * k) + side * (6 + 26 * k) + V(0, 9, 0), x.cf.Position + V(0, 17, 0)), 60 end
+				go(3.4)
+				walk({ x.cf.Position + dir * 27 }, 18)
+				body.face = x.cf.Position
+				E.aim = (x.cf.Position + V(0, 7, 0) - cam.CFrame.Position).Unit
+				E.fire(E.sig(S("UserInputService"), "InputBegan"), { UserInputType = E.Enum.UserInputType.MouseButton1, KeyCode = E.Enum.KeyCode.Space }, false)
+				go(25, function() return not x.alive end)
+				F.cam = nil
+				go(13.5)
+			end)
+		end
+		print("done " .. ONLY) process.exit(0)
+	end
 	if ONLY == "look" then -- stills of the world before: waterfall, egg places, crystals and trees, a gate
 		E.module(client.Water).set(w - 1)
 		local W = M.World

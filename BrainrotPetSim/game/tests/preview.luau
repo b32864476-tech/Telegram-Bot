@@ -86,6 +86,7 @@ end
 do
 	local x = E.load("src/client/ui/Loading").build()
 	E.load("src/client/ui/Kit").fill(x.bar, 0.64); x.bar.Label.Text = "64%"
+	x.view.Parent = x.root; x.view.Size = roblox.UDim2.fromScale(0.25, 0.25); x.view.Position = roblox.UDim2.fromScale(0.375, 0.375); x.score.UIScale.Scale = 1; x.hint.UIScale.Scale = 1
 	x.logo:SetAttribute("Logo", true)
 	out.Loading = dump(x.root)
 end

@@ -26,7 +26,7 @@ for w, world in Worlds do
 	pad.Parent = workspace
 end
 
-type P = { s: any, save: boolean, joined: number, target: { number }?, nextHit: number, toy: any, hatch: any, calls: number, callT: number, dirty: boolean, best: number, trip: number? }
+type P = { s: any, save: boolean, joined: number, target: { number }?, nextHit: number, toy: any, hatch: any, calls: number, callT: number, dirty: boolean, best: number, trip: number?, caught: boolean? }
 local all: { [Player]: P } = {}
 local boards: { [string]: { any } } = {}
 local eventEnd = 0
@@ -221,6 +221,15 @@ Act.OnServerInvoke = function(p: Player, name: any, ...: any): ...any
 		sync(p, d)
 		return true, nil, { boards = boards, offline = d.toy.offline or 0, event = eventEnd }
 	end
+	if name == "Catch" then -- coins of the run on the loading screen: once per visit, never many
+		local n = ...
+		if d.caught or type(n) ~= "number" or n ~= n or n < 1 then return false end
+		d.caught = true
+		local got = math.floor(math.min(n, 60))
+		d.s.coins += got
+		sync(p, d)
+		return true, got
+	end
 	if name == "Trip" then -- the others in this world see how somebody flies away or lands
 		local stage = ...
 		if stage ~= "go" and stage ~= "land" then return false end
@@ -299,10 +308,10 @@ local function reward(w: number, i: number, b: B)
 						end
 					end
 				end
-				if pet then sync(p, d) end
 			end
 			d.dirty = true
 			Push:FireClient(p, "Reward", i, coins, gems, pet, fresh)
+			if pet then task.delay(0.6, function() if all[p] == d then sync(p, d) end end) end -- after the message: the player sees the pet in the film first
 		end
 		if d and d.target and d.target[1] == w and d.target[2] == i then d.target = nil end
 	end

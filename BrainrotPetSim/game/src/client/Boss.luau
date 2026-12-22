@@ -3,7 +3,8 @@
 -- everything flies apart in slow motion, treasure rains down and, with luck, their pet climbs out of the crater.
 local Players = game:GetService("Players")
 local Shared = script.Parent.Parent.Shared
-local L, Theme = require(Shared.Logic), require(Shared.Theme)
+local L, Theme, Places = require(Shared.Logic), require(Shared.Theme), require(Shared.Places)
+local World, Pets = require(script.Parent.World), require(script.Parent.Pets)
 local Fx, Vfx, Mob, Chest = require(script.Parent.Fx), require(script.Parent.Vfx), require(script.Parent.Mob), require(script.Parent.Chest)
 local Travel, Hatch, Puppet, Mesh, Block = require(script.Parent.Travel), require(script.Parent.Hatch), require(script.Parent.Puppet), require(script.Parent.Mesh), require(script.Parent.Block)
 local Kit = require(script.Parent.ui.Kit)
@@ -15,6 +16,30 @@ local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local sin, cos, pi, smooth, clamp = math.sin, math.cos, math.pi, Fx.smooth, math.clamp
 local WHITE = Color3.new(1, 1, 1)
 
+-- how much stands in the way of a camera that looks at the boss from the angle a: trees, rocks, shops, hills
+local function crowd(b: any, foot: Vector3): (number, number) -> number
+	local list = {}
+	local O = foot - Places.Offset[World.id]
+	for _, p in World.data.props do
+		local x, z = p[2] - O.X, p[4] - O.Z
+		if x * x + z * z > 80 * 80 then continue end
+		local m = Mesh.get("Props", World.data.kinds[p[1]])
+		if not m then continue end
+		local size = m.size * V(p[6], p[7], p[8])
+		if size.Y > 3 then table.insert(list, { x = x, z = z, r = math.max(size.X, size.Z) / 2 + 2.5, y = p[3] - O.Y, h = p[3] - O.Y + size.Y + 2 }) end
+	end
+	return function(a: number, far: number): number
+		local n = 0
+		for i = 4, 10 do
+			local d = far * i / 10
+			local p = V(sin(a) * d, 3 + d * 0.22, cos(a) * d)
+			for _, q in list do if p.Y < q.h and p.Y > q.y - 2 and (p.X - q.x) ^ 2 + (p.Z - q.z) ^ 2 < q.r * q.r then n += 1 end end
+			local g = Pets.ground(foot + p + V(0, 12, 0)) -- a hill
+			if g and g > foot.Y + p.Y - 2 then n += 1.5 end
+		end
+		return n + Block.between(foot + V(0, 4, 0), foot + V(sin(a) * far, 4, cos(a) * far), b)
+	end
+end
 local function loud(at: Vector3): number return clamp(1.25 - (workspace.CurrentCamera.CFrame.Position - at).Magnitude / 260, 0, 1) end
 -- name and clock above the boss
 local function plate(b: any, at: Vector3)
@@ -23,7 +48,7 @@ local function plate(b: any, at: Vector3)
 	local a = Instance.new("Attachment")
 	a.Name = "BossName"
 	a.Parent = workspace.Terrain
-	a.WorldPosition = at + V(0, 19 * b.s, 0)
+	a.WorldPosition = at + V(0, b.top + 9, 0)
 	g.Adornee, g.Parent = a, Players.LocalPlayer:WaitForChild("PlayerGui")
 	local function line(text: string, y: number, h: number, color: Color3): TextLabel
 		local l = Kit.new("TextLabel", { BackgroundTransparency = 1, FontFace = Theme.Face, TextScaled = true, Text = text, TextColor3 = color, Size = UDim2.fromScale(1, h), Position = UDim2.fromScale(0, y), Parent = g }, { Kit.stroke(3, nil, true) })
@@ -100,10 +125,11 @@ function M.death(b: any, mine: boolean, prize: any?)
 	-- the side with the freest view
 	local yaw0 = math.atan2(d.root.LookVector.X, d.root.LookVector.Z) + pi
 	local best, hits = yaw0, math.huge
-	for i = 0, 11 do
-		local a = yaw0 + (if i % 2 == 0 then 1 else -1) * (i + 1) // 2 * pi / 6
+	local full = crowd(b, foot)
+	for i = 0, 15 do
+		local a = yaw0 + (if i % 2 == 0 then 1 else -1) * (i + 1) // 2 * pi / 8
 		local n = i * 0.2
-		for j = -1, 2 do n += Block.between(foot + V(0, 4 * s, 0), foot + V(sin(a + j * 0.45) * 13 * s, 4 * s, cos(a + j * 0.45) * 13 * s), b) end
+		for j = -1, 2 do n += full(a + j * 0.4, (if j == 2 then 18 else 14) * s) end -- the whole way of the camera
 		if n < hits then best, hits = a, n end
 	end
 	local function eye(a: number, far: number, up: number): Vector3 return foot + V(sin(a) * far, up, cos(a) * far) * s end
@@ -156,10 +182,10 @@ function M.death(b: any, mine: boolean, prize: any?)
 			if p then Fx.burst(p.Position, color, 8, 26, 1.6) end
 		end
 		if mine then
-			local head = foot + V(0, 7.6 * s + up, 0)
+			local T = b.top -- the whole head with its horns stays in the picture
 			local a = best - 0.35 + 0.9 * smooth(two)
-			local close = CFrame.lookAt(eye(best - 0.35, 9.5, 5.2), head)
-			local low = CFrame.lookAt(eye(a, 12.5 + 1.5 * two, 1.4 + 0.8 * two), foot + V(0, 5.2 * s + up * 0.8, 0))
+			local close = CFrame.lookAt(eye(best - 0.35, 1.32 * T / s, 0.6 * T / s), foot + V(0, 0.68 * T + up, 0))
+			local low = CFrame.lookAt(eye(a, (1.55 + 0.12 * two) * T / s, 0.16 * T / s), foot + V(0, 0.52 * T + up * 0.85, 0))
 			local want = close:Lerp(low, smooth((t - 0.8) / 0.9))
 			film(back, want, smooth(t / 0.6))
 			cam.FieldOfView = fov0 + (52 - fov0) * smooth(t / 0.6) - 8 * two
@@ -196,13 +222,13 @@ function M.death(b: any, mine: boolean, prize: any?)
 	local from, fov = cam.CFrame, cam.FieldOfView
 	local a = best + 0.55
 	Fx.run(2.5, function(k)
-		local far = CFrame.lookAt(eye(a + 0.3 * k, 19 + 2 * k, 6 + 2.5 * k), foot + V(0, 5 * s, 0))
+		local far = CFrame.lookAt(eye(a + 0.25 * k, 16.5 + 1.5 * k, 5 + 2 * k), foot + V(0, 5 * s, 0))
 		film(from, far, 1 - (1 - math.min(k * 2.2, 1)) ^ 3)
 		cam.FieldOfView = fov + (62 - fov) * smooth(k * 2)
 	end)
 	Fx.tween(title, 0.35, { Position = UDim2.fromScale(0.5, -0.2) }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
 	-- 4. the pet climbs out of the crater
-	if prize and prize.pet then M.pet(foot, eye(a + 0.3, 1, 0) - foot, prize, fov0) end
+	if prize and prize.pet then M.pet(foot, eye(a + 0.25, 1, 0) - foot, prize, fov0) end
 	from, fov = cam.CFrame, cam.FieldOfView
 	for i, q in bars do Fx.tween(q, 0.5, { Position = UDim2.fromScale(0, if i == 1 then -0.12 else 1.12) }, Enum.EasingStyle.Quint) end
 	Fx.run(0.8, function(k)

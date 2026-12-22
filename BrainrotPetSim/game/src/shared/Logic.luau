@@ -20,6 +20,7 @@ function L.init(data: any)
 	for _, e in data.eggs do EGG[e.id] = e end
 end
 function L.pet(id: string): any return PET[id] end
+function L.pets(): { any } return Data.pets end
 function L.egg(id: string): any return EGG[id] end
 function L.zone(w: number, z: number): any
 	local world = Data.worlds[w]

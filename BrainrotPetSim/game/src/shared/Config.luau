@@ -11,7 +11,7 @@ return {
 	Breakables = { Coins = { hp = 1, reward = 1, respawn = 6 }, Crate = { hp = 3, reward = 3.3, respawn = 9 }, PiggyBank = { hp = 8, reward = 9.5, respawn = 14 }, Chest = { hp = 25, reward = 32, respawn = 45 }, ChestSecret = { hp = 60, reward = 90, respawn = 120 }, Boss = { hp = 230, reward = 340, respawn = 420 } } :: { [string]: { hp: number, reward: number, respawn: number } },
 	-- a boss visits every world with players in it: first after so many seconds, then every so many; it leaves when nobody fights it any more.
 	-- secret, mythic: chance of its pet for everybody who did at least `share` of the damage
-	Boss = { first = 75, every = 420, stay = 300, secret = 0.12, mythic = 0.02, share = 0.03, gems = 30, size = 2.9 },
+	Boss = { first = 75, every = 420, stay = 300, secret = 0.12, mythic = 0.02, share = 0.03, gems = 30, size = 2.4 },
 	GemChance = 0.05,
 	Upgrades = {
 		{ id = "power", name = "Pet Power", icon = "Sword", text = "+10% damage", step = 0.10, max = 25, cost = 15, grow = 1.35 },

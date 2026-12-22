@@ -13,6 +13,7 @@ M.begun = false -- my pets have reached the target and hit it at least once
 M.onStrike = nil :: ((any) -> ())?
 M.enemy = {} :: { [Player]: { i: number, t: number } }
 M.hidden = false
+M.keep = false -- a new pet has been won and is about to be shown: the team waits for it
 M.spar = nil :: any -- the champion of an arena my pets are training with
 local me = Players.LocalPlayer
 local Body = require(script.Parent.Body)
@@ -158,7 +159,7 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 			continue
 		end
 		local r = root :: BasePart
-		if (not squads[p] or squads[p].key ~= key) and not loading[p] then
+		if (not squads[p] or squads[p].key ~= key) and not loading[p] and not (p == me and M.keep and squads[p]) then
 			loading[p] = true
 			task.spawn(function()
 				loadSquad(p, key, (if c and Body.stay[c] then Body.stay[c] else r.CFrame).Position)

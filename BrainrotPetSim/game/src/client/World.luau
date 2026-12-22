@@ -175,6 +175,8 @@ function W.boss(i: number, zone: number, spot: number, till: number, hp: number,
 	if old and old.alive then W.breakable(i, false) end
 	local sp = W.data.spawn
 	local b = { kind = "Boss", boss = true, model = name, foe = Foes.Kinds[name], cf = CFrame.new(pos) * CFrame.Angles(0, math.atan2(sp[1] - at[1], sp[3] - at[3]), 0), zone = zone, s = Config.Boss.size, alive = true, hp = hp, i = i, till = till } :: any
+	local m = Mesh.get("Props", name)
+	b.top = if m then (m.center.Y + m.size.Y / 2) * b.s else 14 * b.s -- how high its horns reach
 	W.breaks[i] = b
 	W.breakable(i, true, true)
 	b.hp = hp

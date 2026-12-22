@@ -82,7 +82,7 @@ return function(E: any, dir: string): any
 	-- tweens really move here
 	local pi = math.pi
 	local OUT: { [string]: (number) -> number } = {
-		Linear = function(k) return k end, Quad = function(k) return 1 - (1 - k) ^ 2 end, Quint = function(k) return 1 - (1 - k) ^ 5 end, Sine = function(k) return math.sin(k * pi / 2) end,
+		Linear = function(k) return k end, Quart = function(k) return 1 - (1 - k) ^ 4 end, Quad = function(k) return 1 - (1 - k) ^ 2 end, Quint = function(k) return 1 - (1 - k) ^ 5 end, Sine = function(k) return math.sin(k * pi / 2) end,
 		Back = function(k) return 1 + 2.70158 * (k - 1) ^ 3 + 1.70158 * (k - 1) ^ 2 end,
 		Elastic = function(k) return if k <= 0 then 0 elseif k >= 1 then 1 else 2 ^ (-10 * k) * math.sin((k * 10 - 0.75) * 2 * pi / 3) + 1 end,
 		Bounce = function(k) local n, d = 7.5625, 2.75; if k < 1 / d then return n * k * k elseif k < 2 / d then k -= 1.5 / d return n * k * k + 0.75 elseif k < 2.5 / d then k -= 2.25 / d return n * k * k + 0.9375 else k -= 2.625 / d return n * k * k + 0.984375 end end,
