@@ -8,7 +8,7 @@ local Pack = require(script.Parent.Parent.Shared.Pack)
 local Config = require(script.Parent.Parent.Shared.Config)
 local M = {}
 type Head = { w: number, h: number, p: number, cols: number, cell: number, names: { string } }
-local place: { [string]: Vector2 } = {}
+local place: { [string]: Vector2 }, small: { [string]: Vector2 } = {}, {}
 local cell, content = 170, nil :: any
 local waiting: { ImageLabel } = {}
 
@@ -39,13 +39,26 @@ local function show(v: ImageLabel)
 	local p = place[v:GetAttribute("Icon") :: string]
 	if not p then return end
 	if type(content) == "string" then v.Image = content else v.ImageContent = content end
-	v.ImageRectOffset, v.ImageRectSize = p, Vector2.new(cell, cell)
+	-- small copies are drawn for small places: shrinking the big picture there would make the edges rough
+	local function fit()
+		local side = math.min(v.AbsoluteSize.X, v.AbsoluteSize.Y)
+		if side > 0 and side <= 76 then
+			v.ImageRectOffset, v.ImageRectSize = small[v:GetAttribute("Icon") :: string], Vector2.new(68, 68)
+		else
+			v.ImageRectOffset, v.ImageRectSize = p, Vector2.new(cell, cell)
+		end
+	end
+	fit()
+	v:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 end
 function M.load()
 	local head, pixels = unpackSheet()
 	cell = head.cell
-	for i, n in head.names do place[n] = Vector2.new((i - 1) % head.cols, (i - 1) // head.cols) * cell end
-	place.Shop = place.Cart
+	for i, n in head.names do
+		place[n] = Vector2.new((i - 1) % head.cols, (i - 1) // head.cols) * cell
+		small[n] = Vector2.new((i - 1) % 15 * 68, 852 + (i - 1) // 15 * 68)
+	end
+	place.Shop, small.Shop = place.Cart, small.Cart
 	if Config.IconSheet ~= "" then
 		content = Config.IconSheet
 	else

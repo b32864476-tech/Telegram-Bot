@@ -114,8 +114,8 @@ function Kit.button(text: string, color: Color3, props: Props?, click: (() -> ()
 	})
 	if icon then
 		new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = b }, {
-			new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
-			Kit.icon(icon, { Size = UDim2.fromOffset(size + 14, size + 14), LayoutOrder = 1, ZIndex = 3 }),
+			new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 7), SortOrder = Enum.SortOrder.LayoutOrder }),
+			Kit.icon(icon, { Size = UDim2.fromOffset(size + 8, size + 8), LayoutOrder = 1, ZIndex = 3 }),
 			Kit.text(text, size, { Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, ZIndex = 3 }),
 		})
 	else
@@ -166,8 +166,8 @@ function Kit.window(title: string, icon: string, color: Color3, w: number, h: nu
 	new("Frame", { BackgroundColor3 = color, Size = UDim2.new(1, 0, 0, 24), Position = UDim2.new(0, 0, 1, -24), Parent = head })
 	Kit.studs(color, w - 40, 60).Parent = head
 	new("Frame", { BackgroundColor3 = T.Ink, Size = UDim2.new(1, 0, 0, 5), Position = UDim2.new(0, 0, 1, -2), Parent = head })
-	Kit.icon(icon, { Size = UDim2.fromOffset(56, 56), Position = UDim2.new(0, 14, 0.5, -29), ZIndex = 3, Parent = head })
-	Kit.text(title, 38, { Size = UDim2.new(1, -170, 1, 0), Position = UDim2.fromOffset(82, -1), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3, Parent = head })
+	Kit.icon(icon, { Size = UDim2.fromOffset(48, 48), Position = UDim2.new(0, 16, 0.5, -25), ZIndex = 3, Parent = head })
+	Kit.text(title, 38, { Size = UDim2.new(1, -170, 1, 0), Position = UDim2.fromOffset(76, -1), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3, Parent = head })
 	local close = Kit.button("X", T.Red, { Name = "Close", Size = UDim2.fromOffset(52, 52), Position = UDim2.new(1, -40, 0, -14), TextSize = 28, Radius = 16, Stroke = 4, ZIndex = 4, Parent = root })
 	local body = new("Frame", { Name = "Body", BackgroundTransparency = 1, Size = UDim2.new(1, -32, 1, -92), Position = UDim2.fromOffset(16, 82), Parent = root })
 	return { root = root, body = body, close = close }

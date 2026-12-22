@@ -18,13 +18,13 @@ function Hud.build(ctx: any): any
 	for i, m in Hud.Menu do
 		local b = block(m[3], { Class = "TextButton", Text = "", AutoButtonColor = false, Name = m[4], LayoutOrder = i, Radius = 18, Stroke = 4, Parent = menu }, {
 			new("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.8, Size = UDim2.new(1, -20, 0, 6), Position = px(10, 6) }, { Kit.corner(4) }),
-			icon(m[2], { Size = px(74, 70), Position = px(9, 1), ZIndex = 2 }), text(m[1], 19, { Size = UDim2.new(1, 0, 0, 26), Position = UDim2.new(0, 0, 1, -30), ZIndex = 3 }),
+			icon(m[2], { Size = px(50, 50), Position = px(21, 15), ZIndex = 2 }), text(m[1], 19, { Size = UDim2.new(1, 0, 0, 26), Position = UDim2.new(0, 0, 1, -30), ZIndex = 3 }),
 		})
 		if Kit.press then Kit.press(b); b.Activated:Connect(function() ctx.open(m[4]) end) end
 	end
 	local function pill(name: string, ic: string, value: string, col: Color3, y: number, click: string)
-		local p = block(T.Panel, { Name = name, Size = px(230, 54), Position = px(34, y), Radius = 18, Stroke = 4, Parent = root }, { icon(ic, { Size = px(66, 66), Position = px(-22, -7), ZIndex = 3 }) })
-		h[name] = text(value, 28, { Size = UDim2.new(1, -104, 1, 0), Position = px(50, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = col, ZIndex = 3, Parent = p })
+		local p = block(T.Panel, { Name = name, Size = px(230, 54), Position = px(14, y), Radius = 18, Stroke = 4, Parent = root }, { icon(ic, { Size = px(40, 40), Position = px(9, 7), ZIndex = 3 }) })
+		h[name] = text(value, 28, { Size = UDim2.new(1, -112, 1, 0), Position = px(59, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = col, ZIndex = 3, Parent = p })
 		Kit.button("+", T.Green, { Size = px(40, 40), Position = UDim2.new(1, -47, 0, 7), TextSize = 28, Radius = 12, Parent = p }, function() ctx.ui.shop = click; ctx.open("Shop") end)
 	end
 	pill("coins", "Coin", L.fmt(s.coins), Color3.fromRGB(255, 218, 84), 16, "Boosts")
@@ -71,7 +71,7 @@ function Hud.boosts(h: any, ctx: any)
 	for i, b in Config.Boosts do
 		local left = (ctx.s.boosts[b.id] or 0) - ctx.now
 		if left > 0 then
-			block(T.Panel, { Size = px(118, 42), LayoutOrder = i, Radius = 12, Parent = h.boosts }, { icon(b.icon, { Size = px(38, 38), Position = px(3, 2) }), text(L.clock(left), 19, { Size = UDim2.new(1, -44, 1, 0), Position = px(42, 0) }) })
+			block(T.Panel, { Size = px(118, 42), LayoutOrder = i, Radius = 12, Parent = h.boosts }, { icon(b.icon, { Size = px(30, 30), Position = px(9, 6) }), text(L.clock(left), 19, { Size = UDim2.new(1, -44, 1, 0), Position = px(42, 0) }) })
 		end
 	end
 end

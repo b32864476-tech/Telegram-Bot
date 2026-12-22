@@ -85,7 +85,7 @@ function W.Shop(ctx)
 		for i, b in Config.Boosts do
 			local left = (s.boosts[b.id] or 0) - ctx.now
 			local c = block(T.Panel2, { LayoutOrder = i, Radius = 16, Parent = area })
-			block(T.Cell, { Size = px(130, 152), Position = px(14, 14), Radius = 14, Stroke = 0, Parent = c }, { icon(b.icon, { Size = px(120, 134), Position = px(5, 8), ZIndex = 2 }) })
+			block(T.Cell, { Size = px(130, 152), Position = px(14, 14), Radius = 14, Stroke = 0, Parent = c }, { icon(b.icon, { Size = px(96, 96), Position = px(17, 28), ZIndex = 2 }) })
 			text(b.name, 27, { Position = px(158, 14), Size = px(250, 32), TextXAlignment = LEFT, Parent = c })
 			text(if left > 0 then "Active: " .. L.clock(left) else "Lasts 10 minutes", 19, { Position = px(158, 50), Size = px(250, 26), TextXAlignment = LEFT, TextColor3 = if left > 0 then Color3.fromRGB(130, 255, 140) else T.Dim, Parent = c })
 			button(tostring(b.cost), T.Blue, { Size = px(244, 54), Position = px(158, 108), Icon = "Gem", TextSize = 25, Parent = c }, function() ctx.act("Boost", b.id) end)
@@ -95,7 +95,7 @@ function W.Shop(ctx)
 		for i, p in Config.Passes do
 			local own = s.passes[p.key]
 			local c = block(T.Panel2, { LayoutOrder = i, Radius = 16, Parent = area })
-			icon(p.icon, { Size = px(84, 84), Position = px(10, 10), Parent = c })
+			icon(p.icon, { Size = px(72, 72), Position = px(16, 15), Parent = c })
 			text(p.name, 23, { Position = px(100, 14), Size = px(170, 28), TextXAlignment = LEFT, Parent = c })
 			text(p.text, 17, { Position = px(100, 44), Size = px(168, 46), TextXAlignment = LEFT, TextWrapped = true, TextColor3 = T.Dim, TextYAlignment = Enum.TextYAlignment.Top, Parent = c })
 			button(if own then "Owned" elseif p.id == 0 then "Soon" else "R$ " .. p.robux, if own then T.Grey elseif p.id == 0 then T.Grey else T.Green, { Size = UDim2.new(1, -24, 0, 56), Position = px(12, 124), TextSize = 25, Parent = c }, function() if not own then ctx.act("Pass", p.key) end end)
@@ -105,7 +105,7 @@ function W.Shop(ctx)
 		for i, p in Config.Products do
 			if (p.donate == true) == (tab == "Support") then
 				local c = block(if p.donate then Kit.shade(T.Pink, 0.5) else Kit.shade(T.Blue, 0.5), { LayoutOrder = i, Radius = 16, Parent = area })
-				icon(p.icon, { Size = px(216, 216), Position = px(30, 18), Parent = c })
+				icon(p.icon, { Size = px(172, 172), Position = px(52, 48), Parent = c })
 				if p.tag then block(T.Yellow, { Size = px(88, 34), Position = px(178, 10), Radius = 10, ZIndex = 4, Parent = c }, { text(p.tag, 20, { Size = sc(1, 1), ZIndex = 5 }) }) end
 				text(p.name, 30, { Position = px(0, 240), Parent = c })
 				text(if p.donate then "Thank you! Shown on the board" else "Added right away", 17, { Position = px(0, 274), TextColor3 = T.Dim, Parent = c })
@@ -124,7 +124,7 @@ function W.Upgrades(ctx)
 		local lvl = L.level(s, u.id)
 		local max = lvl >= u.max
 		local c = block(T.Panel2, { LayoutOrder = i, Radius = 16, Parent = area })
-		block(T.Cell, { Size = px(104, 104), Position = px(14, 14), Radius = 14, Stroke = 0, Parent = c }, { icon(u.icon, { Size = px(92, 92), Position = px(6, 6), ZIndex = 2 }) })
+		block(T.Cell, { Size = px(104, 104), Position = px(14, 14), Radius = 14, Stroke = 0, Parent = c }, { icon(u.icon, { Size = px(74, 74), Position = px(15, 15), ZIndex = 2 }) })
 		text(u.name, 24, { Position = px(130, 10), Size = px(260, 28), TextXAlignment = LEFT, Parent = c })
 		text(u.text .. " per level", 17, { Position = px(130, 38), Size = px(260, 22), TextXAlignment = LEFT, TextColor3 = T.Dim, Parent = c })
 		Kit.bar(lvl / u.max, T.Blue, lvl .. "/" .. u.max, { Size = px(116, 34), Position = px(132, 78), Parent = c })
@@ -149,7 +149,7 @@ function W.Slots(ctx)
 	local own = s.passes.Slots3
 	local function card(x: number, title: string, sub: string, col: Color3): any
 		return block(Kit.shade(col, 0.5), { Size = px(306, 318), Position = px(x, 40), Radius = 18, Parent = w.body }, {
-			icon("Paw", { Size = px(130, 130), Position = px(88, 12) }), text(title, 30, { Position = px(0, 146) }), text(sub, 19, { Position = px(0, 184), TextColor3 = T.Dim }),
+			icon("Paw", { Size = px(108, 108), Position = px(99, 24) }), text(title, 30, { Position = px(0, 146) }), text(sub, 19, { Position = px(0, 184), TextColor3 = T.Dim }),
 		})
 	end
 	local a = card(8, "+1 Slot", if max then "All coin slots bought" else "Bought " .. lvl .. " of " .. u.max, T.Yellow)
@@ -229,7 +229,7 @@ function W.Rebirth(ctx)
 	local w = Kit.window("REBIRTH", "Rebirth", T.Pink, 640, 500)
 	local function side(x: number, title: string, n: number, col: Color3)
 		block(Kit.shade(col, 0.5), { Size = px(236, 180), Position = px(x, 4), Radius = 16, Parent = w.body }, {
-			text(title, 21, { Position = px(0, 10), TextColor3 = T.Dim }), icon("Rebirth", { Size = px(76, 76), Position = px(80, 36) }),
+			text(title, 21, { Position = px(0, 10), TextColor3 = T.Dim }), icon("Rebirth", { Size = px(66, 66), Position = px(85, 42) }),
 			text(plural(n, "rebirth"), 24, { Position = px(0, 112) }), text("+" .. n * 50 .. "% coins", 21, { Position = px(0, 142), TextColor3 = T.Yellow }),
 		})
 	end
@@ -250,7 +250,7 @@ function W.Gifts(ctx)
 		local done, left = s.gifts[tostring(i)], g.min * 60 - ctx.session
 		local ready = not done and left <= 0
 		local c = block(if ready then Kit.shade(T.Pink, 0.55) else T.Panel2, { LayoutOrder = i, Radius = 16, Parent = grid })
-		icon("Gift", { Size = px(100, 100), Position = px(73, 6), Parent = c })
+		icon("Gift", { Size = px(82, 82), Position = px(82, 16), Parent = c })
 		local parts = {}
 		if g.coins and g.coins > 0 then table.insert(parts, L.fmt(g.coins * L.scale(s)) .. " coins") end
 		if g.boost then table.insert(parts, "2x " .. g.boost) end
@@ -306,7 +306,7 @@ function W.Wheel(ctx)
 	block(T.Ink, { Size = sc(1, 1), Radius = 210, Stroke = 6, Parent = disc })
 	for i, p in Config.Wheel do
 		local a = math.rad((i - 1) * 45 - 90)
-		block(cols[i], { Size = px(112, 112), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(210 + math.cos(a) * 142, 210 + math.sin(a) * 142), Radius = 56, Stroke = 4, ZIndex = 2, Rotation = (i - 1) * 45, Parent = disc }, { icon(p.icon, { Size = px(66, 66), Position = px(23, 6), ZIndex = 3 }), text(p.text, 16, { Position = px(-4, 74), Size = px(120, 22), ZIndex = 3 }) })
+		block(cols[i], { Size = px(112, 112), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(210 + math.cos(a) * 142, 210 + math.sin(a) * 142), Radius = 56, Stroke = 4, ZIndex = 2, Rotation = (i - 1) * 45, Parent = disc }, { icon(p.icon, { Size = px(54, 54), Position = px(29, 12), ZIndex = 3 }), text(p.text, 16, { Position = px(-4, 74), Size = px(120, 22), ZIndex = 3 }) })
 	end
 	block(T.Yellow, { Size = px(96, 96), Position = px(162, 162), Radius = 48, Stroke = 5, ZIndex = 3, Parent = disc }, { icon("Rebirth", { Size = px(70, 70), Position = px(13, 13), ZIndex = 4 }) })
 	block(T.Red, { Name = "Pointer", Size = px(30, 44), Position = px(201, -2), Radius = 8, Stroke = 4, ZIndex = 5, Parent = w.body })
