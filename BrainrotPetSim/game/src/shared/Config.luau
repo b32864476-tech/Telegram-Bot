@@ -52,7 +52,7 @@ return {
 		{ text = "2x Luck", icon = "PotionLuck", boost = "luck", w = 10 }, { text = "50 Gems", icon = "GemPile", gems = 50, w = 8 }, { text = "2x Damage", icon = "PotionDamage", boost = "damage", w = 5 }, { text = "250 Gems", icon = "GemChest", gems = 250, w = 1 },
 	} :: { { text: string, icon: string, coins: number?, gems: number?, boost: string?, w: number } },
 	WheelCost = 25, WheelWait = 86400,
-	Settings = { { id = "music", name = "Music" }, { id = "sfx", name = "Sounds" }, { id = "fast", name = "Low Graphics" }, { id = "others", name = "Show Other Pets" }, { id = "auto", name = "Auto Farm" }, { id = "skip", name = "Short Egg Animation" } },
+	Settings = { { id = "music", name = "Music" }, { id = "musicVol", name = "Music Volume" }, { id = "sfx", name = "Sounds" }, { id = "fast", name = "Low Graphics" }, { id = "others", name = "Show Other Pets" }, { id = "auto", name = "Auto Farm" }, { id = "skip", name = "Short Egg Animation" } },
 	Boards = { { id = "Coins", name = "MOST COINS" }, { id = "Power", name = "STRONGEST TEAM" }, { id = "Rebirths", name = "MOST REBIRTHS" }, { id = "Donated", name = "TOP SUPPORTERS" } },
 	-- light of all worlds: 1 = normal, 0.9 = darker, 1.1 = brighter
 	WorldLight = 1,

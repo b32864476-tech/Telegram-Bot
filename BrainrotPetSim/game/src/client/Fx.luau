@@ -3,6 +3,7 @@
 local TS, SS, Debris, RS, Lighting = game:GetService("TweenService"), game:GetService("SoundService"), game:GetService("Debris"), game:GetService("RunService"), game:GetService("Lighting")
 local Shared = script.Parent.Parent.Shared
 local Config, Theme = require(Shared.Config), require(Shared.Theme)
+local Spark = require(script.Parent.Spark)
 local Fx = {}
 Fx.sfx, Fx.music, Fx.low = true, true, false
 
@@ -101,9 +102,11 @@ function Fx.loop(name: string): ((number, number) -> (), (number) -> ())
 	end
 end
 
--- ---------- music: one track per zone, crossfade ----------
+-- ---------- music: only one track plays at any moment, near a border there is silence ----------
+Fx.volume = 0.7 -- 0..1, from the settings
+Fx.near = 1 -- 0 at a zone border, 1 far from it
 local tracks: { [string]: Sound } = {}
-local current = ""
+local want, playing, duck, level = "", "", 1, 0
 local NAMES = { "Meadow", "Beach", "Arcade", "Lava" }
 function Fx.zoneMusic(world: number, zone: number)
 	local base = if zone == 0 then "Hub" else NAMES[zone]
@@ -111,44 +114,57 @@ function Fx.zoneMusic(world: number, zone: number)
 	for _, k in { "W" .. world .. base, "W" .. world } do
 		if (Config.Music[k] or 0) ~= 0 then key = k; break end
 	end
-	if key == current then return end
-	current = key
+	want = key
 	local id = Config.Music[key] or 0
 	if id ~= 0 and not tracks[key] then
 		local s = Instance.new("Sound")
 		s.Name, s.SoundId, s.Looped, s.Volume, s.Parent = key, "rbxassetid://" .. id, true, 0, SS
-		s:Play()
 		tracks[key] = s
 	end
-	Fx.refreshMusic()
 end
-function Fx.refreshMusic(duck: number?)
-	for k, s in tracks do
-		Fx.tween(s, 2.5, { Volume = if k == current and Fx.music then (Config.MusicVolume[k] or 0.3) * (duck or 1) else 0 }, Enum.EasingStyle.Sine)
+function Fx.refreshMusic(k: number?) duck = k or 1 end -- quieter during scenes
+RS.Heartbeat:Connect(function(dt)
+	local s = tracks[playing]
+	local goal = if playing == want and Fx.music then duck * Fx.near else 0
+	-- fades out in about a second, comes back a little slower
+	level += math.clamp(goal - level, -dt * 0.9, dt * 0.55)
+	if s then s.Volume = level * level * (3 - 2 * level) * (Config.MusicVolume[playing] or 0.3) * Fx.volume * 1.4 end
+	if playing ~= want and level <= 0.001 then -- the old track is silent and stops, only then the new one begins
+		if s then s:Pause() end
+		playing = want
+		if tracks[playing] then tracks[playing]:Resume() end
 	end
-end
+end)
 
 -- ---------- particles ----------
-local SPARK, SMOKE = "rbxasset://textures/particles/sparkles_main.dds", "rbxasset://textures/particles/smoke_main.dds"
+-- Pic = name of an own picture (see Spark): glint, star, stud, soft, cloud, ring, drop, petal, flake, ember
 function Fx.emitter(parent: Instance, o: any): ParticleEmitter
 	local e = Instance.new("ParticleEmitter")
-	e.Texture, e.LightEmission, e.Rate = SPARK, 0.8, 0
-	for k, v in o do (e :: any)[k] = v end
+	e.LightEmission, e.Rate = 0.8, 0
+	local pic = Spark.get(o.Pic or "glint")
+	if pic then (e :: any).TextureContent = pic end
+	for k, v in o do if k ~= "Pic" then (e :: any)[k] = v end end
 	e.Parent = parent
 	return e
 end
-Fx.SPARK, Fx.SMOKE = SPARK, SMOKE
 local function puff(size: number): NumberSequence
 	return NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.3), NumberSequenceKeypoint.new(0.25, size), NumberSequenceKeypoint.new(1, 0) })
 end
 Fx.puff = puff
-function Fx.burst(at: Vector3, color: Color3, n: number, speed: number, size: number, smoke: boolean?)
+-- pic: true = dust, a name = that picture, nothing = glints together with small studs
+function Fx.burst(at: Vector3, color: Color3, n: number, speed: number, size: number, pic: (boolean | string)?)
 	if Fx.low then n = math.ceil(n / 3) end
 	local a = Instance.new("Attachment")
 	a.WorldPosition = at
 	a.Parent = workspace.Terrain
-	local e = Fx.emitter(a, { Color = ColorSequence.new(color), Size = puff(size), Speed = NumberRange.new(speed * 0.4, speed), Lifetime = NumberRange.new(0.4, 0.9), SpreadAngle = Vector2.new(180, 180), Acceleration = Vector3.new(0, -speed * 1.4, 0), Drag = 1.5, Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-200, 200), Texture = if smoke then SMOKE else SPARK, LightEmission = if smoke then 0 else 0.8 })
-	e:Emit(n)
+	local dust = pic == true
+	local list = if dust then { "cloud" } elseif pic then { pic :: string } elseif n > 4 then { "glint", "stud" } else { "glint" }
+	for i, name in list do
+		local solid = name ~= "glint" and name ~= "ember"
+		local e = Fx.emitter(a, { Pic = name, Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), if solid then 0 else 0.35), color), Size = puff(if name == "stud" then size * 0.5 else size), Speed = NumberRange.new(speed * 0.4, speed), Lifetime = NumberRange.new(0.4, 0.9), SpreadAngle = Vector2.new(180, 180), Acceleration = Vector3.new(0, if dust then 2 else -speed * 1.4, 0), Drag = if dust then 3 else 1.5, Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-200, 200), LightEmission = if dust then 0 elseif solid then 0.25 else 0.9 })
+		if dust then e.Transparency = NumberSequence.new(0.25, 1) end
+		e:Emit(if #list == 1 then n elseif i == 1 then math.ceil(n * 0.6) else math.ceil(n * 0.4))
+	end
 	Debris:AddItem(a, 1.2)
 end
 -- flat studs that fly out and fall: breaking things, confetti

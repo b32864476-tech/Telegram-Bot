@@ -119,13 +119,17 @@ local function fight(b, t)
 	return E.go(t or 12, 1 / 30, function() return not b.alive end)
 end
 local function piles(kind, zone) local out = {}; for _, x in M.World.breaks do if x.kind == kind and x.zone == zone and x.alive then table.insert(out, x) end end return out end
+-- 0. without pets a tap does nothing; E far from everything opens nothing
+E.fire(E.sig(S("UserInputService"), "InputBegan"), { UserInputType = E.Enum.UserInputType.Keyboard, KeyCode = E.Enum.KeyCode.E }, false); E.go(0.6)
+assert(not win(), "the E key opens a window far from everything")
 server("Setting", "sfx", true)
-cam.CFrame = CF(piles("Coins", 1)[1].cf.Position + V(20, 20, 20))
-say("tap breaks a pile:", fight(piles("Coins", 1)[1]))
-E.go(1.5)
-server("Hello")
-say("coins", state.coins, "tutorial step", state.tutorial)
-assert(state.coins > 0, "no coins")
+assert(state.coins == 100, "a new player has no coins for the first egg")
+do
+	local b = piles("Coins", 1)[1]
+	cam.CFrame = CF(b.cf.Position + V(20, 20, 20))
+	fight(b, 3)
+	if b.hp < 1 or M.Pets.target then E.errors["TEST: a tap without pets does something"] = 1 end
+end
 -- 2. every code, then the egg through the window
 for _, c in { "RELEASE", "BRAINROT", "LUCKY", "STUDS" } do server("Code", c) end
 say("coins after codes", state.coins, "gems", state.gems)
@@ -133,31 +137,51 @@ local egg = M.Pets.eggs[1]
 assert(egg, "egg is not on its pedestal")
 go(egg.pos + V(0, 3, 14), 1)
 assert(not win(), "a window opened by itself")
-E.fire(E.sig(S("UserInputService"), "InputBegan"), { UserInputType = E.Enum.UserInputType.Keyboard, KeyCode = E.Enum.KeyCode.E }, false); E.go(0.3)
-assert(not win(), "the E key opens a window")
-press(find("Open Eggs", gui.Hud), "Open Eggs"); E.go(0.5)
+local function keyE() E.fire(E.sig(S("UserInputService"), "InputBegan"), { UserInputType = E.Enum.UserInputType.Keyboard, KeyCode = E.Enum.KeyCode.E }, false); E.go(0.6) end
+assert(find("Open Eggs", gui.Hud), "no button near the egg")
+keyE()
 local w = win()
 assert(w, "egg window did not open")
 press(find("100", w), "egg price")
 E.go(9)
 say("pets after one egg", #state.pets, "best", state.pets[1] and state.pets[1].id)
 assert(#state.pets == 1, "egg gave no pet")
+E.ctxClose()
 go(V(0, 14, 60), 2)
 say("moved parts per frame", E.moved)
+server("Setting", "sfx", true)
+cam.CFrame = CF(piles("Coins", 1)[1].cf.Position + V(20, 20, 20))
+local first = piles("Coins", 1)[1]
+say("tap breaks a pile:", fight(first))
+E.go(1.5)
+server("Hello")
+say("coins", state.coins, "tutorial step", state.tutorial)
+assert(state.coins > 0, "no coins")
 -- 3. every window opens and draws
 local menu = gui.Hud:GetDescendants()
 local opened = {}
 local Windows = E.module(folder.ui.Windows)
+local pics = 0
+function E.emptyIn(where, name)
+	for _, d in where:GetDescendants() do
+		if d:IsA("ViewportFrame") then
+			pics += 1
+			if not d.CurrentCamera or #d:GetDescendants() < 2 then E.errors["TEST: empty picture in " .. name .. ": " .. d.Name] = 1 end
+		end
+	end
+end
 for name in Windows do if name ~= "petCard" then opened[name] = false end end
 for name in opened do
 	local ok2, err = pcall(function() E.ctxOpen(name) end)
 	if not ok2 then E.errors["window " .. name .. ": " .. tostring(err)] = 1 end
 	E.go(0.6)
 	opened[name] = win() ~= nil
+	if win() then E.emptyIn(win(), name) end
 end
 local list = {}
 for k, v in opened do table.insert(list, k .. (if v then "" else " (NOT OPEN)")) end
-say("windows:", table.concat(list, ", "))
+say("windows:", table.concat(list, ", "), "pictures", pics)
+E.emptyIn(gui.Hud, "Hud")
 -- 4. rich player: unlock everything, then try all toys
 E.give(1e24, 1e6)
 for wd = 1, 5 do
@@ -177,7 +201,7 @@ for k = 1, 2 do
 	if not card then E.errors["TEST: no prize card after spin " .. k] = 1 else
 		local what = card:FindFirstChild("What", true)
 		say("wheel prize", what.Text)
-		if k == 1 then press(find("Claim", card), "claim"); E.go(1) else E.go(8) end
+		E.go(4)
 		if gui.Top:FindFirstChild("Reward", true) then E.errors["TEST: prize card stays " .. k] = 1 end
 	end
 end
@@ -192,7 +216,7 @@ for _, t in M.World.toys do
 	go(at, 0.3)
 	E.go(if t.kind == "Cannon" then 6 else 0.9)
 end
-for i, c in M.World.data.pens do go(Places.Offset[1] + V(c[1], c[2] + 3, c[3]), 0.5) end
+for i, c in M.World.data.pens do go(Places.Offset[1] + V(c[1], c[2] + 3, c[3]), if i == 1 then 8 else 0.5) end
 local t = {}
 for _, k in { "Trampoline", "Cannon", "Treadmill", "Hoop", "JumpPad", "Pen", "Cave" } do table.insert(t, k .. "=" .. (paid[k] or 0)); if not paid[k] then E.errors["TEST: toy never paid: " .. k] = 1 end end
 say("toys paid:", table.concat(t, " "))
@@ -209,6 +233,7 @@ for _, wd in todo do
 	for z = 1, 4 do
 		E.ctxAct("Travel", wd, z)
 		E.go(2.5)
+		do local q = 0 for _ in E.music do q += 1 end if q > 1 then E.errors["TEST: " .. q .. " tracks at once"] = 1 end end
 		local e = M.Pets.eggs[z]
 		if not e then E.errors["TEST: no egg " .. wd .. "/" .. z] = 1 continue end
 		local d = (e.pos - me.Character.HumanoidRootPart.Position).Magnitude

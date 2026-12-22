@@ -96,7 +96,11 @@ function A.Spin(env, s, paid)
 	return true, prize(env, s, Config.Wheel[i]), i
 end
 function A.Setting(_, s, id, on)
-	if type(id) ~= "string" or s.settings[id] == nil or type(on) ~= "boolean" then return false end
+	if type(id) ~= "string" or s.settings[id] == nil or type(on) ~= type(s.settings[id]) then return false end
+	if type(on) == "number" then
+		if on ~= on then return false end
+		on = math.clamp(math.floor(on * 10 + 0.5) / 10, 0, 1)
+	end
 	s.settings[id] = on
 	return true
 end

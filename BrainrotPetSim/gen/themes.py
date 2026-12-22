@@ -41,6 +41,14 @@ T={2:((-1,1),mp(('Alien','AlienB','Meteor','Alien','AlienB','Alien','Dish'),('Ro
  4:((-1,-1),mp(('FireTree','Spire','DeadTree'),('RockHell','RockRed'),('CrystalRed','RockHell'),('CrystalRed','CrystalOrange'),('MountHell','MountLava'),B('Spire','SkullRock','SkullRock','Oven','ChainPost','Rib','ChainPost','ChainPost','Spire','Pot','Spire')),[pal('#5a1c20','#6c262a','#2a0c10','#a03a1c'),pal('#3f2a30','#503640','#1c1014','#8a4a3a'),pal('#7a2a14','#8e361c','#36100a','#d9661c'),pal('#38102a','#4a1838','#1a0612','#c2243a')],pal('#46262c','#5a3038','#1f0f14','#7a3a34'),'lava',('#ff5a0a','#ff7a14','#ffa01e','#ffe07a','#ff6a10','#ffc84a')),
  5:((1,1),mp(('GoldTree','PinkTree','CloudRock','GoldTree','PinkTree'),('CloudRock',),('FlowerWhite','FlowerPink','FlowerYellow'),('CrystalGold','CrystalPink','CrystalBlue'),('MountHeaven',),B('Column','Arch','BigHarp','Cherub','Column','CloudRock','Column','Cherub','PinkTree','Fountain','Column')),[pal('#fff0d0','#fff8e4','#e0b870','#ffd98a'),pal('#d8f0ff','#e8f8ff','#90bcdc','#ffe6a8'),pal('#ffdcf2','#ffe9f8','#d898c0','#fff4e0'),pal('#fff8e0','#ffffff','#e6c25a','#ffe08a')],pal('#fff4dc','#ffffff','#e0b870','#f4d79c'),'cloud',('#dceeff','#eaf5ff','#f6fbff','#ffffff','#7dd8ff','#ffffff'))}
 WAT=('#1484d8','#2aa4ea','#63c8f5','#e8f8ff','#1f9be6','#a9e4fb')
+def arenas(J):
+    """the old pens became arenas: the same places, one model for every world"""
+    n=J['id']; k='Arena%d'%n
+    if 'Pen' in J['kinds']:
+        i=J['kinds'].index('Pen'); J['kinds'][i]=k
+        for p in J['props']:
+            if p[0]==i+1: p[5:8]=[1,1,1]
+    J['signs']={**{q:v for q,v in J['signs'].items() if q!='Pen' and not q.startswith('Arena')},k:[dict(t=t,p=[x,z,-y],h=h,c=c,w=q) for t,x,y,z,h,c,q in props.SIGNS[k]]}; return J
 def main(n):
     sys.argv=['world.py','x']; import world as w, pack; assert n in(1,2,3,4,5); mx=my=1; mapn={}; sea='water'; wc=None
     if n>1:
@@ -66,7 +74,7 @@ def main(n):
     fl=[]
     for z,p,t,b,_ in w.FL:
         T_=w.tris(p.simplify(.4)); fl.append([order.get(z,2 if z=='Island' else 0),round(float(t),2),round(float(b),2),[round(float(v),1) for tr in T_ for q in tr for v in(q[0]*mx,-q[1]*my)]])
-    J['floors']=fl; json.dump(J,open(f'../game/data/World{n}.json','w'),separators=(',',':'))
+    J['floors']=fl; arenas(J); json.dump(J,open(f'../game/data/World{n}.json','w'),separators=(',',':'))
     m,F=w.ground(); L={'Body':m.L['Body'],'Line':m.L['Line'],'Floor':F.L['Floor'],'Water':[(t,c) for t,c in F.L['Water'] if len(t) and np.ptp(t)<9000],'Lava':F.L['Lava']}; out=[]
     if wc:
         W=np.array([hexc(h) for h in WAT]); N=np.array([hexc(h) for h in wc]); L['Water']=[(t,N[np.argmin(np.abs(W[None]-np.asarray(c).reshape(-1,3)[:1,None]).sum(2),1)]) for t,c in L['Water']]

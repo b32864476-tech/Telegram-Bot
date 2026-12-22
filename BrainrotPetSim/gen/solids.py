@@ -70,7 +70,7 @@ OUT={}; rep=[]
 for k in kinds:
     if k in OWN or k.startswith(('Flower','Mount')): continue
     m=props.PROPS[k]()
-    MAX=5 if many.get(k,0)>60 else 60
+    MAX=90 if k.startswith('Arena') else 5 if many.get(k,0)>60 else 60
     if not m.prims: print('no pieces',k); continue
     S=max(np.ptp(np.concatenate([p for _,p,_ in m.prims]),axis=0)); L=[]
     for tag,P,col in m.prims:

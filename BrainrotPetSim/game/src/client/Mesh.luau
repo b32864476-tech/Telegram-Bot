@@ -98,7 +98,7 @@ local function lift(folder: string): (Color3) -> Color3
 		return Color3.fromHSV(h, if s > 0.1 then math.min(1, s * q[2] + q[3]) else s, v ^ q[1])
 	end
 end
-local function build(shape: any, collide: Enum.CollisionFidelity, paint: (Color3) -> Color3): MeshPart
+local function build(shape: any, collide: Enum.CollisionFidelity, paint: (Color3) -> Color3, sharp: boolean): MeshPart
 	local em = AssetService:CreateEditableMesh()
 	assert(em, "editable mesh budget is used up")
 	local A = Enum.MeshAttribute
@@ -116,7 +116,7 @@ local function build(shape: any, collide: Enum.CollisionFidelity, paint: (Color3
 	local content = Content.fromObject(em)
 	local ok, r, opaque = pcall(function() return AssetService:CreateDataModelContentAsync(content) end)
 	local light = ok and r == Enum.CreateContentResult.Success
-	local part = AssetService:CreateMeshPartAsync(if light then opaque else content, { CollisionFidelity = collide, RenderFidelity = Enum.RenderFidelity.Automatic })
+	local part = AssetService:CreateMeshPartAsync(if light then opaque else content, { CollisionFidelity = collide, RenderFidelity = if sharp then Enum.RenderFidelity.Precise else Enum.RenderFidelity.Automatic })
 	if light then em:Destroy() end
 	return part
 end
@@ -166,7 +166,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 		end
 		local part: BasePart
 		if not M.broken then
-			local ok, res = pcall(build, shape, if g.neon then Enum.CollisionFidelity.Box else collide or Enum.CollisionFidelity.Box, lift(folder))
+			local ok, res = pcall(build, shape, if g.neon then Enum.CollisionFidelity.Box else collide or Enum.CollisionFidelity.Box, lift(folder), folder == "Eggs" or folder == "Pets")
 			if ok then
 				part = res
 				local img = studImage()

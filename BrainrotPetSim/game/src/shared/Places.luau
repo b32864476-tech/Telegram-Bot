@@ -11,6 +11,18 @@ function M.zone(world: any, p: Vector3): number
 	end
 	return 0
 end
+-- how far a point is from the nearest border between two zones (studs)
+function M.border(p: Vector3): number
+	local u, v = math.abs(p.X), math.abs(p.Z)
+	local d = (u + v - M.GATE) / math.sqrt(2)
+	return if d <= 0 then -d else math.min(d, u, v)
+end
+-- how far a point is from one zone; below zero = inside
+function M.toZone(world: any, i: number, p: Vector3): number
+	local z = world.zones[i]
+	local u, v = if z[1] > 0 then p.X else -p.X, if z[3] > 0 then p.Z else -p.Z
+	return math.max(-u, -v, (M.GATE - u - v) / math.sqrt(2))
+end
 function M.spawn(world: any, w: number): Vector3
 	return M.Offset[w] + Vector3.new(world.spawn[1], world.spawn[2], world.spawn[3])
 end

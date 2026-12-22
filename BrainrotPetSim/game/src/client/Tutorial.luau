@@ -179,9 +179,9 @@ end
 -- ---------- steps ----------
 -- { text, goal(state) -> world point or nil, done(state) -> bool, button = hud button name }
 T.Steps = {
-	{ text = "Tap the coins to break them!", goal = "coins", done = function(s: any) return s.total > 0 end },
-	{ text = "Collect 100 coins for your first egg", goal = "coins", done = function(s: any) return s.coins >= 100 or #s.pets > 0 end },
 	{ text = "Go to the spinning egg and open it!", goal = "egg", done = function(s: any) return #s.pets > 0 end },
+	{ text = "Tap the coins - your pet will attack them!", goal = "coins", done = function(s: any) return s.total > 0 end },
+	{ text = "Collect 100 coins for one more egg", goal = "coins", done = function(s: any) return s.coins >= 100 or #s.pets > 1 end },
 	{ text = "Turn on Auto Farm - your pets fight for you", goal = "auto", done = function(s: any) return s.settings.auto end },
 	{ text = "Open one more egg to make the team stronger", goal = "egg", done = function(s: any) return #s.pets > 1 end },
 	{ text = "Equip your best pets in the PETS menu", goal = "menu", done = function(_: any) return T.opened end },

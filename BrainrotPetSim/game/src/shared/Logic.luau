@@ -7,7 +7,7 @@ export type OwnedPet = { uid: string, id: string, tier: number, eq: boolean?, lo
 export type State = {
 	coins: number, gems: number, rebirths: number, world: number, zone: number, total: number, donated: number,
 	pets: { OwnedPet }, index: { [string]: boolean }, up: { [string]: number }, boosts: { [string]: number },
-	gifts: { [string]: boolean }, codes: { [string]: boolean }, settings: { [string]: boolean }, passes: { [string]: boolean },
+	gifts: { [string]: boolean }, codes: { [string]: boolean }, settings: { [string]: any }, passes: { [string]: boolean },
 	daily: number, spin: number, spins: number, unlocked: { [string]: boolean }, joined: number, last: number, playtime: number,
 	receipts: { [string]: boolean }, eggs: number, tutorial: number,
 }
@@ -45,7 +45,7 @@ function L.clock(sec: number): string
 end
 
 function L.new(now: number): State
-	return { coins = 0, gems = 10, rebirths = 0, world = 1, zone = 1, total = 0, donated = 0, pets = {}, index = {}, up = {}, boosts = {}, gifts = {}, codes = {}, settings = { music = true, sfx = true, fast = false, others = true, auto = false, skip = false }, passes = {}, daily = 0, spin = 0, spins = 0, unlocked = { ["11"] = true }, joined = now, last = now, playtime = 0, receipts = {}, eggs = 0, tutorial = 0 }
+	return { coins = 100, gems = 10, rebirths = 0, world = 1, zone = 1, total = 0, donated = 0, pets = {}, index = {}, up = {}, boosts = {}, gifts = {}, codes = {}, settings = { music = true, musicVol = 0.7, sfx = true, fast = false, others = true, auto = false, skip = false }, passes = {}, daily = 0, spin = 0, spins = 0, unlocked = { ["11"] = true }, joined = now, last = now, playtime = 0, receipts = {}, eggs = 0, tutorial = 0 }
 end
 -- fills fields that old saves do not have yet
 function L.repair(s: any, now: number): State
@@ -54,13 +54,20 @@ function L.repair(s: any, now: number): State
 		if type(s[k]) ~= type(v) then s[k] = v end
 	end
 	for k, v in d.settings do
-		if s.settings[k] == nil then s.settings[k] = v end
+		if type(s.settings[k]) ~= type(v) then s.settings[k] = v end
 	end
 	for i = #s.pets, 1, -1 do
 		local p = s.pets[i]
 		if type(p) ~= "table" or not PET[p.id] or not Config.Tiers[p.tier] then table.remove(s.pets, i) end
 	end
+	L.rescue(s)
 	return s
+end
+-- only pets earn coins, so a player without pets always has enough for the first egg
+function L.rescue(s: State): boolean
+	if #s.pets > 0 or s.coins >= 100 then return false end
+	s.coins = 100
+	return true
 end
 
 function L.level(s: State, id: string): number return s.up[id] or 0 end
@@ -136,6 +143,7 @@ function L.teamPower(s: State): number
 	return n
 end
 function L.damage(s: State, w: number, z: number, now: number): number
+	if L.teamPower(s) <= 0 then return 0 end -- only pets fight
 	return (L.teamPower(s) + Config.ClickDamage) * L.boost(s, "dmg", w, z, now)
 end
 function L.reward(s: State, kind: string, w: number, z: number, now: number, event: boolean): number

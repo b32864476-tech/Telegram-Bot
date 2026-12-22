@@ -294,12 +294,23 @@ end
 
 function W.Settings(ctx)
 	local s = ctx.s
-	local w = Kit.window("SETTINGS", "Gear", T.Grey, 600, 520)
+	local w = Kit.window("SETTINGS", "Gear", T.Grey, 600, 590)
 	local area = new("Frame", { BackgroundTransparency = 1, Size = sc(1, 1), Parent = w.body }, { Kit.list(9) })
 	for i, o in Config.Settings do
 		local on = s.settings[o.id]
 		local r = block(T.Panel2, { Size = UDim2.new(1, -8, 0, 60), LayoutOrder = i, Radius = 14, Parent = area })
 		text(o.name, 23, { Size = UDim2.new(1, -160, 1, 0), Position = px(18, 0), TextXAlignment = LEFT, Parent = r })
+		if type(on) == "number" then -- ten steps: tap one of them, or use - and +
+			local n = math.floor(on * 10 + 0.5)
+			local function set(k: number) ctx.act("Setting", o.id, math.clamp(k, 0, 10) / 10) end
+			button("-", T.Orange, { Size = px(48, 44), Position = UDim2.new(1, -352, 0, 8), TextSize = 28, Parent = r }, function() set(n - 1) end)
+			for q = 1, 10 do
+				local step = new("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = if q <= n then T.Green else T.Ink, Size = px(16, 34), Position = UDim2.new(1, -294 + (q - 1) * 21, 0, 13), Parent = r }, { new("UICorner", { CornerRadius = UDim.new(0, 5) }), Kit.stroke(2) })
+				step.Activated:Connect(function() set(q) end)
+			end
+			button("+", T.Green, { Size = px(48, 44), Position = UDim2.new(1, -60, 0, 8), TextSize = 28, Parent = r }, function() set(n + 1) end)
+			continue
+		end
 		button(if on then "On" else "Off", if on then T.Green else T.Grey, { Size = px(112, 44), Position = UDim2.new(1, -124, 0, 8), Parent = r }, function() ctx.act("Setting", o.id, not on) end)
 	end
 	return w

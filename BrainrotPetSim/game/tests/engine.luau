@@ -307,6 +307,16 @@ function Methods.CreateHumanoidModelFromDescriptionAsync(_, d, rig)
 	local h = new("Humanoid"); raw[h].p.FloorMaterial = Enum.Material.Grass; h.Parent = m
 	return m
 end
+Methods["Terrain.Clear"] = function() end
+Methods["Trail.Clear"] = function() end
+function Methods.FillBlock(_, cf, size, mat) assert(kindOf(cf) == "CFrame" and kindOf(size) == "Vector3" and mat.EnumType == "Material") end
+function Methods.ChangeState(_, s) assert(s.EnumType == "HumanoidStateType") end
+function Methods.WorldToViewportPoint(c, p) local q = c.CFrame:Inverse() * p; return roblox.Vector3.new(640 + q.X * 10, 360 - q.Y * 10, -q.Z), q.Z < 0 end
+Methods.WorldToScreenPoint = Methods.WorldToViewportPoint
+Methods["Sound.Pause"] = function(o) M.music[o] = nil end
+Methods["Sound.Resume"] = function(o) M.music[o] = true end
+M.music = {} :: any -- looped tracks that play now
+function Methods.PreloadAsync(_, l) assert(type(l) == "table") end
 -- animations: the tracks only remember what is played; joints swing like in the default walk
 function Methods.LoadAnimation(a, x) local t = new("AnimationTrack", true); raw[t].p.IsPlaying = false; raw[t].p.Speed = 1; raw[t].id = raw[x].p.AnimationId; raw[t].anim = a; return t end
 function Methods.Play(o) if raw[o].class ~= "AnimationTrack" then return end raw[o].p.IsPlaying = true; M.tracks[o] = true end

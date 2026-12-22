@@ -285,7 +285,7 @@ task.spawn(function()
 				elseif not d.s.unlocked[w .. "" .. b.zone] then
 					d.target = nil
 					Push:FireClient(p, "Locked", w, b.zone)
-				elseif (r.Position - b.pos).Magnitude <= Config.HitRange * 1.35 then
+				elseif L.teamPower(d.s) > 0 and (r.Position - b.pos).Magnitude <= Config.HitRange * 1.35 then
 					d.nextHit = t + Config.HitTime / L.boost(d.s, "speed", w, b.zone, now())
 					local crit = rng:NextNumber() < math.min(L.boost(d.s, "crit", w, b.zone, now()) - 0.95, 0.75)
 					local dmg = math.min(L.damage(d.s, w, b.zone, now()) * (if crit then Config.CritMult else 1), b.hp)
@@ -315,6 +315,7 @@ task.spawn(function()
 			end
 		end
 		for p, d in all do
+			if L.rescue(d.s) then d.dirty = true end
 			if d.dirty then
 				d.dirty = false
 				Push:FireClient(p, "Money", d.s.coins, d.s.gems, d.s.total)

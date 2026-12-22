@@ -138,7 +138,7 @@ function M.pose(kind: string, rows: { any }, s: State): ({ [string]: { number } 
 		add("T", (0.4 * air) * gait)
 		R[4] += 0.03 * wobble(t * 0.8, seed) * still
 	elseif kind == "fly" then
-		local f = t * (9 + 5 * v) + seed
+		local f = t * (8 + 3 * v) + seed
 		local down = sin(f) + 0.25 * sin(2 * f)
 		both("W*", 0.12 * cos(f), 0.12 * cos(f), 0.12 + 0.62 * down) -- strong downstroke, folding upstroke
 		both("W*2", 0, 0.1, 0.5 * sin(f - 1.0) + 0.1)
@@ -205,15 +205,15 @@ function M.pose(kind: string, rows: { any }, s: State): ({ [string]: { number } 
 			add("H", 0.06 * k, a * still, -0.12 * a * still)
 			add("T", 0, 0.2 * sin(t * 9) * k)
 		elseif name == "sniff" then
-			add("H", (-0.42 + 0.07 * sin(t * 15)) * k, 0.12 * sin(t * 2.6) * k)
-			add("J", -0.05 * abs(sin(t * 15)) * k)
+			add("H", (-0.42 + 0.07 * sin(t * 11)) * k, 0.12 * sin(t * 2.6) * k)
+			add("J", -0.05 * abs(sin(t * 11)) * k)
 			R[2] -= 0.05 * k * (legsKind and 1 or 0)
 		elseif name == "shake" then
 			local q = window(x, 0.12, 0.5) * still
-			add("H", 0, 0.3 * sin(t * 26) * q, 0.24 * sin(t * 26 + 0.6) * q)
-			R[4] += 0.07 * sin(t * 26 - 0.6) * q
-			add("T", 0, 0.45 * sin(t * 26 - 1.4) * q); add("T2", 0, 0.5 * sin(t * 26 - 2.2) * q)
-			both("A*", 0, 0, 0.14 * q); add("O", 0, 0, 0.08 * sin(t * 26 - 1) * q)
+			add("H", 0, 0.26 * sin(t * 13) * q, 0.2 * sin(t * 13 + 0.6) * q)
+			R[4] += 0.07 * sin(t * 13 - 0.6) * q
+			add("T", 0, 0.45 * sin(t * 13 - 1.4) * q); add("T2", 0, 0.5 * sin(t * 13 - 2.2) * q)
+			both("A*", 0, 0, 0.14 * q); add("O", 0, 0, 0.08 * sin(t * 13 - 1) * q)
 		elseif name == "stretch" then
 			if kind == "walk" and P.FL then -- front goes down, hips up
 				R[2] -= 0.2 * k; R[1] -= 0.04 * k
@@ -225,9 +225,9 @@ function M.pose(kind: string, rows: { any }, s: State): ({ [string]: { number } 
 		elseif name == "scratch" then
 			if P.BR and kind == "walk" then
 				R[4] -= 0.1 * k
-				add("BR", 0.75 * k); add("BR2", (-0.9 + 0.35 * sin(t * 24)) * k); add("H", 0.05 * k, -0.35 * k, -0.3 * k)
+				add("BR", 0.75 * k); add("BR2", (-0.9 + 0.35 * sin(t * 13)) * k); add("H", 0.05 * k, -0.35 * k, -0.3 * k)
 			elseif P.AR and P.AR2 then
-				add("AR", 1.5 * k, 0, 0.75 * k); add("AR2", (1.2 + 0.25 * sin(t * 22)) * k, 0, -0.5 * k); add("H", 0, 0, -0.2 * k)
+				add("AR", 1.5 * k, 0, 0.75 * k); add("AR2", (1.2 + 0.25 * sin(t * 13)) * k, 0, -0.5 * k); add("H", 0, 0, -0.2 * k)
 			else
 				add("H", 0, 0.2 * k, 0.28 * k)
 			end

@@ -61,7 +61,7 @@ function M.price(b: Box, x: number, y: number, w: number, h: number, words: stri
 end
 local function board(at: Instance, w: number, h: number, studs: number): (BillboardGui, Box)
 	local g = Instance.new("BillboardGui")
-	g.Size, g.LightInfluence, g.MaxDistance, g.ZIndexBehavior = UDim2.fromScale(w / studs, h / studs), 0, 95, Enum.ZIndexBehavior.Sibling
+	g.Size, g.LightInfluence, g.MaxDistance, g.ZIndexBehavior = UDim2.fromScale(w / studs, h / studs), 0, 520, Enum.ZIndexBehavior.Sibling
 	;(g :: any).DistanceLowerLimit = 34 -- a name right in front of the camera does not cover the screen
 	g.Adornee = at :: any
 	return g, { f = g, w = w, h = h }

@@ -52,7 +52,7 @@ local function label(parent: Instance, cf: CFrame, text: string, h: number, colo
 	p.Parent = parent
 	local g = Instance.new("SurfaceGui")
 	local px = math.min(28, 96 / (h * 1.21)) -- Roblox draws text up to size 100
-	g.Face, g.SizingMode, g.PixelsPerStud, g.LightInfluence, g.MaxDistance, g.AlwaysOnTop = Enum.NormalId.Front, Enum.SurfaceGuiSizingMode.PixelsPerStud, px, 0, 420, false
+	g.Face, g.SizingMode, g.PixelsPerStud, g.LightInfluence, g.MaxDistance, g.AlwaysOnTop = Enum.NormalId.Front, Enum.SurfaceGuiSizingMode.PixelsPerStud, px, 0, 1200, false
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency, l.Font, l.Text, l.TextColor3 = 1, Theme.Font, text, color
 	l.AnchorPoint, l.Position, l.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1)
@@ -73,10 +73,10 @@ local function label(parent: Instance, cf: CFrame, text: string, h: number, colo
 end
 W.label = label
 
-local SOLID = { Shop = 0.8, EggShop = 0.8, UpgradeShop = 0.8, Windmill = 0.42, Lighthouse = 0.8, Oven = 0.9, SandCastle = 0.85, NeonTower = 0.8, Rocket = 0.5, Dome = 0.85, Igloo = 0.85, SkullRock = 0.8, Joystick = 0.5, WaterWheel = 0.8 } :: { [string]: number }
-local TRUNK = { Oak = 2.2, Pine = 2, Palm = 1.8, CubeTree = 2.4, DeadTree = 1.8, FireTree = 1.8, SnowPine = 2, PinkTree = 2, GoldTree = 2, Lamp = 1.6, LampBlue = 1.6, Column = 5, Mushroom = 2.4, Fork = 3, Banner = 1.2, BannerBlue = 1.2, IceSpike = 4, Spire = 5, ChainPost = 3 } :: { [string]: number }
+local TRUNK = { Oak = 2.2, Pine = 2, Palm = 1.8, CubeTree = 2.4, DeadTree = 1.8, FireTree = 1.8, SnowPine = 2, PinkTree = 2, GoldTree = 2, Lamp = 1.6, LampBlue = 1.6 } :: { [string]: number }
+local Solids: any = require(RS:WaitForChild("Data"):WaitForChild("Solids") :: ModuleScript)
 local EXACT = { Bridge = true, RopeBridge = true, Pen = true, Dock = true, Cave = true, CaveSand = true, CaveNeon = true, CaveLava = true, Portal = true, Arch = true, Rib = true, Boat = true, Trampoline = true, Treadmill = true }
-local LEAN = { Oak = 0.02, Pine = 0.016, Palm = 0.035, CubeTree = 0.018, PinkTree = 0.024, GoldTree = 0.02, FlowerBlue = 0.09, FlowerPink = 0.09, FlowerYellow = 0.09, FlowerWhite = 0.09, FlowerGlow = 0.09, Bush = 0.03, SnowPine = 0.012, FireTree = 0.03, Banner = 0.02, BannerBlue = 0.02 } :: { [string]: number }
+local LEAN = { Oak = 0.02, Pine = 0.016, Palm = 0.035, CubeTree = 0.018, PinkTree = 0.024, GoldTree = 0.02, FlowerBlue = 0.09, FlowerPink = 0.09, FlowerYellow = 0.09, FlowerWhite = 0.09, FlowerGlow = 0.09, Bush = 0.03, SnowPine = 0.012, FireTree = 0.03, Banner = 0.05, BannerBlue = 0.05 } :: { [string]: number }
 local TOY = { Trampoline = true, Cannon = true, Treadmill = true, Hoop = true, JumpPad = true, Windmill = true }
 local function starts(s: string, p: string): boolean return string.sub(s, 1, #p) == p end
 local function mountain(n: string): boolean return starts(n, "Mount") end
@@ -88,11 +88,17 @@ local function breathe(n: number)
 end
 
 -- signs come from the model; gates and boards get live texts instead of the painted ones
+local BACK = { Wheel = true, Portal = true, Board = true, Altar = true }
 local function sign(kind: string, cf: CFrame, sc: Vector3, only: number?): (any, any)
 	local last, second
+	local back = BACK[kind] or starts(kind, "Gate") or starts(kind, "Arena")
 	for i, s in W.data.signs[kind] or {} do
 		if only and i > only then break end
 		local _, l = label(W.folder :: Folder, cf * CFrame.new(Vector3.new(s.p[1], s.p[2], s.p[3]) * sc) * CFrame.Angles(0, math.pi, 0), s.t, s.h * sc.Y, Color3.fromHex(s.c), s.w * sc.X)
+		if back then
+			local _, b = label(W.folder :: Folder, cf * CFrame.new(Vector3.new(s.p[1], s.p[2], s.p[3] - 1.5) * sc), s.t, s.h * sc.Y, Color3.fromHex(s.c), s.w * sc.X)
+			l:GetPropertyChangedSignal("Text"):Connect(function() b.Text = l.Text end)
+		end
 		if i == 1 then last = l else second = l end
 	end
 	return last, second
@@ -129,7 +135,7 @@ function W.clear()
 	if W.folder then W.folder:Destroy() end
 	W.folder = nil
 	workspace.Terrain:Clear()
-	W.breaks, W.toys, W.sway, W.move, W.gates, W.boards = {}, {}, {}, {}, {}, {}
+	W.breaks, W.toys, W.sway, W.move, W.gates, W.boards, W.fences = {}, {}, {}, {}, {}, {}, {}
 end
 -- yields while it builds; done near the spawn first. progress goes 0..1
 function W.build(id: number, dead: any, ready: (() -> ())?)
@@ -246,7 +252,7 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 		local kind = data.kinds[p[1]]
 		local cf = CFrame.new(O + Vector3.new(p[2], p[3], p[4])) * CFrame.Angles(0, math.rad(p[5]), 0)
 		local sc = Vector3.new(p[6], p[7], p[8])
-		local exact = EXACT[kind]
+		local exact = EXACT[kind] or mountain(kind)
 		local m = Mesh.get("Props", kind, if exact then Enum.CollisionFidelity.PreciseConvexDecomposition else nil)
 		if not live() then return end
 		if m then
@@ -257,32 +263,38 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 				if exact then q.CanCollide, q.CanQuery = true, true end
 			end
 			if not exact then
-				local k, tr = SOLID[kind], TRUNK[kind]
+				local tr = TRUNK[kind]
 				if kind == "Stairs" then -- ramp: walks smoother than steps
 					solid(Vector3.new(22 * sc.X, 10 * sc.Y, 20 * sc.Z), cf * CFrame.new(0, 5 * sc.Y, 10.6 * sc.Z) * CFrame.Angles(0, math.pi, 0), "WedgePart").CanQuery = true
-				elseif k then
-					solid(Vector3.new(size.X * k, size.Y, size.Z * k), cf * CFrame.new(mid))
 				elseif tr then
 					solid(Vector3.new(tr * sc.X, size.Y * 0.9, tr * sc.Z), cf * CFrame.new(0, size.Y * 0.45, 0))
-				elseif mountain(kind) then
-					solid(Vector3.new(size.X * 0.8, size.Y * 0.5, size.Z * 0.8), cf * CFrame.new(mid.X, size.Y * 0.18, mid.Z))
-					solid(Vector3.new(size.X * 0.45, size.Y * 0.9, size.Z * 0.45), cf * CFrame.new(mid.X, size.Y * 0.35, mid.Z))
-				elseif starts(kind, "Gate") then
-					for _, x in { -16, 16 } do solid(Vector3.new(6, 24, 6) * sc, cf * CFrame.new(x * sc.X, 12 * sc.Y, 0)) end
-				elseif starts(kind, "Pedestal") then
-					solid(Vector3.new(16, 3, 16) * sc, cf * CFrame.new(0, 1.5 * sc.Y, 0)); solid(Vector3.new(8, 8.4, 8) * sc, cf * CFrame.new(0, 4.2 * sc.Y, 0))
-				elseif starts(kind, "Stand") then
-					solid(Vector3.new(10, 3.2, 10) * sc, cf * CFrame.new(0, 1.6 * sc.Y, 0))
+				elseif kind == "Windmill" then
+					solid(Vector3.new(size.X * 0.42, size.Y, size.Z * 0.42), cf * CFrame.new(mid))
 				elseif starts(kind, "ObbyPad") then
 					solid(Vector3.new(10, 2.6, 10) * sc, cf).CanQuery = true
-				elseif kind == "Fountain" or kind == "Altar" or kind == "Pot" or starts(kind, "Rock") or starts(kind, "Crystal") or kind == "Planter" or kind == "Bench" or starts(kind, "Stall") or starts(kind, "Arcade") or kind == "Board" or kind == "Wheel" or kind == "Chest" or kind == "Cannon" or kind == "Gear" or kind == "Pipe" or kind == "Snowman" or kind == "Dish" or kind == "Meteor" or kind == "Cherub" or kind == "BigHarp" then
-					solid(Vector3.new(size.X * 0.8, size.Y * (if kind == "Fountain" then 0.35 elseif kind == "Altar" then 0.12 else 0.9), size.Z * 0.75), cf * CFrame.new(mid.X, size.Y * (if kind == "Fountain" then 0.17 elseif kind == "Altar" then 0.06 else 0.45), mid.Z))
+				else -- the same boxes and cylinders the model is made of (gen/solids.py)
+					local walk = starts(kind, "Arena")
+					local list = Solids[kind] or {}
+					for _, q in list do
+						local r = CFrame.fromMatrix(Vector3.zero, Vector3.new(q[8], q[11], q[14]), Vector3.new(q[9], q[12], q[15]), Vector3.new(q[10], q[13], q[16]))
+						local part = solid(Vector3.new(q[5] * (r.XVector * sc).Magnitude, q[6] * (r.YVector * sc).Magnitude, q[7] * (r.ZVector * sc).Magnitude), cf * CFrame.new(Vector3.new(q[2], q[3], q[4]) * sc) * r)
+						if q[1] == "c" then (part :: any).Shape = Enum.PartType.Cylinder end
+						part.CanQuery = walk
+					end
+					breathe(#list)
 				end
 			end
 			if LEAN[kind] then
 				local off = {}
-				for q, part in parts do off[q] = cf:ToObjectSpace(part.CFrame) end
-				table.insert(W.sway, { cf = cf, parts = parts, off = off, k = LEAN[kind], seed = p[2] * 0.031 + p[4] * 0.017 })
+				-- of a flag only the cloth moves, it hangs on the bar; the pole stands still
+				local moving, hinge = parts, 0
+				if starts(kind, "Banner") then
+					moving, hinge = {}, 15.6 * sc.Y
+					for q, part in parts do if m.items[q].limb == "Cloth" then table.insert(moving, part) end end
+				end
+				local base = cf * CFrame.new(0, hinge, 0)
+				for q, part in moving do off[q] = base:ToObjectSpace(part.CFrame) end
+				table.insert(W.sway, { cf = base, parts = moving, off = off, k = LEAN[kind], seed = p[2] * 0.031 + p[4] * 0.017 })
 			end
 			if TOY[kind] or starts(kind, "Cave") then table.insert(W.toys, { kind = if starts(kind, "Cave") then "Cave" else kind, i = index[i], cf = cf, sc = sc, parts = parts }) end
 			if starts(kind, "Gate") then
@@ -298,7 +310,7 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 				local held = solid(Vector3.new(16, 4.6, 0.05) * sc, cf * CFrame.new(0, 9 * sc.Y, 1) * CFrame.Angles(0, math.pi, 0))
 				held.CanCollide = false
 				local pg = Instance.new("SurfaceGui")
-				pg.Face, pg.SizingMode, pg.PixelsPerStud, pg.LightInfluence, pg.MaxDistance, pg.ZIndexBehavior = Enum.NormalId.Front, Enum.SurfaceGuiSizingMode.PixelsPerStud, 30, 0, 420, Enum.ZIndexBehavior.Sibling
+				pg.Face, pg.SizingMode, pg.PixelsPerStud, pg.LightInfluence, pg.MaxDistance, pg.ZIndexBehavior = Enum.NormalId.Front, Enum.SurfaceGuiSizingMode.PixelsPerStud, 30, 0, 1200, Enum.ZIndexBehavior.Sibling
 				local plate, price = Sign.price({ f = pg, w = 480, h = 138 }, 10, 10, 460, 118, "")
 				pg.Parent = held
 				W.gates[z] = { cf = cf, wall = wall, price = price, cost = cost, name = name, zone = z, plate = plate.f }
@@ -329,13 +341,101 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 		breathe(6)
 		if not live() then return end
 	end
+	for z = 1, 4 do W.fence(z) end
 	W.progress = 1
 	if ready then ready() end
+end
+
+-- ---------- border of a closed zone: a tall light red wall with slanted stripes around the whole zone ----------
+local stripes: any = nil
+local function stripeImage(): any
+	if stripes ~= nil then return stripes end
+	stripes = false
+	local ok, res = pcall(function()
+		local n = 128
+		local b = buffer.create(n * n * 4)
+		for y = 0, n - 1 do
+			for x = 0, n - 1 do
+				local k = ((x + y) % n) / n -- one light and one deep stripe per tile, repeats without seams
+				local d = math.min(math.abs(k - 0.25), math.abs(k - 0.75)) * n
+				local deep = k > 0.25 and k < 0.75
+				local a = if deep then 150 else 70
+				local soft = math.clamp(d / 1.5, 0, 1)
+				buffer.writeu32(b, (y * n + x) * 4, math.floor(110 + (a - 110) * soft) * 16777216 + (if deep then 0x5A5AFF else 0xD2D2FF)) -- ABGR
+			end
+		end
+		local img = game:GetService("AssetService"):CreateEditableImage({ Size = Vector2.new(n, n) })
+		img:WritePixelsBuffer(Vector2.zero, Vector2.new(n, n), b)
+		local c = Content.fromObject(img)
+		local ok2, q, light = pcall(function() return game:GetService("AssetService"):CreateDataModelContentAsync(c) end)
+		return if ok2 and q == Enum.CreateContentResult.Success then light else c
+	end)
+	if ok then stripes = res end
+	return stripes
+end
+W.fences = {} :: { [number]: { parts: { BasePart }, tex: { any }, open: boolean } }
+local HIGH = 70
+function W.fence(z: number)
+	local data, O, G = W.data, Places.Offset[W.id], Places.GATE
+	local q = data.zones[z]
+	local sx, sz = if q[1] > 0 then 1 else -1, if q[3] > 0 then 1 else -1
+	-- how far the ground of this zone goes
+	local mx, mz = G, G
+	for _, f in data.floors do
+		for t = 1, #f[4], 2 do
+			local x, y = f[4][t] * sx, f[4][t + 1] * sz
+			if x > 0 and y > 0 and x + y > G then mx, mz = math.max(mx, x), math.max(mz, y) end
+		end
+	end
+	mx += 40; mz += 40
+	local e = 1.2 -- a little inside, so that two closed neighbours do not share one plane
+	local f: any = { parts = {}, tex = {}, open = false }
+	local line = { Vector2.new(G + e * 2, e), Vector2.new(mx, e), Vector2.new(mx, mz), Vector2.new(e, mz), Vector2.new(e, G + e * 2) }
+	for i, a in line do
+		local b = line[i % #line + 1]
+		local p, r = O + Vector3.new(a.X * sx, 0, a.Y * sz), O + Vector3.new(b.X * sx, 0, b.Y * sz)
+		local size = (r - p).Magnitude
+		local cf = CFrame.lookAt((p + r) / 2, (p + r) / 2 + (r - p):Cross(Vector3.yAxis))
+		local wall = solid(Vector3.new(size, HIGH, 0.6), cf + Vector3.new(0, data.seaY - 6 + HIGH / 2, 0))
+		wall.Name, wall.Color, wall.Material, wall.Transparency = "Border", Color3.fromRGB(255, 120, 120), Enum.Material.SmoothPlastic, 0.8
+		table.insert(f.parts, wall)
+		for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+			local img = stripeImage()
+			if img then pcall(function()
+				local tex = Instance.new("Texture") :: any
+				tex.Face, tex.StudsPerTileU, tex.StudsPerTileV, tex.Transparency, tex.ColorMapContent = face, 26, 26, 0.25, img
+				tex.Parent = wall
+				table.insert(f.tex, tex)
+			end) end
+		end
+		local top = solid(Vector3.new(size, 0.9, 0.9), cf + Vector3.new(0, data.seaY - 6 + HIGH, 0))
+		top.CanCollide, top.Color, top.Material, top.Transparency = false, Color3.fromRGB(255, 110, 110), Enum.Material.Neon, 0.25
+		table.insert(f.parts, top)
+	end
+	W.fences[z] = f
+	if W.opened then W.border(z, W.opened(z), true) end
+end
+W.opened = nil :: ((number) -> boolean)? -- is this zone of the world open for the player
+function W.border(z: number, open: boolean, quick: boolean?)
+	local f = W.fences[z]
+	if not f or f.open == open then return end
+	f.open = open
+	for i, p in f.parts do
+		p.CanCollide = not open and i % 2 == 1
+		Fx.tween(p, if quick then 0.05 else 1.2, { Transparency = if open then 1 elseif i % 2 == 1 then 0.8 else 0.25 }, Enum.EasingStyle.Sine)
+	end
+	for _, x in f.tex do Fx.tween(x, if quick then 0.05 else 1.2, { Transparency = if open then 1 else 0.25 }, Enum.EasingStyle.Sine) end
+end
+local function stepFences(t: number)
+	for _, f in W.fences do
+		if not f.open then for _, x in f.tex do x.OffsetStudsU = t * 1.8 % 26 end end
+	end
 end
 
 -- wind, only around the player
 local parts, frames = {}, {}
 function W.wind(t: number, at: Vector3)
+	stepFences(t)
 	table.clear(parts)
 	table.clear(frames)
 	local far = if Fx.low then 60 else 170

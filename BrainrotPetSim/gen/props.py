@@ -180,6 +180,33 @@ def pen(c=W2,g=GO,s='#c7ff2e'):
     fence((-23,-18),(-7,-18)); fence((7,-18),(23,-18)); fence((23,-18),(23,18)); fence((23,18),(-23,18)); fence((-23,18),(-23,-18))
     [m.box((x,-18,6),(2,2,12),W_,bev=.3) for x in(-7,7)]; m.box((0,-18,12.4),(19,1.8,4),IR,bev=.4).box((0,-19.1,12.4),(15,.4,2),s,neon=True,ink=.15); [m.gem((x,-18,12.6),(0,0,1),3.4,.9,s) for x in(-7,7)]
     m.box((-14,12,1.2),(11,4,2.4),W_,bev=.3).box((-14,12,2.3),(9.6,2.8,.8),'#e0a92e',bev=.2,ink=0); m.ring((15,10,1),4.4,1,'#b8893a',9).ball((15,10,1.8),2,'#efe6d6',(1,1,1.2),n=16); m.hull([(x,y,z) for x in(16,21.4) for y in(-14,-9) for z in(0,4)],'#d8a63a'); m.hull([(x,y,z) for x in(16.6,20.6) for y in(-13.6,-10) for z in(4.02,7)],'#c99524'); return m
+def arena(a='#c7ff2e',b='#e2382c',st=ST,st2=ST2,floor='#c98a4a',wood=W_):
+    """pet arena 78x61: round ring with ropes, steps, two stands for the crowd, a gate with the name, gongs and torches"""
+    m=M(.35); n=16; P=lambda r,z,k:(C(k*360/n+11.25)*r,S(k*360/n+11.25)*r,z)
+    m.cone((0,0,0),25,24.4,1.1,st,16).cone((0,0,1.1),23.2,22.8,1.1,st2,16).cone((0,0,2.2),21.4,21.4,.22,floor,16,ink=.2)
+    for r in(19.4,8.2):                                                                    # painted rings
+        for k in range(24): p=[(C(q)*w,S(q)*w,z) for q in(k*15,k*15+15.02) for w in(r,r-.7) for z in(2.3,2.5)]; m.hull(p,a if r>10 else '#fff4dc',neon=r>10,ink=0,var=0)
+    for q in(0,90,180,270):                                                                # a paw in the middle
+        pass
+    m.hull([(C(q)*2.5*1.15,S(q)*2-1.2,z) for q in range(0,360,30) for z in(2.3,2.52)],'#fff4dc',ink=0,var=0); [m.hull([(x+C(q)*r,y+S(q)*r*1.2,z) for q in range(0,360,36) for z in(2.3,2.52)],'#fff4dc',ink=0,var=0) for x,y,r in((-3.1,1.4,.95),(-1.1,2.9,1.05),(1.1,2.9,1.05),(3.1,1.4,.95))]
+    gap=(11,12)                                                                            # the way in, to -Y
+    for k in range(n):
+        x,y,_=P(22,0,k); m.cone((x,y,1.1),1.25,1,1.2,IR,8,ink=.2).cone((x,y,2.2),.72,.6,6.4,b if k%2 else '#f4efe4',8).cone((x,y,8.5),.95,.95,.5,GO,8,ink=.2).ball((x,y,9.3),.7,a,n=12,neon=True,ink=.2)
+        if k in(11,): continue
+        q=P(22,0,(k+1)%n); [m.rod((x,y,z),(q[0],q[1],z),.24,'#f4efe4' if z<6 else b,n=6,ink=.14) for z in(4.6,7)]
+    [m.box((0,-25.2-1.5*i,.95-.36*i),(11,1.7,1.9-.72*i),st2 if i%2 else st,bev=.12,ink=.25) for i in range(3)] if 0 else [m.box((0,-24.4-1.7*i,(1.65-.55*i)/2),(11,1.9,1.65-.55*i),st2 if i%2 else st,bev=.12,ink=.25) for i in range(3)]
+    for s_ in(-1,1):                                                                       # stands for the crowd
+        for i in range(3): m.box((s_*(28.6+3.1*i),2,(2.2+2*i)/2),(3.2,30,2.2+2*i),wood if i%2 else W2,bev=.2); [m.box((s_*(28.6+3.1*i),2+y,2.3+2*i),(2.6,8.4,.35),b if (i+j)%2 else '#f4efe4',bev=.1,ink=.2) for j,y in enumerate((-10,0,10))]
+        m.box((s_*36.9,2,5.4),(.8,31,10.8),IR,bev=.2); m.box((s_*36.9,2,11),(1.5,32,.9),GO,bev=.2)
+        for y in(-13.5,17.5): m.rod((s_*36.9,y,10.8),(s_*36.9,y,16.4),.3,IR); m.hull([(s_*36.9+d,y+(1 if y<0 else -1)*u,z) for d in(-.12,.12) for u,z in((.2,16.2),(5,14.8),(.2,13))],b,ink=.2,var=0)
+        g=s_*15.5                                                                          # torches by the steps
+        m.box((g,-26.6,1.1),(2.8,2.8,2.2),st,bev=.3).cone((g,-26.6,2.2),.7,.55,5,IR,8).cone((g,-26.6,7),.8,1.7,1.3,GO,8); [m.gem((g+x,-26.6+y,8),(x*.3,y*.3,1),l,.62,'#ff8a2a' if l<3 else '#ffd23a',5) for x,y,l in((0,0,3.6),(.6,.2,2.4),(-.55,.25,2.3),(0,-.6,2.2))]
+    for x in(-15,15):                                                                      # gate behind the ring
+        m.box((x,27,1),(4.6,4.6,2),st2,bev=.3).box((x,27,10),(2.8,2.8,17),IR,bev=.3).box((x,27,18.9),(4,4,1.4),GO,bev=.25).gem((x,27,19.4),(0,0,1),4,1.2,a)
+        m.box((x,25.45,10),(1,.4,12),a,neon=True,ink=.15)
+    m.box((0,27,15.8),(27.4,1.8,1.6),IR,bev=.2).box((0,27,8.6),(27.4,1.2,.9),IR,bev=.15)
+    m.ring((0,26.6,11.7),2.8,.45,GO,14,'x',ink=.2); m.rod((0,26.3,11.7),(0,26.9,11.7),2.6,'#e0a92e',n=14,ink=.2).rod((0,26.05,11.7),(0,26.4,11.7),.8,'#fff0b0',n=10,ink=.12); [m.rod((x,26.6,14),(x,26.6,15.4),.14,'#f4efe4',ink=.1) for x in(-1.4,1.4)]     # gong
+    return sign(m,(0,26.6,20.2),25,5,n=a)
 def trampoline(c='#ff4fc4'):
     m=M(.3); [m.rod((C(a)*7,S(a)*7,0),(C(a)*6.6,S(a)*6.6,3),.5,IR) for a in range(0,360,60)]; return m.ring((0,0,3.1),7,.75,c,12).cone((0,0,2.9),6.4,6.4,.3,'#1b2030',12,ink=0).cone((0,0,3.21),3,3,.12,c,3,neon=True,ink=0)
 def jump(c='#39ff88'): m=M(.25); m.cone((0,0,0),4.6,4,1.2,IR,8); [m.hull([(x*k,y+o,z) for x,y in((-2.4,-.9),(0,1.1),(2.4,-.9),(0,-.1)) for z in(1.2,1.6) for k in(1,)],c,neon=True,ink=0) if 0 else m.hull([(-2,-1+o,z) for z in(1.21,1.5)]+[(2,-1+o,z) for z in(1.21,1.5)]+[(0,.7+o,z) for z in(1.21,1.5)],c,neon=True,ink=.1) for o in(-1,1.2)]; return m
@@ -346,7 +373,8 @@ def words(t,s,c,w,h,col='#ffe12e'):
     a,b=fit(t,H*.6/.85),fit(s,H*.31/.85); gap=H*.07; T=.8*a+gap+.8*b; top=z+T/2
     return [(t,x,y,top-.4*a,a,col,W),(s,x,y,top-.8*a-gap-.4*b,b,'#ffffff',W)]
 _g=lambda t,c:words(t,'0 COINS',(0,-1.8,21),24,5.2,c)
-SIGNS.update({'Shop':words('SHOP','BOOSTS - GEMS - PETS',(0,-5.6,21.2),24,6),'EggShop':words('FUSION LAB','5 PETS = 1 GOLDEN',(0,-5.6,21.2),24,6,'#7dffb0'),'UpgradeShop':words('UPGRADES','POWER - LUCK - SPEED',(0,-5.6,21.2),24,6,'#4fe3ff'),'Altar':words('REBIRTH','+50% COINS FOREVER',(0,-13,10.4),19,4.4,'#ff9be0'),'Portal':words('TELEPORT',None,(0,-1,20.6),15,3.6,'#4fe3ff'),'Board':words('TOP PLAYERS',None,(0,-.6,19),22,3.6),'Wheel':words('LUCKY WHEEL','FREE SPIN EVERY DAY',(0,1,26),22,4.4),
+[PROPS.__setitem__('Arena%d'%i,(lambda q:lambda:arena(*q))(q)) for i,q in enumerate((('#c7ff2e','#e2382c'),('#4fe3ff','#c02bff','#4a4662','#5b5678','#6a5ea0','#3b3360'),('#7dfcff','#2f7bd6','#7fa3c4','#9fc0dc','#dff0fb','#5a6f86'),('#ff8a2a','#b3202e','#3a1c20','#4a262a','#7a3a24','#2a1416'),('#ffe12e','#ff9be0','#d9c9a4','#f4ead6','#fff6e2','#b98a4a')),1)]
+SIGNS.update({**{'Arena%d'%i:words('PET ARENA','STEP IN AND TRAIN',(0,26.6,20.2),25,5,c) for i,c in enumerate(('#c7ff2e','#4fe3ff','#7dfcff','#ffb03a','#ffe12e'),1)},'Shop':words('SHOP','BOOSTS - GEMS - PETS',(0,-5.6,21.2),24,6),'EggShop':words('FUSION LAB','5 PETS = 1 GOLDEN',(0,-5.6,21.2),24,6,'#7dffb0'),'UpgradeShop':words('UPGRADES','POWER - LUCK - SPEED',(0,-5.6,21.2),24,6,'#4fe3ff'),'Altar':words('REBIRTH','+50% COINS FOREVER',(0,-13,10.4),19,4.4,'#ff9be0'),'Portal':words('TELEPORT',None,(0,-1,20.6),15,3.6,'#4fe3ff'),'Board':words('TOP PLAYERS',None,(0,-.6,19),22,3.6),'Wheel':words('LUCKY WHEEL','FREE SPIN EVERY DAY',(0,1,26),22,4.4),
 'GateMeadow':_g('STUD MEADOW','#c7ff2e'),'GateBeach':_g('PASTA BEACH','#ffd23a'),'GateArcade':_g('BRAIN ARCADE','#ff9be0'),'GateLava':_g('LAVA KITCHEN','#ff9a4a')})
 if __name__=='__main__':
     n=0

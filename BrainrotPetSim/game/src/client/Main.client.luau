@@ -230,6 +230,7 @@ local function refreshHud()
 	for z, g in World.gates do
 		local open = s.unlocked[World.id .. "" .. z] == true
 		g.wall.Transparency = if open then 1 else 0.35
+		World.border(z, open)
 		local price = L.zonePrice(World.id, z)
 		g.plate.Visible, g.price.Text = not open, L.fmt(price)
 		g.cost.Text = if open then "OPEN" else L.fmt(price) .. " COINS"
@@ -302,17 +303,17 @@ local function character(): (Model?, BasePart?, Humanoid?)
 end
 local fxFolder: { Instance } = {}
 local FXSET = {
-	Leaves = { Color = Color3.fromRGB(90, 200, 70), Rate = 5, Lifetime = NumberRange.new(6, 9), Speed = NumberRange.new(1, 3), Acceleration = Vector3.new(1, -1.2, 0), Size = 0.55, up = 14, wide = 26 },
-	Petals = { Color = Color3.fromRGB(255, 150, 210), Rate = 5, Lifetime = NumberRange.new(6, 9), Speed = NumberRange.new(1, 3), Acceleration = Vector3.new(1, -1, 0), Size = 0.5, up = 14, wide = 26 },
-	Sparkle = { Color = Color3.fromRGB(255, 240, 150), Rate = 6, Lifetime = NumberRange.new(1, 2), Speed = NumberRange.new(0, 2), Size = 0.8, up = 3, wide = 12 },
-	Fireflies = { Color = Color3.fromRGB(210, 255, 110), Rate = 4, Lifetime = NumberRange.new(3, 6), Speed = NumberRange.new(1, 3), Size = 0.5, up = 4, wide = 22 },
-	Embers = { Color = Color3.fromRGB(255, 120, 30), Rate = 10, Lifetime = NumberRange.new(2, 5), Speed = NumberRange.new(3, 8), Acceleration = Vector3.new(0, 3, 0), Size = 0.55, up = 1, wide = 22 },
-	Steam = { Color = Color3.fromRGB(235, 240, 255), Rate = 5, Lifetime = NumberRange.new(2, 4), Speed = NumberRange.new(3, 6), Size = 4, up = 1, wide = 4, smoke = true },
-	Mist = { Color = Color3.fromRGB(225, 240, 255), Rate = 3, Lifetime = NumberRange.new(4, 7), Speed = NumberRange.new(1, 3), Size = 9, up = 1, wide = 16, smoke = true },
-	Splash = { Color = Color3.fromRGB(215, 240, 255), Rate = 16, Lifetime = NumberRange.new(0.6, 1.2), Speed = NumberRange.new(6, 13), Acceleration = Vector3.new(0, -20, 0), Size = 2, up = 0, wide = 10, smoke = true },
-	Foam = { Color = Color3.fromRGB(255, 255, 255), Rate = 4, Lifetime = NumberRange.new(1, 2), Speed = NumberRange.new(1, 2), Size = 2.4, up = 0, wide = 9, smoke = true },
-	CaveGlow = { Color = Color3.fromRGB(120, 255, 230), Rate = 6, Lifetime = NumberRange.new(2, 4), Speed = NumberRange.new(0.5, 2), Size = 0.7, up = 3, wide = 26 },
-	Confetti = { Color = Color3.fromRGB(255, 90, 170), Rate = 5, Lifetime = NumberRange.new(4, 6), Speed = NumberRange.new(1, 3), Acceleration = Vector3.new(0, -2, 0), Size = 0.5, up = 16, wide = 24 },
+	Leaves = { Pic = "petal", Color = Color3.fromRGB(90, 200, 70), Rate = 5, Lifetime = NumberRange.new(6, 9), Speed = NumberRange.new(1, 3), Acceleration = Vector3.new(1, -1.2, 0), Size = 0.55, up = 14, wide = 26 },
+	Petals = { Pic = "petal", Color = Color3.fromRGB(255, 150, 210), Rate = 5, Lifetime = NumberRange.new(6, 9), Speed = NumberRange.new(1, 3), Acceleration = Vector3.new(1, -1, 0), Size = 0.5, up = 14, wide = 26 },
+	Sparkle = { Pic = "glint", Color = Color3.fromRGB(255, 240, 150), Rate = 6, Lifetime = NumberRange.new(1, 2), Speed = NumberRange.new(0, 2), Size = 0.8, up = 3, wide = 12 },
+	Fireflies = { Pic = "glint", Color = Color3.fromRGB(210, 255, 110), Rate = 4, Lifetime = NumberRange.new(3, 6), Speed = NumberRange.new(1, 3), Size = 0.5, up = 4, wide = 22 },
+	Embers = { Pic = "ember", Color = Color3.fromRGB(255, 120, 30), Rate = 10, Lifetime = NumberRange.new(2, 5), Speed = NumberRange.new(3, 8), Acceleration = Vector3.new(0, 3, 0), Size = 0.55, up = 1, wide = 22 },
+	Steam = { Pic = "soft", Color = Color3.fromRGB(235, 240, 255), Rate = 5, Lifetime = NumberRange.new(2, 4), Speed = NumberRange.new(3, 6), Size = 4, up = 1, wide = 4, smoke = true },
+	Mist = { Pic = "soft", Color = Color3.fromRGB(225, 240, 255), Rate = 3, Lifetime = NumberRange.new(4, 7), Speed = NumberRange.new(1, 3), Size = 9, up = 1, wide = 16, smoke = true },
+	Splash = { Pic = "drop", Color = Color3.fromRGB(215, 240, 255), Rate = 16, Lifetime = NumberRange.new(0.6, 1.2), Speed = NumberRange.new(6, 13), Acceleration = Vector3.new(0, -20, 0), Size = 2, up = 0, wide = 10, smoke = true },
+	Foam = { Pic = "cloud", Color = Color3.fromRGB(255, 255, 255), Rate = 4, Lifetime = NumberRange.new(1, 2), Speed = NumberRange.new(1, 2), Size = 2.4, up = 0, wide = 9, smoke = true },
+	CaveGlow = { Pic = "star", Color = Color3.fromRGB(120, 255, 230), Rate = 6, Lifetime = NumberRange.new(2, 4), Speed = NumberRange.new(0.5, 2), Size = 0.7, up = 3, wide = 26 },
+	Confetti = { Pic = "stud", Color = Color3.fromRGB(255, 90, 170), Rate = 5, Lifetime = NumberRange.new(4, 6), Speed = NumberRange.new(1, 3), Acceleration = Vector3.new(0, -2, 0), Size = 0.5, up = 16, wide = 24 },
 } :: { [string]: any }
 local function ambience()
 	for _, i in fxFolder do i:Destroy() end
@@ -324,7 +325,7 @@ local function ambience()
 			local p = Instance.new("Part")
 			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Transparency, p.Size = true, false, false, false, 1, Vector3.new(d.wide, 0.5, d.wide)
 			p.Position = O + Vector3.new(f[2], f[3] + d.up, f[4])
-			Fx.emitter(p, { Color = ColorSequence.new(d.Color), Rate = d.Rate * (if Fx.low then 0.3 else 1), Lifetime = d.Lifetime, Speed = d.Speed, Acceleration = d.Acceleration or Vector3.zero, Size = Fx.puff(d.Size), Texture = if d.smoke then Fx.SMOKE else Fx.SPARK, LightEmission = if d.smoke then 0.1 else 0.8, Transparency = NumberSequence.new(if d.smoke then 0.6 else 0), SpreadAngle = Vector2.new(40, 40), Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-60, 60) })
+			Fx.emitter(p, { Color = ColorSequence.new(d.Color), Rate = d.Rate * (if Fx.low then 0.3 else 1), Lifetime = d.Lifetime, Speed = d.Speed, Acceleration = d.Acceleration or Vector3.zero, Size = Fx.puff(d.Size), Pic = d.Pic, LightEmission = if d.smoke then 0.1 else 0.8, Transparency = NumberSequence.new(if d.smoke then 0.6 else 0), SpreadAngle = Vector2.new(40, 40), Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-60, 60) })
 			p.Parent = World.folder
 			table.insert(fxFolder, p)
 		end
@@ -514,9 +515,15 @@ ctx.act = act
 -- ---------- fighting ----------
 local function setTarget(b: any)
 	if Pets.target == b then return end
-	Pets.target = b
-	Target:FireServer(if b then b.i else nil)
+	if b and (me:GetAttribute("Pets") or "") == "" then return end -- without pets there is nobody to fight
+	if b and Pets.spar then return end
+	Pets.target, Pets.begun = b, false
+	Target:FireServer(nil)
 end
+-- the damage starts when the first pet has run up and struck
+Mob.foe = Pets.foe
+World.opened = function(z: number): boolean return s ~= nil and s.unlocked[World.id .. "" .. z] == true end
+Pets.onStrike = function(b: any) if b == Pets.target then Target:FireServer(b.i) end end
 local function nearest(range: number): any
 	local _, root = character()
 	if not root or not s then return nil end
@@ -543,7 +550,7 @@ local function tap(at: Vector2)
 			end
 		end
 	end
-	if not best then return end
+	if not best or (me:GetAttribute("Pets") or "") == "" then return end
 	local _, root = character()
 	if root and (root.Position - best.cf.Position).Magnitude > Config.HitRange then note("Come closer") return end
 	setTarget(best)
@@ -567,10 +574,14 @@ UIS.TouchTapInWorld:Connect(function(p, used) if not used then tap(p) end end)
 -- health bar above the current target
 local hpGui = Instance.new("BillboardGui")
 hpGui.Size, hpGui.StudsOffsetWorldSpace, hpGui.AlwaysOnTop, hpGui.LightInfluence, hpGui.Enabled = UDim2.fromScale(9, 1.5), Vector3.new(0, 0, 0), true, 0, false
+hpGui.Size = UDim2.fromScale(9, 2.9)
+local FOE = { PiggyBank = "Angry Piggy", Coins = "Coin Pile", Crate = "Wooden Crate", Chest = "Treasure Chest", ChestSecret = "Secret Chest" } :: { [string]: string }
+local hpName = Kit.new("TextLabel", { BackgroundTransparency = 1, FontFace = Theme.Face, TextScaled = true, Text = "", TextColor3 = Color3.new(1, 1, 1), Size = UDim2.fromScale(1, 0.42), Parent = hpGui }, { Kit.stroke(3) })
+pcall(function() hpName.UIStroke.StrokeSizingMode = (Enum :: any).StrokeSizingMode.ScaledSize; hpName.UIStroke.Thickness = 0.1 end)
 local hpAt = Instance.new("Attachment")
 hpAt.Parent = workspace.Terrain
 hpGui.Adornee, hpGui.Parent = hpAt, me:WaitForChild("PlayerGui")
-local hpBack = Kit.new("Frame", { BackgroundColor3 = Color3.fromRGB(36, 14, 58), Size = UDim2.fromScale(0.94, 0.8), Position = UDim2.fromScale(0.03, 0.1), Parent = hpGui }, { Kit.new("UICorner", { CornerRadius = UDim.new(0.34, 0) }), Kit.stroke(3) })
+local hpBack = Kit.new("Frame", { BackgroundColor3 = Color3.fromRGB(36, 14, 58), Size = UDim2.fromScale(0.94, 0.42), Position = UDim2.fromScale(0.03, 0.5), Parent = hpGui }, { Kit.new("UICorner", { CornerRadius = UDim.new(0.34, 0) }), Kit.stroke(3) })
 pcall(function() hpBack.UIStroke.StrokeSizingMode = (Enum :: any).StrokeSizingMode.ScaledSize; hpBack.UIStroke.Thickness = 0.14 end)
 local hpTrack = Kit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(0.96, 0.72), Position = UDim2.fromScale(0.02, 0.14), Parent = hpBack })
 local hpFill = Kit.new("Frame", { BackgroundColor3 = Theme.Green, Size = UDim2.fromScale(1, 1), Parent = hpTrack }, {
@@ -603,7 +614,7 @@ function On.State(st: any, t: number, session: number)
 	if s then Gain.change("coins", st.coins - s.coins); Gain.change("gems", st.gems - s.gems) end
 	s = st
 	shift, joined = t - os.time(), os.clock() - session
-	Fx.sfx, Fx.music, Pets.others = s.settings.sfx, s.settings.music, s.settings.others
+	Fx.sfx, Fx.music, Fx.volume, Pets.others = s.settings.sfx, s.settings.music, s.settings.musicVol, s.settings.others
 	if Fx.low ~= s.settings.fast then Fx.low = s.settings.fast; game:GetService("Lighting").GlobalShadows = not Fx.low end
 	Fx.refreshMusic()
 	if first then shown.coins, shown.gems = s.coins, s.gems end
@@ -745,7 +756,7 @@ offer = function(at: any)
 	goPress = go
 	goButton = Kit.button(q[1], q[3], { Name = "Go", Size = px(330, 82), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -248), TextSize = 32, Icon = q[2], ZIndex = 8, Parent = hudFull }, go)
 	if UIS.KeyboardEnabled then -- the key that does the same
-		local key = Kit.block(Theme.White, { Name = "Key", Look = "plate", Size = px(50, 50), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0, 0), Radius = 10, Stroke = 4, ZIndex = 9, Parent = goButton })
+		local key = Kit.block(Color3.fromRGB(240, 240, 250), { Name = "Key", Look = "plate", Size = px(50, 50), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0, 0), Radius = 10, Stroke = 4, ZIndex = 9, Parent = goButton })
 		Kit.text("E", 32, { Size = UDim2.fromScale(1, 1), ZIndex = 10, Parent = key })
 	end
 	local sc = goButton:FindFirstChildOfClass("UIScale")
@@ -889,10 +900,28 @@ local function toys(dt: number, t: number, root: BasePart, hum: Humanoid)
 	end
 	for i, c in World.data.pens do
 		local at = Places.Offset[World.id] + Vector3.new(c[1], c[2], c[3])
-		if (at - p).Magnitude < 17 and t > (toyWait[i] or 0) then
-			toyWait[i] = t + 60
-			Pets.celebrate()
-			toy("Pen", i)
+		local spar: any = Pets.spar
+		local flat = (Vector3.new(at.X, p.Y, at.Z) - p).Magnitude
+		if spar and spar.ring == i then -- the training goes on while the player stays in the arena
+			spar.t = (spar.t or 0) + dt
+			if flat > 30 then
+				Pets.trainEnd(i, false)
+				toyWait[i] = t + 4
+				note("You left the arena", false)
+			elseif spar.t > 6 then
+				Pets.trainEnd(i, true)
+				toyWait[i] = t + 60
+				Fx.sound("reveal", 1.1)
+				toy("Pen", i)
+			end
+		elseif flat < 20 and math.abs(p.Y - at.Y) < 16 and t > (toyWait[i] or 0) and not Pets.target then
+			if Pets.train(i) then
+				note("Training with the champion! Stay in the ring", true)
+				Fx.sound("open", 0.7)
+			else
+				toyWait[i] = t + 6
+				note("Bring a pet to train here", false)
+			end
 		end
 	end
 	if p.Y - Places.Offset[World.id].Y > 86 and hum.FloorMaterial ~= Enum.Material.Air and t > (toyWait.peak or 0) then
@@ -916,6 +945,18 @@ local function guard(t: number, root: BasePart, hum: Humanoid)
 		Fx.zoneMusic(World.id, z)
 		refreshHud()
 	end
+	Fx.near = math.clamp((Places.border(rel) - 12) / 45, 0, 1)
+	-- next to the wall of a closed zone: buy it or hear the price
+	for q = 1, 4 do
+		if t > warned and not s.unlocked[World.id .. "" .. q] then
+			local d = Places.toZone(World.data, q, rel)
+			if d > 0 and d < 5 then
+				warned = t + 2.5
+				local p = L.zonePrice(World.id, q)
+				if s.coins >= p then act("Unlock", World.id, q) else note(L.zone(World.id, q).name .. " costs " .. L.fmt(p) .. " coins", false) end
+			end
+		end
+	end
 	if z > 0 and not s.unlocked[World.id .. "" .. z] then
 		if safe then
 			root.CFrame = safe
@@ -936,7 +977,7 @@ local function guard(t: number, root: BasePart, hum: Humanoid)
 		swimming = wet
 		Fx.sound("splash", if wet then 1 else 1.3, if wet then 1 else 0.6)
 		local at = Vector3.new(root.Position.X, World.sea or 0, root.Position.Z)
-		Fx.burst(at + Vector3.new(0, 1, 0), Color3.fromRGB(215, 240, 255), if wet then 34 else 14, 24, 2)
+		Fx.burst(at + Vector3.new(0, 1, 0), Color3.fromRGB(215, 240, 255), if wet then 34 else 14, 24, 2, "drop")
 		if wet then Mob.ring(at + Vector3.new(0, 0.25, 0), Color3.fromRGB(230, 246, 255), 20) end
 	end
 	local onSea = wet or kind == "ice" and World.sea ~= nil and feet < World.sea + 1.5
@@ -1063,7 +1104,8 @@ RunS.RenderStepped:Connect(function(dt: number)
 	local b = Pets.target
 	if b and b.alive then
 		hpShown += (b.hp - hpShown) * (1 - math.exp(-dt * 14))
-		hpAt.WorldPosition = b.cf.Position + Vector3.new(0, (if b.kind == "PiggyBank" then 12.5 else 9.5) * b.s, 0)
+		hpAt.WorldPosition = b.cf.Position + Vector3.new(0, (if b.kind == "PiggyBank" then 13.4 else 10.2) * b.s, 0)
+		hpName.Text = FOE[b.kind] or b.kind
 		hpFill.Size = UDim2.fromScale(math.clamp(hpShown, 0.02, 1), 1)
 		hpFill.BackgroundColor3 = Color3.fromRGB(230, 62, 72):Lerp(Theme.Green, hpShown)
 		hpGui.Enabled = not locked

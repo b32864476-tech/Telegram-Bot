@@ -9,14 +9,18 @@ local Sign = require(script.Parent.ui.Sign)
 local M = {}
 M.others = true
 M.target = nil :: any -- breakable my pets are attacking
+M.begun = false -- my pets have reached the target and hit it at least once
+M.onStrike = nil :: ((any) -> ())?
 M.enemy = {} :: { [Player]: { i: number, t: number } }
 M.hidden = false
+M.spar = nil :: any -- the champion of an arena my pets are training with
 local me = Players.LocalPlayer
 local folder = Instance.new("Folder")
 folder.Name, folder.Parent = "Pets", workspace
-local SIZE = 1.15
-type Pet = { trail: Trail?, near: boolean, lunge: number, push: Vector3, kick: Vector3, hop: number, rig: any, pos: Vector3, vel: Vector3, yaw: number, phase: number, seed: number, attack: number, joy: number, born: number, key: string }
-local squads: { [Player]: { key: string, pets: { Pet } } } = {}
+local SIZE = 2.3
+type Pet = { trail: Trail?, near: boolean, lunge: number, push: Vector3, kick: Vector3, hop: number, slot: number, rig: any, pos: Vector3, vel: Vector3, yaw: number, phase: number, seed: number, attack: number, joy: number, born: number, key: string }
+type Squad = { key: string, pets: { Pet }, foe: any }
+local squads: { [Player]: Squad } = {}
 local ray = RaycastParams.new()
 ray.FilterType = Enum.RaycastFilterType.Include
 local groundCache = 0
@@ -35,7 +39,7 @@ local function loadSquad(p: Player, key: string, at: Vector3)
 			table.insert(keep[x.key], x)
 		end
 	end
-	local squad = { key = key, pets = {} :: { Pet } }
+	local squad: Squad = { key = key, pets = {}, foe = nil }
 	squads[p] = squad
 	for w in string.gmatch(key, "[^,]+") do
 		local same = keep[w]
@@ -64,7 +68,7 @@ local function loadSquad(p: Player, key: string, at: Vector3)
 			q.Parent = core
 			trail = q
 		end
-		table.insert(squad.pets, { trail = trail, near = false, lunge = 0, push = Vector3.zero, kick = Vector3.zero, hop = 0, rig = rig, pos = at + Vector3.new(math.cos(a) * 5, 0, math.sin(a) * 5), vel = Vector3.zero, yaw = 0, phase = math.random() * 6, seed = math.random() * 100, attack = 0, joy = 1, born = os.clock(), key = w })
+		table.insert(squad.pets, { trail = trail, near = false, lunge = 0, push = Vector3.zero, kick = Vector3.zero, hop = 0, slot = 0, rig = rig, pos = at + Vector3.new(math.cos(a) * 5, 0, math.sin(a) * 5), vel = Vector3.zero, yaw = 0, phase = math.random() * 6, seed = math.random() * 100, attack = 0, joy = 1, born = os.clock(), key = w })
 		if squads[p] ~= squad then return end
 	end
 	for _, l in keep do
@@ -91,7 +95,7 @@ local function angle(a: number, b: number, k: number): number
 	return a + d * k
 end
 local function hitNow(p: Player): any
-	if p == me then return M.target end
+	if p == me then return M.spar or M.target end
 	local e = M.enemy[p]
 	return if e and os.clock() - e.t < 1.2 then World.breaks[e.i] else nil
 end
@@ -103,14 +107,47 @@ function M.foe(b: any, n: number): any
 	end
 	return list[n % math.max(#list, 1) + 1]
 end
+-- a push that keeps two bodies from standing inside each other; a little sideways, so that nobody gets stuck
+local function apart(p: Vector3, q: Vector3, gap: number, dt: number): Vector3
+	local d = Vector3.new(p.X - q.X, 0, p.Z - q.Z)
+	local m = d.Magnitude
+	if m >= gap then return Vector3.zero end
+	local u = if m > 0.05 then d / m else Vector3.xAxis
+	return (u + Vector3.new(-u.Z, 0, u.X) * 0.45) * (gap - m) * (1 - math.exp(-dt * 11))
+end
+-- all pets on the screen walk around each other and around the players
+local crowd: { Pet } = {}
+local function spread(dt: number, eye: Vector3)
+	table.clear(crowd)
+	local people = {}
+	for p, s in squads do
+		local c = p.Character
+		local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then table.insert(people, root.Position) end
+		for _, x in s.pets do if (x.pos - eye).Magnitude < 160 then table.insert(crowd, x) end end
+	end
+	for i, a in crowd do
+		for j = i + 1, #crowd do
+			local b = crowd[j]
+			local gap = a.rig.wide + b.rig.wide
+			if math.abs(a.pos.X - b.pos.X) < gap and math.abs(a.pos.Z - b.pos.Z) < gap then
+				local q = apart(a.pos, b.pos, gap, dt) * 0.5
+				a.pos += q
+				b.pos -= q
+			end
+		end
+		for _, r in people do if math.abs(r.Y - a.pos.Y) < 9 then a.pos += apart(a.pos, r, a.rig.wide + 1.8, dt) end end
+	end
+end
 local COLS = 3
 function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 	local cam = workspace.CurrentCamera.CFrame.Position
+	spread(dt, cam)
 	for _, p in Players:GetPlayers() do
 		local c = p.Character
 		local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local key = p:GetAttribute("Pets") :: string? or ""
-		local show = root ~= nil and not M.hidden and p:GetAttribute("World") == World.id and (p == me or (M.others and (root.Position - cam).Magnitude < 220))
+		local show = root ~= nil and not M.hidden and p:GetAttribute("World") == World.id and (p == me or (M.others and (root.Position - cam).Magnitude < 320))
 		if not show then
 			if squads[p] and (p ~= me or root) then drop(p) end
 			continue
@@ -132,19 +169,34 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 		local enemy = hitNow(p)
 		if enemy and not enemy.alive then enemy = nil end
 		local n = #s.pets
+		-- everybody gets own room: the biggest pet of the team decides
+		local room = 2
+		for _, x in s.pets do room = math.max(room, x.rig.wide) end
+		local foeR = if enemy then (enemy.r or 4.2 * enemy.s) else 0
+		local ringR = math.max(foeR + room + 2.6, n * (room * 2 + 0.8) / (2 * math.pi))
+		if s.foe ~= enemy then
+			s.foe = enemy
+			if enemy then -- places around the enemy in the order the pets come from, so that their ways do not cross
+				local list = {}
+				for i, x in s.pets do
+					local d = x.pos - enemy.cf.Position
+					list[i] = { x = x, a = math.atan2(d.Z, d.X) }
+				end
+				table.sort(list, function(a, b) return a.a < b.a end)
+				local first = if list[1] then list[1].a else 0
+				for i, q in list do q.x.slot = first + (i - 1) / n * math.pi * 2 end
+			end
+		end
 		for i, x in s.pets do
 			local goal: Vector3
 			local face: Vector3? = nil
 			if enemy then
-				local a = i / n * math.pi * 2 + 0.6
-				local d = 5.2 * enemy.s + 1.5
-				d += x.rig.height * 0.35 -- big pets need more room
-				goal = enemy.cf.Position + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d)
+				goal = enemy.cf.Position + Vector3.new(math.cos(x.slot) * ringR, 0, math.sin(x.slot) * ringR)
 				face = enemy.cf.Position
 			else
 				local row, col = (i - 1) // COLS, (i - 1) % COLS
 				local inRow = math.min(COLS, n - row * COLS)
-				goal = r.Position - look * (6.5 + row * 5.4) + side * ((col - (inRow - 1) / 2) * 5.6) - Vector3.new(0, 3 * Config.BodyScale, 0)
+				goal = r.Position - look * (4.5 + room + row * (room * 2 + 1)) + side * ((col - (inRow - 1) / 2) * (room * 2 + 1)) - Vector3.new(0, 3 * Config.BodyScale, 0)
 			end
 			local to = goal - x.pos
 			local flat = Vector3.new(to.X, 0, to.Z)
@@ -157,6 +209,7 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 				local want = if d > 1.1 then flat.Unit * math.min((d - 0.9) * 4.2, 70) else Vector3.zero
 				x.vel = x.vel:Lerp(want, 1 - math.exp(-dt * 9))
 				x.pos += x.vel * dt
+				if enemy and not x.near then x.pos += apart(x.pos, enemy.cf.Position, foeR + x.rig.wide, dt) end
 			end
 			local v = x.vel.Magnitude
 			local y = M.ground(Vector3.new(x.pos.X, math.max(x.pos.Y, r.Position.Y - 4), x.pos.Z)) or math.max(goal.Y, (World.sea or -1e6) - 0.7) -- they swim on the water
@@ -167,12 +220,17 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 			local old = x.yaw
 			x.yaw = angle(x.yaw, math.atan2(-dir.X, -dir.Z), 1 - math.exp(-dt * (if v > 1.5 then 10 else 4)))
 			local size = math.max(x.rig.height, 2)
-			x.phase += v * dt / (size * (0.9 + 1.7 * math.clamp(v / 24, 0, 1))) -- longer strides when running
+			x.phase += math.min(v / (size * (0.9 + 1.7 * math.clamp(v / 24, 0, 1))), 1.7) * dt -- longer strides when running
 			-- the blow: slowly back, fast forward into the enemy, softly home. A blow that has begun is always finished
 			if x.near or x.attack > 0 then
 				local was = x.attack
 				x.attack += dt * (1.55 + 0.25 * math.sin(x.seed))
-				if was < 0.46 and x.attack >= 0.46 and enemy and x.near and not Fx.low and (r.Position - cam).Magnitude < 120 then
+				local struck = was < 0.46 and x.attack >= 0.46 and enemy ~= nil and x.near
+				if struck and p == me and enemy == M.target and not M.begun then
+					M.begun = true
+					if M.onStrike then M.onStrike(enemy) end
+				end
+				if struck and enemy and not Fx.low and (r.Position - cam).Magnitude < 120 then
 					local at = x.pos + (enemy.cf.Position - x.pos) * 0.62
 					Fx.burst(Vector3.new(at.X, x.pos.Y + x.rig.height * 0.55, at.Z), Color3.fromRGB(255, 240, 190), 3, 12, 0.9)
 				end
@@ -181,7 +239,7 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 			local a = x.attack
 			local lunge = 0
 			if a > 0 then
-				local reach = 2.6 + 0.25 * x.rig.height
+				local reach = math.max(2.4, ringR - foeR * 0.8 - x.rig.wide)
 				if a < 0.32 then lunge = -1.1 * Fx.smooth(a / 0.32)
 				elseif a < 0.46 then lunge = -1.1 + (reach + 1.1) * Fx.smooth((a - 0.32) / 0.14)
 				else lunge = reach * (1 - Fx.smooth((a - 0.46) / 0.54)) end
@@ -206,6 +264,7 @@ end
 
 -- ---------- stands, pedestals, pens ----------
 local stands: { any } = {}
+local rings: { [number]: any } = {}
 local function spot(parent: Instance, p: Vector3): Attachment
 	local a = Instance.new("Attachment")
 	a.Parent = workspace.Terrain
@@ -218,7 +277,7 @@ function M.clearStands()
 		if s.rig then s.rig:destroy() end
 		if s.gone then s.gone:Destroy() end
 	end
-	stands = {}
+	stands, rings, M.spar = {}, {}, nil
 end
 M.eggs = {} :: { [number]: any }
 function M.fill(data: any)
@@ -256,48 +315,115 @@ function M.fill(data: any)
 			Sign.pet(spot(folder, at + Vector3.new(0, rig.height + 3.6, 0)), pet.name, pet.rarity, pet.boost.text)
 		end
 	end
-	-- animals of this world live in the pens
+	-- animals of this world train in the arenas: two fight in the ring, the others watch
 	local pool = {}
 	for _, p in data.pets do
-		if p.world == World.id and (p.rarity == "Common" or p.rarity == "Uncommon") then table.insert(pool, p.id) end
+		if p.world == World.id and (p.rarity == "Common" or p.rarity == "Uncommon" or p.rarity == "Rare") then table.insert(pool, p.id) end
 	end
 	for i, c in w.pens do
-		for k = 1, if Fx.low then 1 else 3 do
-			local rig = Puppet.new("Pets", pool[(i * 3 + k) % #pool + 1], 0.95, folder)
+		local at = O + Vector3.new(c[1], c[2] + 2.45, c[3])
+		local ring = { at = at, i = i, n = 0, act = i * 0.13, spar = 0, wins = 0, a = nil :: any, b = nil :: any }
+		for k = 1, if Fx.low then 2 else 5 do
+			local rig = Puppet.new("Pets", pool[(i * 5 + k * 3) % #pool + 1], if k <= 2 then 1.8 else 1.25, folder)
 			if World.folder ~= mine then if rig then rig:destroy() end return end
 			if rig then
-				local at = O + Vector3.new(c[1], c[2], c[3])
-				table.insert(stands, { rig = rig, home = at, pos = at + Vector3.new(k * 4 - 8, 0, k * 3 - 6), goal = at, yaw = k, seed = i * 3.1 + k, wait = k, phase = 0, v = 0 })
+				local s = { rig = rig, pos = at, yaw = 0, seed = i * 3.1 + k, off = false, duel = k <= 2, hop = 0, attack = 0, lunge = 0, shift = Vector3.zero }
+				if k > 2 then -- a place in the stands
+					local side, row = if k % 2 == 0 then 1 else -1, k % 3
+					s.pos = O + Vector3.new(c[1] + side * (28.4 + 3.1 * row), c[2] + 2.5 + 2 * row, c[3] - 2 + (k - 4) * 9)
+					s.yaw = math.atan2(-(at.X - s.pos.X), -(at.Z - s.pos.Z))
+					;(s :: any).fan = true
+				elseif k == 1 then ring.a = s else ring.b = s end
+				table.insert(stands, s)
 			end
 		end
+		if ring.a and ring.b then rings[i] = ring end
+	end
+end
+local function lungeAt(a: number, reach: number): number
+	return if a <= 0 then 0 elseif a < 0.32 then -1.1 * Fx.smooth(a / 0.32) elseif a < 0.46 then -1.1 + (reach + 1.1) * Fx.smooth((a - 0.32) / 0.14) else reach * (1 - Fx.smooth((a - 0.46) / 0.54))
+end
+-- my team against the champion of the arena
+function M.train(i: number): boolean
+	local g = rings[i]
+	local s = squads[me]
+	if not g or not s or #s.pets == 0 or M.spar then return false end
+	M.spar = { cf = CFrame.new(g.at), s = 1, r = g.a.rig.wide, alive = true, ring = i }
+	g.spar = 1
+	return true
+end
+function M.trainEnd(i: number, won: boolean)
+	local g = rings[i]
+	M.spar = nil
+	if not g then return end
+	g.spar = 0
+	if won then
+		g.a.hop = 1
+		M.celebrate()
+		Fx.burst(g.at + Vector3.new(0, 8, 0), Theme.Yellow, 40, 34, 1.8, "star")
+		Fx.burst(g.at + Vector3.new(0, 8, 0), Theme.Pink, 40, 34, 1, "stud")
+	end
+end
+local function stepRings(dt: number, t: number, eye: Vector3)
+	for _, g in rings do
+		if (g.at - eye).Magnitude > 420 then continue end
+		local a, b = g.a, g.b
+		local spin = t * 0.22 + g.i
+		local dir = Vector3.new(math.cos(spin), 0, math.sin(spin))
+		local gap = (a.rig.wide + b.rig.wide) / 2 + 2.2
+		local wantA, wantB = g.at + dir * gap, g.at - dir * gap
+		local lookA, lookB = wantB, wantA
+		if g.spar > 0 then -- the second one steps aside
+			wantA, wantB = g.at, g.at + Vector3.new(0, 0, -16)
+			lookB = g.at
+			local foe = M.foe(M.spar, g.n)
+			if foe then lookA = foe.pos end
+		end
+		local k = 1 - math.exp(-dt * 4)
+		a.pos, b.pos = a.pos:Lerp(wantA, k), b.pos:Lerp(wantB, k)
+		for _, q in { { a, lookA }, { b, lookB } } do
+			local s, d = q[1], q[2] - q[1].pos
+			if Vector3.new(d.X, 0, d.Z).Magnitude > 0.5 then s.yaw = angle(s.yaw, math.atan2(-d.X, -d.Z), 1 - math.exp(-dt * 5)) end
+			s.hop = math.max(0, s.hop - dt * 2.2)
+		end
+		local was = g.act
+		g.act += dt / 1.5
+		local hitter, other = if g.n % 2 == 0 or g.spar > 0 then a else b, if g.n % 2 == 0 then b else a
+		if was < 0.46 and g.act >= 0.46 then
+			if g.spar == 0 then other.hop = 1 end
+			if (g.at - eye).Magnitude < 130 and not Fx.low then Fx.burst(g.at + Vector3.new(0, 4, 0), Color3.fromRGB(255, 240, 190), 4, 14, 1) end
+		end
+		a.attack, b.attack = 0, 0
+		if g.act >= 1 then g.act = 0; g.n += 1 else hitter.attack = g.act end
+		a.lunge, b.lunge = lungeAt(a.attack, 3), lungeAt(b.attack, 3)
 	end
 end
 function M.stepStands(dt: number, t: number, at: Vector3, parts: { BasePart }, frames: { CFrame })
+	stepRings(dt, t, at)
 	for _, s in stands do
 		if not s.rig or s.off then continue end
-		if (s.pos - at).Magnitude > 240 then continue end
+		-- everything lives up to the horizon; the farther it is, the fewer frames it gets
+		local far = (s.pos - at).Magnitude
+		if far > 900 then continue end
+		s.skip = (s.skip or 0) + 1
+		if s.skip < (if far < 180 then 1 elseif far < 380 then 3 else 7) * (if Fx.low then 2 else 1) then
+			s.late = (s.late or 0) + dt
+			continue
+		end
+		local dt = dt + (s.late or 0)
+		s.skip, s.late = 0, 0
 		if s.egg then
 			local h, rx, rz, sq = Anim.egg(t, s.seed)
 			local k = 1 + (sq - 1)
 			s.rig:pose(CFrame.new(s.pos + Vector3.new(0, h * 1.4, 0)) * CFrame.Angles(0, t * 0.8 + s.seed, 0) * CFrame.Angles(rx, 0, rz), { t = 0, speed = 0, phase = 0, seed = 0 }, parts, frames, k)
 		elseif s.spin then
 			s.rig:pose(CFrame.new(s.pos) * CFrame.Angles(0, t * 0.55 + s.seed, 0), { t = t + s.seed * 9, speed = 0, phase = 0, seed = s.seed }, parts, frames)
-		else
-			s.wait -= dt
-			if s.wait < 0 then
-				s.wait = 2 + math.random() * 5
-				local a = math.random() * 6.28
-				s.goal = s.home + Vector3.new(math.cos(a) * 11 * math.random(), 0, math.sin(a) * 8 * math.random())
-			end
-			local to = s.goal - s.pos
-			local want = if to.Magnitude > 1 then 7 else 0
-			s.v += (want - s.v) * (1 - math.exp(-dt * 4))
-			if to.Magnitude > 0.2 then
-				s.yaw = angle(s.yaw, math.atan2(-to.X, -to.Z), 1 - math.exp(-dt * 4))
-				s.pos += to.Unit * math.min(s.v * dt, to.Magnitude)
-			end
-			s.phase += s.v * dt / (math.max(s.rig.height, 2) * 1.2)
-			s.rig:pose(CFrame.new(s.pos) * CFrame.Angles(0, s.yaw, 0), { t = t + s.seed * 5, speed = s.v / 24, phase = s.phase, seed = s.seed }, parts, frames)
+		elseif s.duel then
+			local hop = 4 * s.hop * (1 - s.hop)
+			s.rig:pose(CFrame.new(s.pos + Vector3.new(0, hop * 2.4, 0)) * CFrame.Angles(0, s.yaw, 0) * CFrame.new(0, 0, hop * 1.6 - s.lunge), { t = t + s.seed * 5, speed = 0, phase = 0, seed = s.seed, attack = if s.attack > 0 then s.attack else nil }, parts, frames)
+		else -- the crowd: jumps for joy now and then
+			local q = (t * 0.17 + s.seed * 0.37) % 1
+			s.rig:pose(CFrame.new(s.pos) * CFrame.Angles(0, s.yaw, 0), { t = t + s.seed * 5, speed = 0, phase = 0, seed = s.seed, joy = if q > 0.7 then math.sin((q - 0.7) / 0.3 * math.pi) else nil }, parts, frames)
 		end
 	end
 end
