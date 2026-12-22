@@ -3,6 +3,7 @@
 local AssetService, Http, RS = game:GetService("AssetService"), game:GetService("HttpService"), game:GetService("ReplicatedStorage")
 local Pack = require(script.Parent.Parent.Shared.Pack)
 local Config = require(script.Parent.Parent.Shared.Config)
+local Mut = require(script.Parent.Parent.Shared.Mutations)
 local M = {}
 export type Item = { part: BasePart, offset: Vector3, limb: string?, neon: boolean, rest: Instance? }
 export type Model = { items: { Item }, rig: { any }?, kind: string?, size: Vector3, center: Vector3, view: Vector3?, depth: number?, span: number?, floor: { any }? }
@@ -177,6 +178,77 @@ local function lift(folder: string): (Color3) -> Color3
 		return Color3.fromHSV(h, if s > 0.1 then math.min(1, s * q[2] + q[3]) else s, v ^ q[1])
 	end
 end
+-- where wings, a halo and things that fly around a pet belong; all in the units of its model
+local UP = { walk2 = true, hop2 = true, hop = true, waddle = true, ride = true }
+local function seatOf(layers: { any }, head: any, lo: Vector3, hi: Vector3): any
+	local size = hi - lo
+	local function box(limb: string): (Vector3?, Vector3?)
+		local a, b = Vector3.one * 1e6, Vector3.one * -1e6
+		for _, L in layers do if L.limb == limb and L.name ~= "Outline" and L.name ~= "Line" and L.name ~= "Neon" then a, b = a:Min(L.lo), b:Max(L.lo + L.size) end end
+		if a.X > b.X then return nil, nil end
+		return a, b
+	end
+	local a, b = box("B")
+	if not a or not b then a, b = lo, hi end
+	local d = b - a
+	local up = UP[head.k] == true
+	local y, z = a.Y + d.Y * 0.7, a.Z + d.Z * 0.38
+	local x, back = 0, -1e6
+	for _, L in layers do
+		if L.limb ~= "B" or L.name == "Outline" or L.name == "Line" or L.name == "Neon" then continue end
+		for _, v in L.verts do
+			if math.abs(v.Y - y) > d.Y * 0.14 then continue end
+			if math.abs(v.Z - z) < d.Z * 0.16 then x = math.max(x, math.abs(v.X)) end
+			if math.abs(v.X) < d.X * 0.3 then back = math.max(back, v.Z) end
+		end
+	end
+	local at = if up then Vector3.new(d.X * 0.2, y, (if back > -1e5 then back else b.Z) - 0.06 * d.Z) else Vector3.new(if x > 0 then x * 0.86 else d.X * 0.4, y, z)
+	local own = false
+	for _, r in head.r or {} do if r[1] == "WL" then own = true end end
+	local ha, hb = box("H")
+	local limb = if ha then "H" else "B"
+	if not ha or not hb then ha, hb = Vector3.new(a.X, b.Y, a.Z), Vector3.new(b.X, b.Y, a.Z + d.Z * 0.4) end
+	local mid = (ha + hb) / 2
+	local top = hb.Y -- above the hat too
+	local grow = size.Y * 0.5 + math.max(size.X, size.Z) * 0.22
+	-- the halo is as wide as the head, not as the whole animal; it becomes smaller where something high stands next to the head
+	local wish = math.clamp(math.max(hb.X - ha.X, hb.Z - ha.Z) * 1.5, 0.45 * grow, grow)
+	local halo = wish
+	for _, part in { 1, 0.85, 0.7, 0.58, 0.5 } do
+		halo = wish * part
+		local far = (0.72 * halo) ^ 2
+		top = hb.Y
+		for _, L in layers do
+			if L.name == "Outline" then continue end
+			for n = 1, #L.tris - 2, 3 do -- with the sides that only cross the circle
+				local a, b, c = L.verts[L.tris[n]], L.verts[L.tris[n + 1]], L.verts[L.tris[n + 2]]
+				local high = math.max(a.Y, b.Y, c.Y)
+				if high <= top then continue end
+				for q = 0, 6 do
+					local p = if q < 3 then a:Lerp(b, q / 2) elseif q < 5 then b:Lerp(c, (q - 2) / 2) else c:Lerp(a, (q - 4) / 2)
+					if p.Y > top and (p.X - mid.X) ^ 2 + (p.Z - mid.Z) ^ 2 < far then top = p.Y end
+				end
+			end
+		end
+		if top - hb.Y < 0.1 * grow then break end
+	end
+	-- how far the pet reaches from its middle at this height: what flies around it stays outside
+	local center = (lo + hi) / 2
+	local function reach(level: number, thick: number): number
+		local r = 0
+		for _, L in layers do
+			if L.name == "Outline" then continue end
+			for i = 1, #L.tris - 2, 3 do -- a long side may cross the height although none of its ends lies in it
+				local a, b, c = L.verts[L.tris[i]], L.verts[L.tris[i + 1]], L.verts[L.tris[i + 2]]
+				if math.min(a.Y, b.Y, c.Y) > level + thick or math.max(a.Y, b.Y, c.Y) < level - thick then continue end
+				for _, v in { a, b, c } do r = math.max(r, math.sqrt((v.X - center.X) ^ 2 + (v.Z - center.Z) ^ 2)) end
+			end
+		end
+		return r
+	end
+	local belt = lo.Y + size.Y * 0.55
+	return { halo = halo, center = Vector3.new(center.X, 0, center.Z), at = at, free = not own, head = limb, top = Vector3.new(mid.X, top + 0.15 * halo, mid.Z), grow = grow, wide = reach(belt, 0.32 * grow) * 1.05 + 0.27 * grow, mid = belt }
+end
 local function build(shape: any, collide: Enum.CollisionFidelity, paint: (Color3) -> Color3, sharp: boolean): MeshPart
 	local em = AssetService:CreateEditableMesh()
 	assert(em, "editable mesh budget is used up")
@@ -213,10 +285,13 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 		return coroutine.yield()
 	end
 	local dir = Assets:FindFirstChild(folder)
-	local src = dir and dir:FindFirstChild(name)
+	local base, mut = string.match(name, "^(.-)#(%a+)$") -- "Pet#Ruby": the same model in the colours of a mutation
+	local src = dir and dir:FindFirstChild(base or name)
 	if not src then return nil end
 	busy[key] = {}
 	local head, layers = Pack.read((src :: StringValue).Value, function(s) return Http:JSONDecode(s) end)
+	if mut then layers = Mut.paint(mut, layers) end
+	local dye = if mut or string.sub(name, 1, 4) == "Gear" then function(c: Color3): Color3 return c end else lift(folder)
 	-- body, spikes and outline of one limb become one mesh; every glow colour is its own Neon part
 	local groups: { any }, by: { [string]: any } = {}, {}
 	for _, L in layers do
@@ -246,7 +321,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 		end
 		local part: BasePart
 		if not M.broken then
-			local ok, res = pcall(build, shape, if g.neon then Enum.CollisionFidelity.Box else collide or Enum.CollisionFidelity.Box, lift(folder), folder == "Eggs" or folder == "Pets")
+			local ok, res = pcall(build, shape, if g.neon then Enum.CollisionFidelity.Box else collide or Enum.CollisionFidelity.Box, dye, folder == "Eggs" or folder == "Pets")
 			if ok then
 				part = res
 				local img = if folder == "Ground" or string.sub(name, 1, 4) == "Cube" then fieldImage() else studImage()
@@ -254,7 +329,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 			else
 				if M.built > 0 then -- memory for meshes was full for a moment: once more, later
 					task.wait(0.3)
-					ok, res = pcall(build, shape, if g.neon then Enum.CollisionFidelity.Box else collide or Enum.CollisionFidelity.Box, lift(folder), false)
+					ok, res = pcall(build, shape, if g.neon then Enum.CollisionFidelity.Box else collide or Enum.CollisionFidelity.Box, dye, false)
 					if ok then part = res end
 				else M.broken = tostring(res) end
 				if not ok then warn("[Brainrot Pet Simulator] Meshes are switched off, showing simple blocks. Turn on: Game Settings > Security > Allow Mesh / Image APIs. Reason: " .. tostring(res)) end
@@ -263,7 +338,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 		if not part then
 			part = Instance.new("Part")
 			part.Size = shape.size:Max(Vector3.one * 0.05)
-			part.Color = lift(folder)(g.layers[1].colors[1] or Color3.new(1, 1, 1))
+			part.Color = dye(g.layers[1].colors[1] or Color3.new(1, 1, 1))
 		else
 			part.Color = Color3.new(1, 1, 1)
 		end
@@ -283,6 +358,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 		table.insert(model.items, { part = part, offset = shape.center, limb = g.limb, neon = g.neon, rest = rest })
 	end
 	model.size, model.center = hi - lo, (lo + hi) / 2
+	if mut then model.seat = seatOf(layers, head, lo, hi) end
 	if yaw then model.view, model.depth, model.span = CFrame.Angles(M.Tilt, 0, 0) * ((a + b) / 2), (b.Z - a.Z) / 2, math.max(b.X - a.X, b.Y - a.Y) / 2 end
 	if folder == "Ground" then model.floor = layers end
 	cache[key] = model
@@ -292,8 +368,21 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 	for _, th in w do task.spawn(th, model) end
 	return model
 end
+-- the triangles of a layer around a point; asked again nearby, the same list is used
+local function close(L: any, p: Vector3): { number }
+	local q = L.close
+	if q and math.abs(q.x - p.X) < 18 and math.abs(q.z - p.Z) < 18 then return q.list end
+	local V, T, list = L.verts, L.tris, {}
+	local x, z = p.X, p.Z
+	for t = 1, #T, 3 do
+		local a, b, c = V[T[t]], V[T[t + 1]], V[T[t + 2]]
+		if math.min(a.X, b.X, c.X) < x + 20 and math.max(a.X, b.X, c.X) > x - 20 and math.min(a.Z, b.Z, c.Z) < z + 20 and math.max(a.Z, b.Z, c.Z) > z - 20 then table.insert(list, t) end
+	end
+	L.close = { x = x, z = z, list = list }
+	return list
+end
 -- colour of the floor under a point, exactly as it is painted there. p: in the coordinates of the world
-function M.floorColor(world: number, p: Vector3): Color3?
+function M.floorColor(world: number, p: Vector3): (Color3?, number)
 	local best, top = nil :: Color3?, -1e9 -- paths lie a little above the grass: the uppermost layer counts
 	local from = "Ground/W" .. world .. "_"
 	for key, m in cache do
@@ -302,8 +391,9 @@ function M.floorColor(world: number, p: Vector3): Color3?
 		if math.abs(d.X) > h.X + 0.1 or math.abs(d.Z) > h.Z + 0.1 then continue end
 		for _, L in m.floor do
 			if L.name == "Neon" or L.name == "Water" or L.name == "Outline" or L.name == "Line" then continue end
+			if p.X < L.lo.X - 0.1 or p.Z < L.lo.Z - 0.1 or p.X > L.lo.X + L.size.X + 0.1 or p.Z > L.lo.Z + L.size.Z + 0.1 then continue end
 			local V, T = L.verts, L.tris
-			for t = 1, #T, 3 do
+			for _, t in close(L, p) do
 				local a, b, c = V[T[t]], V[T[t + 1]], V[T[t + 2]]
 				local k = (b.Z - c.Z) * (a.X - c.X) + (c.X - b.X) * (a.Z - c.Z)
 				if math.abs(k) < 1e-6 then continue end
@@ -315,7 +405,45 @@ function M.floorColor(world: number, p: Vector3): Color3?
 			end
 		end
 	end
-	return best
+	return best, top
+end
+-- the same for a thing: p in its own coordinates, not higher than p.Y + up. Returns colour, height, is it water, does it glow
+local drawn: { [string]: any } = {}
+local order: { string } = {}
+function M.propColor(name: string, p: Vector3, up: number): (Color3?, number, boolean, boolean)
+	local layers = drawn[name]
+	if not layers then
+		local dir = Assets:FindFirstChild("Props")
+		local src = dir and dir:FindFirstChild(name)
+		if not src then return nil, -1e9, false, false end
+		local _, l = Pack.read((src :: StringValue).Value, function(s) return Http:JSONDecode(s) end)
+		layers = l
+		drawn[name] = l
+		table.insert(order, name)
+		if #order > 12 then drawn[table.remove(order, 1) :: string] = nil end
+	end
+	local best, top, wet, neon = nil :: Color3?, -1e9, false, false
+	for _, L in layers do
+		if L.name == "Outline" or L.name == "Line" then continue end
+		local a, b = L.lo, L.lo + L.size
+		if p.X < a.X - 0.01 or p.X > b.X + 0.01 or p.Z < a.Z - 0.01 or p.Z > b.Z + 0.01 or a.Y > p.Y + up then continue end
+		local V, T = L.verts, L.tris
+		local water = L.name == "Water"
+		for _, t in close(L, p) do
+			local a, b, c = V[T[t]], V[T[t + 1]], V[T[t + 2]]
+			local k = (b.Z - c.Z) * (a.X - c.X) + (c.X - b.X) * (a.Z - c.Z)
+			if math.abs(k) < 1e-6 then continue end
+			local u = ((b.Z - c.Z) * (p.X - c.X) + (c.X - b.X) * (p.Z - c.Z)) / k
+			local v = ((c.Z - a.Z) * (p.X - c.X) + (a.X - c.X) * (p.Z - c.Z)) / k
+			if u < -0.001 or v < -0.001 or u + v > 1.001 then continue end
+			local y = u * a.Y + v * b.Y + (1 - u - v) * c.Y
+			if y > top and y < p.Y + (if water then 3 else up) then
+				local q = L.colors[L.pal[(t + 2) // 3]]
+				best, top, wet, neon = if L.name == "Neon" then q else lift("Props")(q), y, water, L.name == "Neon"
+			end
+		end
+	end
+	return best, top, wet, neon
 end
 -- a copy of the model that stands still. returns Model and the list of its parts
 function M.place(m: Model, cf: CFrame, scale: Vector3, parent: Instance?): { BasePart }

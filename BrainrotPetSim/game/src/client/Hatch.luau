@@ -5,12 +5,19 @@ local Shared = script.Parent.Parent.Shared
 local Mesh = require(script.Parent.Mesh)
 local Puppet, Fx, Pets = require(script.Parent.Puppet), require(script.Parent.Fx), require(script.Parent.Pets)
 local Kit = require(script.Parent.ui.Kit)
+local Mut = require(Shared.Mutations)
 local L, Theme, Config = require(Shared.Logic), require(Shared.Theme), require(Shared.Config)
 local H = {}
 H.busy = false
 H.gui = nil :: Frame?
 local smooth = Fx.smooth
 local RANK = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Secret = 6, Mythic = 7 } :: { [string]: number }
+local MUT = {}
+for i, m in Mut.List do MUT[i] = m.id end
+local function glow(g: any): Color3
+	local m = Mut.get(g.mut)
+	return if m then m.top else Theme.Glow[L.pet(g.id).rarity] or Theme.Rarity[L.pet(g.id).rarity]
+end
 local function sin(x: number): number return math.sin(x) end
 
 -- draws puppets of one frame
@@ -28,7 +35,7 @@ local function moveHalf(rig: any, limb: string, cf: CFrame, scale: number)
 end
 
 -- plate with the name, rarity and boost of a new pet. returns its UIScale
-function H.card(gui: Frame, g: { id: string, new: boolean }, i: number, n: number): any
+function H.card(gui: Frame, g: { id: string, new: boolean, mut: string?, size: string? }, i: number, n: number): any
 	local d = L.pet(g.id)
 	local col = Theme.Rarity[d.rarity]
 	local many = n > 1
@@ -36,10 +43,22 @@ function H.card(gui: Frame, g: { id: string, new: boolean }, i: number, n: numbe
 	local scale = Kit.new("UIScale", { Scale = 0, Parent = card })
 	local plate = Kit.block(Kit.shade(col, 0.72), { Name = "Plate", Look = "plate", Studs = 28, Size = UDim2.fromScale(1, 1), Radius = 13, Stroke = 5, ZIndex = 21, Parent = card })
 	local wide = if many then 340 else 580
-	Kit.text(d.name, Kit.fit(d.name, if many then 30 else 44, wide), { Size = UDim2.new(1, 0, 0, 56), Position = UDim2.fromOffset(0, 26), ZIndex = 22, Parent = plate })
-	Kit.text(d.boost.text, Kit.fit(d.boost.text, if many then 18 else 25, wide), { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 82), TextColor3 = Color3.fromRGB(170, 255, 236), ZIndex = 22, Parent = plate })
+	local boost = L.boostText({ uid = "", id = g.id, tier = 1, mut = g.mut, size = g.size })
+	local name = Kit.text(d.name, Kit.fit(d.name, if many then 30 else 44, wide), { Size = UDim2.new(1, 0, 0, 56), Position = UDim2.fromOffset(0, 26), ZIndex = 22, Parent = plate })
+	Kit.rare(name, d.rarity)
+	Kit.text(boost, Kit.fit(boost, if many then 18 else 25, wide), { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 82), TextColor3 = Color3.fromRGB(170, 255, 236), ZIndex = 22, Parent = plate })
 	local band = Kit.block(col, { Name = "Rarity", Look = "plate", Size = UDim2.fromOffset(190, 40), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -26), Radius = 10, Stroke = 4, ZIndex = 22, Parent = plate })
 	Kit.text(d.rarity, 23, { Size = UDim2.fromScale(1, 1), ZIndex = 23, Parent = band })
+	local up = if g.new then -28 else -10 -- size and mutation stand over the plate
+	local grown = Mut.size(g.size)
+	if grown then
+		Kit.text(grown.name, if many then 30 else 40, { Name = "Size", FontFace = Theme.Round, Size = UDim2.new(1, 0, 0, 46), Position = UDim2.fromOffset(0, up - 44), ZIndex = 24, Outline = 5, Parent = plate })
+		up -= 44
+	end
+	if g.mut then
+		local word = Kit.text(Mut.label(g.mut, 1) :: string, if many then 46 else 66, { Name = "Mutation", FontFace = Theme.Round, Size = UDim2.new(1, 0, 0, 76), Position = UDim2.fromOffset(0, up - 70), ZIndex = 24, Outline = 6, Parent = plate })
+		Kit.shine(word, g.mut)
+	end
 	if g.new then
 		local tag = Kit.block(Theme.Yellow, { Name = "New", Look = "plate", Size = UDim2.fromOffset(120, 42), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 0), Radius = 10, Stroke = 4, ZIndex = 23, Parent = plate })
 		Kit.text("NEW!", 25, { Size = UDim2.fromScale(1, 1), ZIndex = 24, Parent = tag })
@@ -47,7 +66,7 @@ function H.card(gui: Frame, g: { id: string, new: boolean }, i: number, n: numbe
 	task.delay(0.45, function() Fx.tween(scale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back) end)
 	return scale
 end
-function H.play(eggId: string, got: { { id: string, new: boolean } }, quick: number)
+function H.play(eggId: string, got: { { id: string, new: boolean, mut: string?, size: string? } }, quick: number)
 	if H.busy then return end
 	H.busy = true
 	local e = L.egg(eggId)
@@ -76,9 +95,9 @@ function H.play(eggId: string, got: { { id: string, new: boolean } }, quick: num
 		halves[i] = Puppet.new("Eggs", eggId .. "_open", 1.25, folder)
 		for _, p in halves[i].parts do p.CFrame = CFrame.new(0, -5000, 0) end
 		-- tall and wide pets are made smaller so that the whole pet is in the frame
-		local m = Mesh.get("Pets", g.id)
+		local m = Mesh.get("Pets", Mut.key(g.id, g.mut))
 		local fit = if m then math.min(1.5, 5.9 / m.size.Y, (if n > 1 then 7.2 else 11) / m.size.X) else 1.5
-		pets[i] = { rig = Puppet.new("Pets", g.id, fit, folder), at = at, cf = CFrame.new(0, -5000, 0) }
+		pets[i] = { rig = Puppet.new("Pets", g.id, fit * (if n == 1 then 1 + 0.09 * select(2, Mut.size(g.size)) else 1), folder, 1, g.mut), at = at, cf = CFrame.new(0, -5000, 0) }
 		for _, p in pets[i].rig.parts do p.CFrame = CFrame.new(0, -5000, 0) end
 	end
 	local dof = Instance.new("DepthOfFieldEffect")
@@ -96,11 +115,11 @@ function H.play(eggId: string, got: { { id: string, new: boolean } }, quick: num
 	if stand then stand.off = true; stand.info.Enabled = false; for _, p in stand.rig.parts do p.CFrame = CFrame.new(0, -5000, 0) end end
 	cam.CameraType = Enum.CameraType.Scriptable
 	local top = 1
-	for _, g in got do top = math.max(top, RANK[L.pet(g.id).rarity]) end
+	for _, g in got do top = math.max(top, RANK[L.pet(g.id).rarity], if g.mut then 4 + math.min(3, (table.find(MUT, g.mut) or 1) // 3) else 1) end
 	local light = Instance.new("PointLight")
 	local lamp = Instance.new("Attachment")
 	lamp.Parent, lamp.WorldPosition = workspace.Terrain, center
-	light.Range, light.Brightness, light.Color, light.Parent = 26, 0, Theme.Rarity[L.pet(got[1].id).rarity], lamp
+	light.Range, light.Brightness, light.Color, light.Parent = 26, 0, glow(got[1]), lamp
 	-- 1. fly in, eggs float out of the pedestal, three knocks, every one stronger
 	local T = Config.HatchTime * quick
 	local knocks, knocked = { 0.42, 0.62, 0.8 }, 0
@@ -137,7 +156,9 @@ function H.play(eggId: string, got: { { id: string, new: boolean } }, quick: num
 	flash.BackgroundTransparency = 0.1
 	Fx.tween(flash, 0.5, { BackgroundTransparency = 1 })
 	for i, g in got do
-		local col = Theme.Rarity[L.pet(g.id).rarity]
+		local look = Mut.get(g.mut)
+		local col = glow(g)
+		if look then Fx.burst(eggs[i].at + Vector3.new(0, 3, 0), look.low, 30, 28, 1.8, "star") end
 		Fx.burst(eggs[i].at + Vector3.new(0, 3, 0), col, 34 + top * 10, 34, 1.7)
 		Fx.chips(eggs[i].at + Vector3.new(0, 3, 0), Color3.fromHex(e.color), 14, 42, 0.7)
 	end
@@ -151,7 +172,7 @@ function H.play(eggId: string, got: { { id: string, new: boolean } }, quick: num
 		for q = 1, 9 do
 			local p = Instance.new("Part")
 			p.Anchored, p.CanCollide, p.CanQuery, p.CastShadow, p.Material, p.Transparency = true, false, false, false, Enum.Material.Neon, 0.72
-			p.Color, p.Size, p.Parent = Theme.Rarity[L.pet(got[1].id).rarity], Vector3.new(0.9, 26, 0.1), folder
+			p.Color, p.Size, p.Parent = glow(got[1]), Vector3.new(0.9, 26, 0.1), folder
 			rays[q] = p
 		end
 	end

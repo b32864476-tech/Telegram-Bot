@@ -9,7 +9,7 @@ below=lambda y:(lambda p:p[:,1]<y)
 HERO={
  'CapybarelloTosterino':(dict(enumerate(['B','B','B','H','O'])),{'H':(0,1.7,0),'O':(0,3.9,-.3)},'hop','H'),
  'GattinoCactusini':({0:'B',1:'B',2:('H','A*',lambda p:np.abs(p[:,0])>1.0),3:'H',4:'H'},{'H':(0,1.4,0),'A*':(.95,2.0,0)},'hop','B'),
- 'PinguinoGelatoni':({0:'B',1:'B',2:('H','A*',lambda p:(np.abs(p[:,0])>.98)&(p[:,1]<4.2)),3:'H',4:'H',5:'H'},{'H':(0,2.7,0),'A*':(.95,3.9,0)},'hop','B'),
+ 'PinguinoGelatoni':({0:'B',1:'B',2:('H','A*',lambda p:(np.abs(p[:,0])>.98)&(p[:,1]<4.2)),3:'H',4:'B',5:'B'},{'H':(0,2.7,0),'A*':(.95,3.9,0)},'hop','B'),
  'ScorpionoEspressono':({0:'B',1:'B',2:'H',3:spd((-.35,.25,.85,1.25),(-.55,.05,.55,1.15)),4:('A*','A*2',lambda p:p[:,2]<-1.95),5:('T','T2',lambda p:p[:,1]>3.4),6:'T2',7:'O',8:'O',9:'B'},{'H':(0,1.4,-.5),'A*':(.75,1.25,-.9),'A*2':(1.6,1.45,-1.95),'T':(0,1.95,1.25),'T2':(0,3.4,2.0),'O':(0,2.2,.1),**{f'Q{i+1}*':(.95,1.1,z) for i,z in enumerate((-.35,.25,.85,1.25))}},'crawl','B'),
  'LupoMotorupo':({0:lambda p:'VF' if p[2]<0 else 'VB',1:lambda p:'VF' if p[2]<0 else 'VB',7:('B','T',lambda p:p[:,2]>1.45),8:'H',9:'H',**{i:'B' for i in(2,3,4,5,6,10,11,12)}},{'H':(0,3.3,-.3),'T':(0,2.3,1.4),'VF':(0,.7,-1.45),'VB':(0,.7,1.45)},'ride','B'),
  'MurenaTrombonena':({0:'B',1:'B',2:('B','H',lambda p:p[:,1]>2.7),3:'H',4:'B',5:'B'},{'H':(0,2.75,.1)},'hop','B'),
@@ -71,7 +71,10 @@ def limbs(name,parts,meta=None,density=.55):
             col=np.zeros((len(Q),3)) if col is None else col
             if isinstance(s,Sc) or getattr(s,'limb',None): lab=split(s.limb,Q)
             elif isinstance(s,Veins): lab=split(s.sc.limb,Q)
-            elif isinstance(s,Slab): lab=split(s.sc.limb,Q)
+            elif isinstance(s,Slab):   # one sticker sheet lies on several parts: every piece moves with the part under it
+                from scipy.spatial import cKDTree
+                U=np.array(s.V)[np.array(s.T)].reshape(-1,3); ids={id(x):x for x in s.own}; key=np.repeat([list(ids).index(id(x)) for x in s.own],3); k=key[cKDTree(U).query(Q.reshape(-1,3))[1].reshape(-1,3)]; k=np.where(k[:,1]==k[:,2],k[:,1],k[:,0]); lab=[]
+                for i,o in enumerate(ids.values()): lab+=[(l,(k==i)&m) for l,m in split(o.limb,Q)]
             else:   # every spike goes with the part it stands on
                 lab=[]; t0=np.array(s.V)[np.array(s.T)]; own=np.zeros(len(s.T),int); T=np.array(s.T)
                 for j,(o,e,*_) in enumerate(s.sh): own[(T[:,0]>=o)&(T[:,0]<e)]=j

@@ -4,10 +4,11 @@ local Players = game:GetService("Players")
 local Shared = script.Parent.Parent.Shared
 local Puppet, Fx, World = require(script.Parent.Puppet), require(script.Parent.Fx), require(script.Parent.World)
 local L, Places, Theme, Anim = require(Shared.Logic), require(Shared.Places), require(Shared.Theme), require(Shared.Anim)
-local Config = require(Shared.Config)
+local Config, Mut = require(Shared.Config), require(Shared.Mutations)
 local Sign = require(script.Parent.ui.Sign)
 local M = {}
 M.others = true
+M.dizzy = {} :: { [Player]: number } -- until when the pets of a player are stunned by a boss
 M.target = nil :: any -- breakable my pets are attacking
 M.begun = false -- my pets have reached the target and hit it at least once
 M.onStrike = nil :: ((any) -> ())?
@@ -50,9 +51,11 @@ local function loadSquad(p: Player, key: string, at: Vector3)
 			table.insert(squad.pets, table.remove(same) :: Pet)
 			continue
 		end
-		local id, tier = string.match(w, "^(.-):(%d)$")
+		local id, tier, mut, size = string.match(w, "^(.-):(%d):(%a*):(%a*)$")
 		if not id then continue end
-		local rig = Puppet.new("Pets", id, SIZE, folder, tonumber(tier))
+		local grown = Mut.size(size)
+		local big = if grown then grown.scale else 1
+		local rig = Puppet.new("Pets", id, SIZE * big, folder, tonumber(tier), mut)
 		if not rig then continue end
 		local a = math.random() * 6.28
 		-- a light ribbon in the colours of the pet
@@ -66,13 +69,18 @@ local function loadSquad(p: Player, key: string, at: Vector3)
 			a0.Parent, a1.Parent = core, core
 			local q = Instance.new("Trail")
 			q.Attachment0, q.Attachment1, q.FaceCamera, q.Lifetime, q.MinLength = a0, a1, true, 0.42, 0.12
-			q.Color = ColorSequence.new(Color3.fromHex(info.c[1]):Lerp(Color3.new(1, 1, 1), 0.25), Color3.fromHex(info.c[3] or info.c[1]))
+			local dye = Mut.get(Mut.look(mut, tonumber(tier)))
+			q.Color = if dye then ColorSequence.new(dye.top, dye.low) else ColorSequence.new(Color3.fromHex(info.c[1]):Lerp(Color3.new(1, 1, 1), 0.25), Color3.fromHex(info.c[3] or info.c[1]))
 			q.Transparency, q.WidthScale = NumberSequence.new(0.35, 1), NumberSequence.new(1, 0.1)
 			q.LightEmission, q.LightInfluence, q.Enabled = 0.55, 0, false
 			q.Parent = core
 			trail = q
 			local boost = info.boost
-			tag = Sign.tag(core, rig.height - rig.off[1].Y * SIZE + 1.9, info.name, "+" .. boost.value .. "% " .. boost.title, Theme.Boost[boost.kind] or Theme.Yellow, if p == me then 130 else 60)
+			tag = Sign.tag(core, (rig.tall or rig.height) - rig.off[1].Y * SIZE * big + 1.9, {
+				name = info.name, rarity = info.rarity, boost = "+" .. L.petBoost({ uid = "", id = id, tier = tonumber(tier) or 1, mut = mut, size = if grown then size else nil }) .. "% " .. boost.title,
+				color = Theme.Boost[boost.kind] or Theme.Yellow, far = if p == me then 130 else 60,
+				label = Mut.label(mut, tonumber(tier)), look = Mut.look(mut, tonumber(tier)), size = grown and grown.name,
+			})
 		end
 		table.insert(squad.pets, { trail = trail, tag = tag, near = false, lunge = 0, push = Vector3.zero, kick = Vector3.zero, hop = 0, slot = 0, rig = rig, pos = at + Vector3.new(math.cos(a) * 5, 0, math.sin(a) * 5), vel = Vector3.zero, yaw = 0, phase = math.random() * 6, seed = math.random() * 100, attack = 0, joy = 1, born = os.clock(), key = w })
 		if squads[p] ~= squad then return end
@@ -163,8 +171,9 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 		if (not squads[p] or squads[p].key ~= key) and not loading[p] and not (p == me and M.keep and squads[p]) then
 			loading[p] = true
 			task.spawn(function()
-				loadSquad(p, key, (if c and Body.stay[c] then Body.stay[c] else r.CFrame).Position)
+				local fine, why = pcall(loadSquad, p, key, (if c and Body.stay[c] then Body.stay[c] else r.CFrame).Position)
 				loading[p] = nil
+				if not fine then warn("[pets] " .. tostring(why)) end
 			end)
 		end
 		local s = squads[p]
@@ -248,7 +257,9 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 			local size = math.max(x.rig.height, 2)
 			x.phase += math.min(v / (size * (0.9 + 1.7 * math.clamp(v / 24, 0, 1))), 1.7) * dt -- longer strides when running
 			-- the blow: slowly back, fast forward into the enemy, softly home. A blow that has begun is always finished
-			if x.near or x.attack > 0 then
+			local dizzy = os.clock() < (M.dizzy[p] or 0)
+			if dizzy then x.attack = 0 end
+			if (x.near or x.attack > 0) and not dizzy then
 				local was = x.attack
 				x.attack += dt * (1.55 + 0.25 * math.sin(x.seed))
 				local struck = was < 0.46 and x.attack >= 0.46 and enemy ~= nil and x.near
@@ -256,8 +267,8 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 					M.begun = true
 					if M.onStrike then M.onStrike(enemy) end
 				end
-				if struck and enemy and enemy == M.spar then M.thud(x.pos, 1, x.rig.height)
-				elseif struck and enemy then M.blow(enemy, x.pos, x.rig.height, p == me) end
+				if struck and enemy and enemy == M.spar then M.thud(x.pos, 1)
+				elseif struck and enemy then M.blow(enemy, x.pos, p == me) end
 				if struck and enemy and not Fx.low and (rc.Position - cam).Magnitude < 120 then
 					local at = x.pos + (enemy.cf.Position - x.pos) * 0.62
 					Fx.burst(Vector3.new(at.X, x.pos.Y + x.rig.height * 0.55, at.Z), Color3.fromRGB(255, 240, 190), 3, 12, 0.9)
@@ -286,7 +297,7 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 			local grow = math.clamp((os.clock() - x.born) / 0.45, 0.02, 1)
 			grow = 1 + 2.2 * (grow - 1) ^ 3 + 1.2 * (grow - 1) ^ 2
 			local turn = math.clamp((x.yaw - old) / math.max(dt, 1e-3) / 5, -1, 1)
-			x.rig:pose(CFrame.new(x.pos + x.kick + Vector3.new(0, air, 0)) * CFrame.Angles(0, x.yaw, 0) * CFrame.new(0, 0, -x.lunge), { t = t + x.seed, speed = math.clamp(v / 24, 0, 1), phase = x.phase, seed = x.seed, turn = turn, joy = if x.joy > 0 then 1 - x.joy else nil, attack = if x.attack > 0 then x.attack else nil }, parts, frames, grow)
+			x.rig:pose(CFrame.new(x.pos + x.kick + Vector3.new(0, air, 0)) * CFrame.Angles(0, x.yaw, 0) * (if dizzy then CFrame.Angles(0.07 * math.sin(t * 5 + x.seed), 0, 0.13 * math.sin(t * 6.3 + x.seed)) else CFrame.identity) * CFrame.new(0, 0, -x.lunge), { t = t + x.seed, speed = math.clamp(v / 24, 0, 1), phase = x.phase, seed = x.seed, turn = turn, joy = if x.joy > 0 then 1 - x.joy else nil, attack = if x.attack > 0 then x.attack else nil }, parts, frames, grow)
 		end
 	end
 end
@@ -326,7 +337,7 @@ function M.fill(data: any)
 			M.eggs[e[1]] = s
 			local a = spot(folder, at + Vector3.new(0, rig.height + 4.6, 0))
 			local best = L.pet(egg.pets[5].id)
-			s.info = Sign.egg(a, egg.name, L.fmt(egg.price), best.name, Theme.Rarity[best.rarity])
+			s.info = Sign.egg(a, egg.name, L.fmt(egg.price), best.name, best.rarity)
 			local glow = Instance.new("Attachment")
 			glow.Parent, glow.WorldPosition = workspace.Terrain, at + Vector3.new(0, 1, 0)
 			table.insert(stands, { gone = glow })
@@ -393,33 +404,17 @@ function M.trainEnd(i: number, won: boolean)
 		Fx.burst(g.at + Vector3.new(0, 8, 0), Theme.Pink, 40, 34, 1, "stud")
 	end
 end
--- the sound of a blow in the arena: louder near, silent far away, big animals sound deeper
-function M.thud(at: Vector3, loud: number, size: number)
-	local far = (at - workspace.CurrentCamera.CFrame.Position).Magnitude
-	local v = loud * math.clamp(1.15 - far / 110, 0, 1)
-	if v < 0.05 then return end
-	Fx.sound("hit", math.clamp(1.35 - size * 0.05, 0.7, 1.2) + math.random() * 0.22, v)
-	if math.random() < 0.3 then Fx.sound("crit", 0.8 + math.random() * 0.2, v * 0.7) end
+-- a blow is heard exactly when the pet touches the enemy. Always the same sound (Fx.hit); only the distance makes it quieter
+function M.thud(at: Vector3, loud: number)
+	local v = loud * math.clamp(1.15 - (at - workspace.CurrentCamera.CFrame.Position).Magnitude / 110, 0, 1)
+	if v > 0.05 then Fx.hit(v) end
 end
--- the sound of a blow that lands on an enemy or a thing: exactly when the pet hits it, every kind sounds like what it is made of
-local MADE: { [string]: { any } } = { -- first sound, its speed, loudness, then a second one on top
-	burst = { "hit", 1.05, 1, "coin", 0.8, 0.35 }, splat = { "hit", 0.8, 1, "pop", 0.6, 0.7 }, glitch = { "hit", 1.4, 0.8, "zap2", 1.7, 0.3 }, burn = { "hit", 0.75, 1.1, "crack", 0.7, 0.4 },
-	freeze = { "hit", 1.25, 0.8, "ice", 1.6, 0.4 }, implode = { "hit", 0.65, 1.1, "zap", 1.4, 0.25 }, float = { "hit", 1.15, 0.9, "chime", 1.4, 0.2 }, heaven = { "hit", 1.2, 0.8, "chime", 1.7, 0.25 },
-	crumble = { "smash", 1.2, 0.6, "crack", 0.9, 0.6 }, collapse = { "hit", 0.9, 1, "crack", 1.25, 0.7 }, party = { "hit", 1.2, 0.9, "pop", 1.3, 0.8 }, boss = { "hit", 0.6, 1.3, "crit", 0.65, 0.7 },
-	Coins = { "coin", 1.1, 0.8, "hit", 1.5, 0.3 }, Crate = { "crack", 0.8, 0.8, "hit", 0.9, 0.6 }, Chest = { "crack", 0.65, 0.8, "hit", 0.8, 0.8 }, ChestSecret = { "crack", 0.6, 0.8, "chime", 1.2, 0.25 },
-}
 local lastBlow = 0
-function M.blow(b: any, at: Vector3, size: number, mine: boolean)
+function M.blow(b: any, at: Vector3, mine: boolean)
 	local now = os.clock()
-	if not mine and now - lastBlow < 0.09 then return end
+	if now - lastBlow < (if mine then 0.05 else 0.09) then return end
 	lastBlow = now
-	local far = (at - workspace.CurrentCamera.CFrame.Position).Magnitude
-	local v = (if mine then 1 else 0.45) * math.clamp(1.2 - far / 130, 0, 1)
-	if v < 0.05 then return end
-	local q = MADE[if b.foe then b.foe.die else b.kind] or MADE.burst
-	local tone = math.clamp(1.3 - size * 0.04, 0.8, 1.15) * (0.94 + math.random() * 0.14)
-	Fx.sound(q[1], q[2] * tone, q[3] * v)
-	Fx.sound(q[4], q[5] * tone, q[6] * v)
+	M.thud(at, if mine then 1 else 0.5)
 	b.struck = now
 end
 local function stepRings(dt: number, t: number, eye: Vector3)
@@ -449,7 +444,7 @@ local function stepRings(dt: number, t: number, eye: Vector3)
 		local hitter, other = if g.n % 2 == 0 or g.spar > 0 then a else b, if g.n % 2 == 0 then b else a
 		if was < 0.46 and g.act >= 0.46 then
 			if g.spar == 0 then other.hop = 1 end
-			M.thud(g.at, if g.spar > 0 then 0.9 else 0.55, a.rig.height)
+			M.thud(g.at, if g.spar > 0 then 0.9 else 0.55)
 			if (g.at - eye).Magnitude < 130 and not Fx.low then Fx.burst(g.at + Vector3.new(0, 4, 0), Color3.fromRGB(255, 240, 190), 4, 14, 1) end
 		end
 		a.attack, b.attack = 0, 0

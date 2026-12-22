@@ -114,6 +114,9 @@ local COMPUTED: { [string]: (any, any) -> any } = {
 	WorldPosition = function(o, r) return M.world(o).Position end,
 	WorldCFrame = function(o, r) return M.world(o) end,
 	ClassName = function(_, r) return r.class end,
+	AbsoluteCanvasSize = function(o) return roblox.Vector2.new(828, o.CanvasSize.Y.Offset) end,
+	AbsoluteWindowSize = function() return roblox.Vector2.new(828, 400) end,
+	TextBounds = function() return roblox.Vector2.new(100, 50) end, -- the painter spreads colours over the word itself
 	AbsoluteSize = function() return roblox.Vector2.new(100, 50) end,
 	ViewportSize = function() return M.viewport or roblox.Vector2.new(1280, 720) end,
 	Terrain = function(o) return child(o, "Terrain") end,
@@ -189,6 +192,7 @@ function Methods.Destroy(o) local r = raw[o]; if r.dead then return end; setPare
 function Methods.ClearAllChildren(o) for _, c in table.clone(raw[o].kids) do Methods.Destroy(c) end end
 function Methods.GetChildren(o) return table.clone(raw[o].kids) end
 function Methods.GetDescendants(o) local out = {}; local function go(x) for _, c in raw[x].kids do table.insert(out, c); go(c) end end; go(o); return out end
+function Methods.IsDescendantOf(o, a) local p = raw[o].parent; while p do if p == a then return true end p = raw[p] and raw[p].parent end return false end
 function Methods.FindFirstChild(o, k, deep)
 	assert(type(k) == "string")
 	local c = child(o, k)
@@ -197,6 +201,7 @@ function Methods.FindFirstChild(o, k, deep)
 	return nil
 end
 function Methods.FindFirstChildOfClass(o, k) assert(API.c[k], k); for _, c in raw[o].kids do if raw[c].class == k then return c end end return nil end
+function Methods.FindFirstAncestorWhichIsA(o, k) assert(API.c[k], k); local p = raw[o].parent; while p do if p:IsA(k) then return p end p = raw[p] and raw[p].parent end return nil end
 function Methods.WaitForChild(o, k, t)
 	local c = child(o, k)
 	if c then return c end
@@ -276,6 +281,12 @@ function Methods.CreateMeshPartAsync(_, c, o) assert(kindOf(c) == "Content"); fo
 M.stores = {}
 local function store(kind) return function(_, n) local s = new(kind, true); M.stores[n] = M.stores[n] or {}; raw[s].name = n; return s end end
 Methods.GetDataStore, Methods.GetOrderedDataStore = store("DataStore"), store("OrderedDataStore")
+-- where the joints of an R6 body sit
+local JOINTS = {
+	RootJoint = roblox.CFrame.new(0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0), Neck = roblox.CFrame.new(0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0),
+	["Right Shoulder"] = roblox.CFrame.new(1, 0.5, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0), ["Left Shoulder"] = roblox.CFrame.new(-1, 0.5, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0),
+	["Right Hip"] = roblox.CFrame.new(1, -1, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0), ["Left Hip"] = roblox.CFrame.new(-1, -1, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0),
+}
 local function clean(v: any, path: string): any
 	local t = kindOf(v)
 	if t == "table" then
@@ -313,8 +324,8 @@ function Methods.CreateHumanoidModelFromDescriptionAsync(_, d, rig)
 		local p = new("Part"); p.Name, p.Size, p.CFrame, p.Parent = n, q[1], roblox.CFrame.new(q[2]), m
 	end
 	local t = child(m, "Torso")
-	for _, n in { "Right Shoulder", "Left Shoulder", "Right Hip", "Left Hip", "Neck" } do local j = new("Motor6D"); j.Name, j.Parent = n, t end
-	local j = new("Motor6D"); j.Name, j.Parent = "RootJoint", child(m, "HumanoidRootPart")
+	for _, n in { "Right Shoulder", "Left Shoulder", "Right Hip", "Left Hip", "Neck" } do local j = new("Motor6D"); j.Name, j.C0, j.Parent = n, JOINTS[n], t end
+	local j = new("Motor6D"); j.Name, j.C0, j.Parent = "RootJoint", JOINTS.RootJoint, child(m, "HumanoidRootPart")
 	local h = new("Humanoid"); raw[h].p.FloorMaterial = Enum.Material.Grass; h.Parent = m
 	return m
 end

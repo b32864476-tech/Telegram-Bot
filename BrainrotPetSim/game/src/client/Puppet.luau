@@ -2,11 +2,55 @@
 -- A pet (or an egg) made of limbs that the animation code moves every frame.
 local RS = game:GetService("ReplicatedStorage")
 local Mesh, Spark = require(script.Parent.Mesh), require(script.Parent.Spark)
-local Anim = require(script.Parent.Parent.Shared.Anim)
+local Anim, Mut = require(script.Parent.Parent.Shared.Anim), require(script.Parent.Parent.Shared.Mutations)
 local Limits: any = require(RS:WaitForChild("Data"):WaitForChild("Limits") :: ModuleScript) -- how far a limb may turn before it sinks into the body
 local P = {}
 P.__index = P
-local TIER = { nil, Color3.fromRGB(255, 200, 60), Color3.fromRGB(255, 120, 230) } :: { Color3? }
+-- what comes out of a mutated pet: picture (Spark), size, speed, upward pull, seconds, how much it glows, share of the rate, colour (nil: both of the mutation)
+local FX = {
+	-- light splinters flash up on the skin itself
+	glint = { { "p_shard", 0.75, 0.35, 0, 0.9, 0.35, 1, "white" }, { "p_gem", 0.4, 1.2, 0, 1.1, 0.35, 0.4 } }, ruby = { { "p_shard", 0.95, 0.35, 0, 0.9, 0.35, 1.2, "accent" }, { "p_gem", 0.5, 1.3, 0.6, 1.3, 0.35, 0.5 } },
+	stud = { { "p_heart", 0.62, 1.4, 1.2, 1.3, 0.15, 0.6, "top" }, { "stud", 0.42, 2, -3, 1.1, 0.15, 0.5 } },
+	bubble = { { "p_bubble", 0.62, 1, 2.6, 1.5, 0.25, 0.7 }, { "p_drop", 0.42, 0.8, -7, 0.9, 0.2, 0.4, "top" } },
+	snow = { { "p_flake", 0.72, 1.2, -1.8, 1.8, 0.4, 0.8, "top" }, { "p_shard", 0.8, 0.35, 0, 0.9, 0.35, 0.5, "white" } }, ember = { { "p_flame", 0.7, 1.3, 4.5, 1.1, 0.5, 0.7 }, { "stud", 0.3, 2, 6, 1.2, 0.6, 0.5 } },
+	bolt = { { "p_bolt", 0.85, 1.5, 0, 0.5, 0.6, 1 }, { "bolt", 2.4, 0, 0, 0.2, 1, 0.35, "top" } }, star = { { "p_star", 0.72, 1, 0.8, 1.8, 0.45, 0.8 }, { "stud", 0.28, 1.3, 0.4, 1.6, 0.5, 0.5, "accent" } },
+	halo = { { "p_feather", 0.8, 1.2, -1.6, 2.1, 0.3, 0.5, "top" }, { "p_star", 0.55, 1.1, 2.4, 1.5, 0.5, 0.6, "low" } },
+} :: { [string]: { { any } } }
+local function seq(a: Color3, b: Color3): ColorSequence return ColorSequence.new({ ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(1, b) }) end
+local function aura(on: BasePart, m: any, size: number)
+	for _, f in FX[m.fx] do
+		local s = Instance.new("ParticleEmitter")
+		local own = if f[8] == "white" then m.top:Lerp(Color3.new(1, 1, 1), 0.7) elseif f[8] then m[f[8]] else nil
+		s.Name, s.LightEmission, s.LightInfluence, s.Rate = f[1], f[6], 0, m.rate * f[7] * 1.7
+		s.Color = if own then seq(own, own) elseif m.fx == "ember" then seq(m.accent, m.low) else seq(m.top, if m.fx == "star" then m.accent else m.low)
+		s.Lifetime, s.Speed, s.Acceleration = NumberRange.new(f[5] * 0.7, f[5] * 1.2), NumberRange.new(f[3] * 0.4, f[3]), Vector3.new(0, f[4], 0)
+		s.SpreadAngle = Vector2.new(180, 180)
+		if f[1] == "p_flame" or f[1] == "p_drop" or f[1] == "p_heart" then s.Rotation = NumberRange.new(-14, 14) else s.Rotation, s.RotSpeed = NumberRange.new(0, 360), NumberRange.new(-60, 60) end
+		pcall(function() s.Shape, s.ShapeStyle = Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeStyle.Surface end)
+		local k = f[2] * math.clamp(size / 4, 0.75, 1.9)
+		s.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, if f[1] == "bolt" then k else 0), NumberSequenceKeypoint.new(0.25, k), NumberSequenceKeypoint.new(0.7, k * 0.9), NumberSequenceKeypoint.new(1, 0) })
+		local pic = Spark.get(f[1])
+		if pic then (s :: any).TextureContent = pic end
+		if Spark.sheets[f[1]] == 4 then
+			pcall(function() s.FlipbookLayout, s.FlipbookMode, s.FlipbookFramerate, s.FlipbookStartRandom = Enum.ParticleFlipbookLayout.Grid4x4, Enum.ParticleFlipbookMode.Random, NumberRange.new(20), true end)
+		end
+		s.Parent = on
+	end
+	if m.light > 0 then
+		local l = Instance.new("PointLight")
+		l.Color, l.Brightness, l.Range, l.Shadows, l.Parent = m.glow or m.top:Lerp(m.accent, 0.4), m.light, 6 + size * 1.3, false, on
+		-- a soft shine behind the body: it glows, but its colours stay readable
+		local s = Instance.new("ParticleEmitter")
+		s.Name, s.Color, s.LightEmission, s.LightInfluence, s.Rate, s.Lifetime, s.Speed = "Shine", seq(l.Color, l.Color), 1, 0, 2.5, NumberRange.new(1.4), NumberRange.new(0)
+		s.LockedToPart, s.ZOffset, s.Rotation = true, -size * 0.35, NumberRange.new(0, 360)
+		s.Size = NumberSequence.new(size * 1.5)
+		local t = 1 - 0.1 * m.light
+		s.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, t), NumberSequenceKeypoint.new(1, 1) })
+		local pic = Spark.get("halo")
+		if pic then (s :: any).TextureContent = pic end
+		s.Parent = on
+	end
+end
 local RAD = CFrame.fromOrientation
 
 -- free inside the borders, softer and softer near them, never outside
@@ -16,8 +60,9 @@ local function soft(v: number, lo: number, hi: number): number
 	if a <= 0.6 * m then return v end
 	return math.sign(v) * m * (0.6 + 0.4 * math.tanh((a / m - 0.6) / 0.4))
 end
-function P.new(folder: string, name: string, scale: number, parent: Instance, tier: number?): any
-	local m = Mesh.get(folder, name)
+function P.new(folder: string, name: string, scale: number, parent: Instance, tier: number?, mut: string?): any
+	local look = if folder == "Pets" then Mut.get(Mut.look(mut, tier)) else nil
+	local m = Mesh.get(folder, if look then name .. "#" .. look.id else name)
 	if not m then return nil end
 	local self: any = setmetatable({ parts = {}, off = {}, limb = {}, size = {}, rows = m.rig or { { "B", "", 0, 0, 0 } }, kind = m.kind or "none", scale = scale, limits = if folder == "Pets" then Limits[name] else nil, wide = math.max(m.size.X, m.size.Z) * 0.45 * scale, height = (m.center.Y + m.size.Y / 2) * scale, model = m, tier = tier or 1, extra = {} }, P)
 	local folderI = Instance.new("Folder")
@@ -25,23 +70,34 @@ function P.new(folder: string, name: string, scale: number, parent: Instance, ti
 	for _, it in m.items do
 		local p = it.part:Clone()
 		p.Size = it.part.Size * scale
-		if (tier or 1) > 1 and not it.neon then
-			p.Color = if tier == 2 then Color3.fromRGB(255, 214, 96) else Color3.fromRGB(255, 190, 255)
-			p.Reflectance = 0.12
-		end
+		if look and (look.id == "Golden" or look.id == "Silver") and not it.neon then p.Reflectance = 0.12 end
 		p.Parent = folderI
 		table.insert(self.parts, p)
 		table.insert(self.off, it.offset)
 		table.insert(self.limb, it.limb or "B")
 		table.insert(self.size, p.Size)
 	end
-	if (tier or 1) > 1 and self.parts[1] then
-		local s = Instance.new("ParticleEmitter")
-		s.Color, s.LightEmission, s.Rate, s.Lifetime, s.Speed = ColorSequence.new(TIER[tier :: number] :: Color3), 1, 7, NumberRange.new(0.6, 1.1), NumberRange.new(0.5, 1.5)
-		s.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.4, 0.5), NumberSequenceKeypoint.new(1, 0) })
-		local pic = Spark.get("glint")
-		if pic then (s :: any).TextureContent = pic end
-		s.Parent = self.parts[1]
+	if look and self.parts[1] then
+		local big = self.parts[1] -- the largest limb gives the light and the particles
+		for _, p in self.parts do if p.Size.Magnitude > big.Size.Magnitude then big = p end end
+		aura(big, look, self.height)
+		local g = if look.chance > 0 and m.seat then Mesh.get("Props", "Gear" .. look.id) else nil
+		if g then -- wings, halo, small things that fly around it
+			local list = {}
+			for _, it in g.items do
+				local l = it.limb or ""
+				if (string.sub(l, 1, 1) == "L" or string.sub(l, 1, 1) == "R") and not m.seat.free then continue end -- it has wings of its own
+				local p = it.part:Clone()
+				local grow = if string.sub(l, 1, 1) == "H" then m.seat.halo else m.seat.grow
+				p.Size = it.part.Size * scale * grow
+				p.Parent = folderI
+				table.insert(list, { part = p, off = it.offset * grow, limb = l, size = p.Size })
+			end
+			self.gear, self.seat, self.space = list, m.seat, look.id == "Galaxy"
+			local top = if look.id == "Divine" then m.seat.top.Y + 0.35 * m.seat.halo elseif look.id == "Galaxy" then m.seat.top.Y + 0.55 * m.seat.halo else 0
+			if m.seat.free and look.light > 0 and look.id ~= "Galaxy" then top = math.max(top, m.seat.at.Y + 1.02 * m.seat.grow) end
+			self.tall = math.max(self.height, top * scale) -- with the tips of its wings
+		end
 	end
 	folderI.Parent = parent
 	self.folder = folderI
@@ -94,6 +150,35 @@ function P.pose(self: any, cf: CFrame, state: any, parts: { BasePart }, frames: 
 		if resize then part.Size = self.size[i] * Vector3.new(sx, sy, sx) * (grow or 1) end
 		table.insert(parts, part)
 		table.insert(frames, (M[self.limb[i]] or root) * CFrame.new(self.off[i] * squash))
+	end
+	if self.gear then
+		local s, t = self.seat, state.t
+		-- while the pet hits or cheers its arms reach further: what flies around it makes room
+		local wild = math.max(if state.joy then math.sin(math.pi * math.clamp(state.joy, 0, 1)) else 0, if state.attack then math.sin(math.pi * math.clamp(state.attack, 0, 1)) else 0)
+		local wide = s.wide + (0.75 * wild + 0.06 * math.clamp(state.speed or 0, 0, 1)) * s.grow
+		local body, head = M.B or root, M[self.seat.head] or M.B or root
+		for _, g in self.gear do
+			local l = string.sub(g.limb, 1, 1)
+			local c: CFrame
+			if l == "H" then
+				-- it floats: goes along with the head but never tips over with it and stays above whatever comes up
+				local a, b = body * (s.top * k), head * (s.top * k)
+				local p = a:Lerp(b, 0.5)
+				local up = 0.05 * math.sin(t * 2) + (if self.space then 0.3 else 0.12) + 0.45 * wild
+				c = CFrame.new(p.X, math.max(a.Y, b.Y) + up * s.halo * k, p.Z) * root.Rotation * (if self.space then CFrame.Angles(0.42, t * 0.9, 0) else CFrame.Angles(0.12, t * 0.5, 0))
+			elseif l == "O" then
+				local n = tonumber(string.sub(g.limb, 2, 2)) or 1
+				local a = t * 1.15 + n * 2.094
+				c = root * CFrame.new((s.center.X + math.cos(a) * wide) * k, (s.mid + 0.16 * math.sin(t * 1.9 + n * 2) * s.grow) * k, (s.center.Z + math.sin(a) * wide) * k) * (if self.space then CFrame.Angles(0, -a, if n == 1 then 0.45 else 0) else CFrame.Angles(0, -t * 1.6, 0.2))
+			else -- the second pair hangs lower and follows a little later
+				local side, second = if l == "R" then 1 else -1, #g.limb > 1
+				local flap = 0.12 + 0.2 * math.sin(t * 3.1 + (state.seed or 0) - (if second then 0.7 else 0)) - (if second then 0.62 else 0)
+				c = body * CFrame.new(Vector3.new(s.at.X * side, s.at.Y * sy - (if second then 0.1 * s.grow else 0), s.at.Z) * k) * CFrame.Angles(0, -0.5 * side, flap * side)
+			end
+			if resize then g.part.Size = g.size * (grow or 1) end
+			table.insert(parts, g.part)
+			table.insert(frames, c * CFrame.new(g.off * k))
+		end
 	end
 end
 function P.destroy(self: any)

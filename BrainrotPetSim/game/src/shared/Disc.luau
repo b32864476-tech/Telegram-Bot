@@ -2,7 +2,7 @@
 --!native
 -- Pictures of the lucky wheel, computed dot by dot (no upload needed): the turning disc, the golden ring with bulbs and hub, the arrow.
 local M = {}
-M.Size = { WheelDisc = Vector2.new(640, 640), WheelRing = Vector2.new(640, 640), WheelArrow = Vector2.new(132, 156) } :: { [string]: Vector2 }
+M.Size = { WheelDisc = Vector2.new(640, 640), WheelRing = Vector2.new(640, 640), WheelArrow = Vector2.new(132, 156), Rays = Vector2.new(512, 512) } :: { [string]: Vector2 }
 local K = 640 / 420 -- picture dots in one point of the interface
 local INK = Color3.fromRGB(11, 12, 18)
 local WHITE = Color3.new(1, 1, 1)
@@ -75,11 +75,20 @@ local function arrow(): Dot
 		return c, edge(d)
 	end
 end
+-- white rays out of the middle, for the offers in the shop: they get wider and fade away
+local function rays(): Dot
+	return function(x, y)
+		local r = sqrt(x * x + y * y)
+		local a = (math.atan2(y, x) / (math.pi * 2) * 12) % 1
+		local d = (0.25 - math.abs(a - 0.5)) * math.pi / 6 * r -- dots inside the ray
+		return WHITE, clamp(d / 3 + 0.5, 0, 1) * clamp(1 - r / 256, 0, 1) ^ 0.7
+	end
+end
 -- cols: colours of the sectors. rest(): called after every few rows, so that the game does not stop
 function M.draw(name: string, cols: { Color3 }, rest: (() -> ())?): buffer
 	local size = M.Size[name]
 	local w, h = size.X, size.Y
-	local dot = if name == "WheelDisc" then disc(cols) elseif name == "WheelRing" then ring() else arrow()
+	local dot = if name == "WheelDisc" then disc(cols) elseif name == "WheelRing" then ring() elseif name == "Rays" then rays() else arrow()
 	local b = buffer.create(w * h * 4)
 	for y = 0, h - 1 do
 		for x = 0, w - 1 do

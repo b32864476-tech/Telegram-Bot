@@ -242,16 +242,135 @@ def Wheel():
     for i in range(8): a = [math.radians(i * 45 + d) for d in (0, 22.5, 45)]; s.ext([(0, 0)] + [(.85 * math.cos(t), .85 * math.sin(t)) for t in a], .1, .17, C[i])
     for i in range(8): a = math.radians(i * 45); s.at((.93 * math.cos(a), .93 * math.sin(a), .22)); s.disc([(.05, 0), (.03, .04)], 6, WHITE)
     s.at(); h = s.disc([(.22, .16), (.22, .3), (.14, .36)], 8, WHITE); q = s.ext([(0, .62), (.2, 1.14), (.1, 1.26), (-.1, 1.26), (-.2, 1.14)], .24, .42, RED, .05); s.arc(W, 1, 90, 215, .12, .955); return s
-N = "Heart Coin Rebirth Gem GemPile GemChest Chest Backpack Bolt Book Boot Cart Clock Clover Crown Gear Gift Globe Lock Magnet Paw PotionCoins PotionDamage PotionLuck PotionSpeed Sword Ticket Trophy Wheel".split()
+# ---- shop: every offer has its own picture
+def coinat(s, pos, M=None, k=1., star=True):
+    m = (np.eye(3) if M is None else M) * k; s.at(pos, m); W = s.disc([(1, -.17), (1, .17), (.80, .17), (.76, .09)], 14, lambda q, i: ORANGE if q == 2 else GOLD, capcol=YEL)
+    if star: s.ext(starp(.52, .52), .09, .22, ORANGE, .04, front=GOLD)
+    s.at(); return W
+FLAT = rx(-90)
+def stack(s, x, z, n, k=.5, y=-.9):
+    for i in range(n): W = coinat(s, (x + .03 * math.sin(i * 2.3), y + i * .36 * k, z + .03 * math.cos(i * 3.1)), FLAT @ rz(i * 25), k, i == n - 1)
+    return W
+def spark(s, x, y, z, k=.2, col=WHITE): s.at((x, y, z)); s.ext([(0, k), (k * .22, k * .22), (k, 0), (k * .22, -k * .22), (0, -k), (-k * .22, -k * .22), (-k, 0), (-k * .22, k * .22)][::-1], 0, .04, col); s.at()
+def sack(s, col, tie):
+    W = s.lathe([(.62, -.98), (.98, -.72), (1.06, -.3), (.9, .12), (.56, .42), (.3, .56)], 10, col); s.lathe([(.34, .5), (.38, .6), (.34, .7)], 10, tie); s.lathe([(.28, .68), (.52, 1.02), (.40, 1.0), (.2, .8)], 10, lambda k, i: mix(col, DARK, .4) if k == 2 else col, caps=(True, True), capcol=mix(col, DARK, .5)); return W
+def openchest(s, col, band=GOLD):
+    w, d = 1.0, .66; B = s.loft([rect(-.8, w * .94, d * .94), rect(-.06, w, d)], col, capcol=mix(col, DARK, .6)); G = s.loft([rect(-.12, w + .06, d + .06), rect(.06, w + .06, d + .06), rect(.06, w - .1, d - .1)], band)
+    P = [(d * math.cos(a), d * .92 * math.sin(a)) for a in [i * math.pi / 5 for i in range(6)]]; T = rx(-62); hinge = A([0, .08, -d])
+    def lid(x0, x1, k, c): M = T @ ry(90); s.at(hinge + T @ A([0, 0, d]), M); s.ext([(p[0] * k, p[1] * k) for p in P], x0, x1, c); s.at()
+    lid(-w, w, 1, col)
+    for x in (-.62, .62): lid(x - .14, x + .14, 1.09, band); s.loft([[(x - .14, -.84, d), (x + .14, -.84, d), (x + .14, -.84, 0), (x - .14, -.84, 0)], [(x - .14, -.1, d * 1.08), (x + .14, -.1, d * 1.08), (x + .14, -.1, 0), (x - .14, -.1, 0)]], band)
+    s.ext(rrect(-.18, -.42, .18, .04, .07), d + .02, d + .19, YEL, .04); s.ext(rrect(-.05, -.32, .05, -.1, .02), d + .19, d + .195, DARK); s.star(G, 1, DN, .3); return B
+def CoinFew():
+    s = Icon(); stack(s, -.5, -.1, 2, .62); stack(s, .62, .1, 1, .62); W = coinat(s, (.12, .22, -.1), rz(-12), .82); s.arc(W, 1, 90, 200, .12); return s
+def CoinStack():
+    s = Icon(); stack(s, -.72, -.15, 5, .55); stack(s, .02, -.55, 8, .55); stack(s, .74, -.1, 3, .55); W = stack(s, .05, .55, 2, .55); coinat(s, (.95, -.5, .72), rz(14) @ ry(-10), .42); spark(s, -.75, .62, .5); return s
+def CoinBag():
+    s = Icon(); W = sack(s, mix(BROWN, ORANGE, .35), GOLD); s.at((0, -.3, .98), rx(4)); s.ext(starp(.44, .52), -.1, .12, GOLD, .05, front=YEL); s.at(); coinat(s, (-.98, -.66, .62), rz(10) @ ry(12), .40); stack(s, .98, .62, 2, .40, -.95); coinat(s, (.2, -.84, 1.18), FLAT, .36); s.hl(-.05, -.3, .86); return s
+def CoinChest():
+    s = Icon(); openchest(s, BROWN); r = np.random.default_rng(4)
+    for x, z, y in ((-.62, -.2, .1), (0, -.3, .2), (.62, -.2, .1), (-.35, .16, .2), (.36, .14, .2), (0, 0, .42)): coinat(s, (x, y, z), rx(-58 + r.integers(-14, 14)) @ rz(r.integers(-30, 30)), .40)
+    coinat(s, (-.98, -.66, .92), rz(8), .32); coinat(s, (.72, -.9, 1.1), FLAT, .34); spark(s, -1.0, .55, .6, .22); return s
+def bar3(s, x, y, z): s.at((x, y, z)); W = s.loft([rect(0, .46, .30), rect(.30, .36, .21)], GOLD, capcol=YEL); s.at(); return W
+def CoinKing():
+    s = Icon()
+    for z in (-.36, .34):
+        for x in (-.98, 0, .98): bar3(s, x, -1.05, z)
+    for x in (-.5, .5): bar3(s, x, -.73, 0); W = bar3(s, x, -.73, .5)
+    W = coinat(s, (0, .28, .05), None, .86); s.arc(W, 1, 90, 215, .12)
+    n = 10; an = [i * 2 * math.pi / n for i in range(n)]; ring = lambda q, y: [(q * math.cos(a), 1.12 + (y[i % 2] if isinstance(y, tuple) else y), .05 - q * math.sin(a)) for i, a in enumerate(an)]
+    s.loft([ring(.44, -.06), ring(.5, .12), ring(.6, (.56, .2)), ring(.52, (.54, .2)), ring(.42, .1)], lambda k, i: mix(GOLD, DARK, .35) if k == 3 else (ORANGE if k == 0 else GOLD), caps=(True, False))
+    for i in range(0, n, 2): s.at((.62 * math.cos(an[i]), 1.72, .05 - .62 * math.sin(an[i]))); s.lathe([(.04, -.1), (.1, 0), (.04, .1)], 6, (RED, CYAN, GREEN, CYAN, RED)[i // 2])
+    s.at(); s.gem(-1.0, -.62, .92, .34); s.gem(1.02, -.62, .92, .34, PINK); coinat(s, (.32, -.92, 1.12), FLAT, .30); spark(s, -1.05, .72, .4, .24); spark(s, 1.15, .85, .4, .18); return s
+def GemFew():
+    s = Icon(); s.gem(-.62, -.3, 0, .62); s.gem(.66, -.34, .1, .58); W = s.gem(.02, .34, -.3, .8); s.star(W, 2, (-.6, -1), .3); return s
+def GemStack():
+    s = Icon()
+    for x, y, z, k in ((-1.02, -.5, -.1, .56), (1.02, -.5, -.1, .56), (0, -.42, -.4, .6), (-.52, .34, -.3, .62), (.54, .34, -.3, .62), (0, 1.0, -.4, .6), (-.5, -.62, .55, .58), (.52, -.62, .55, .58)): W = s.gem(x, y, z, k)
+    s.star(W, 2, (-.6, -1), .26); return s
+def GemBag():
+    s = Icon(); sack(s, VIO, GOLD); s.gem(0, -.24, 1.02, .5); s.gem(-1.0, -.7, .6, .40); s.gem(1.0, -.72, .6, .40, PINK); s.gem(.62, -.86, 1.1, .3, GREEN); s.hl(-.05, -.3, .86); return s
+def GemChestOpen():
+    s = Icon(); openchest(s, BLUE)
+    for x, y, z, k, c in ((-.6, .2, -.1, .42, CYAN), (.6, .2, -.1, .42, PINK), (0, .52, -.25, .52, CYAN), (-.3, .22, .28, .36, VIO), (.32, .22, .28, .36, GREEN)): s.gem(x, y, z, k, c)
+    s.gem(-.92, -.66, .98, .34); s.gem(.86, -.7, 1.0, .3, PINK); spark(s, -1.0, .62, .6, .22); return s
+def GemKing():
+    s = Icon()
+    def shard(x, z, h, r, tilt, col): s.at((x, -.8, z), rz(tilt)); W = s.lathe([(r * .7, 0), (r, h * .3), (r * .92, h * .72), (.01, h)], 6, lambda q, i: mix(col, WHITE, .3) if q == 2 else (mix(col, DARK, .12) if i % 2 else col)); s.at(); return W
+    s.lathe([(1.06, -1.08), (1.16, -.9), (1.02, -.74)], 12, GOLD); s.lathe([(1.0, -.76), (.8, -.6)], 12, ORANGE)
+    shard(-.78, -.1, 1.75, .30, 30, VIO); shard(.80, -.1, 1.75, .30, -30, PINK); shard(-.46, -.4, 2.35, .30, 16, PINK); shard(.5, -.4, 2.35, .30, -16, VIO); shard(-.74, .4, .8, .22, 36, GREEN); shard(.76, .4, .8, .22, -36, GREEN)
+    W = s.gem(0, .30, .42, .92); s.star(W, 2, (-.6, -1), .4); spark(s, -.1, 1.55, .3, .24); spark(s, -1.35, .2, .5, .18); return s
+def StarterPack():
+    s = Icon(); s.loft([rect(-.9, .84, .7), rect(.02, .9, .76), rect(.02, .8, .66)], lambda k, i: RED, capcol=mix(RED, DARK, .6)); s.loft([rect(-.92, .2, .72), rect(.03, .2, .78)], GOLD); s.loft([rect(-.92, .86, .18), rect(.03, .92, .18)], GOLD); s.at((0, -.1, 0)); s.loft([rect(-.02, .98, .84), rect(.16, .98, .84), rect(.16, .82, .68)], mix(RED, PINK, .5)); s.at()
+    W = coinat(s, (-.46, .42, .1), rz(16), .52); s.gem(.52, .42, .16, .52)
+    s.at((.02, .86, -.36), np.eye(3) * .72); s.lathe([(.36, -1), (.78, -.72), (.92, -.3), (.88, .0), (.62, .34), (.28, .5), (.26, .74)], 8, lambda k, i: GREEN if k < 3 else (176, 214, 255)); s.lathe([(.34, .66), (.34, .82)], 8, GOLD); s.lathe([(.22, .8), (.27, 1.16)], 8, BROWN); s.at()
+    s.ext(starp(.34, .52, x=0, y=-.44), .8, .98, GOLD, .05, front=YEL); spark(s, -.95, 1.15, .4, .2); spark(s, .98, 1.35, .4, .18); return s
+def PassCoins():
+    s = Icon(); coinat(s, (.42, .34, -.42), None, .86); W = coinat(s, (-.3, -.24, .2), None, .92); s.arc(W, 1, 90, 215, .12); return s
+def PassGems():
+    s = Icon(); s.gem(.46, .36, -.5, .86, PINK); W = s.gem(-.3, -.16, .3, .95); s.star(W, 2, (-.6, -1), .38); return s
+def PassLuck():
+    s = Icon(); W = s.ext(cshape(.62, 1.06, -58, 238, 14), -.2, .16, GOLD, .08)
+    for a in (-20, 12, 52, 90, 128, 168, 200): s.at((.84 * math.cos(math.radians(a)), .84 * math.sin(math.radians(a)), .15)); s.disc([(.075, 0), (.06, .03)], 6, mix(ORANGE, DARK, .4))
+    s.at()
+    for i in range(4): s.at((0, -.1, .1), rz(45 + i * 90)); q = s.ext([(p[0] * .34, .40 + p[1] * .34) for p in HEART], -.14, .14, GREEN, .07)
+    s.at((0, -.1, .1)); s.ext([(-.05, -.1), (.12, -.9), (.27, -.86), (.06, -.05)], -.1, .06, mix(GREEN, DARK, .25), .03); s.disc([(.1, .1), (.1, .2)], 6, YEL); s.at(); s.star(W, 2, (-.2, 1), .3, (0, 1)); return s
+def blade(s, a, z, x=0):
+    s.at((x, -.1, z), rz(a)); w = .2; P = A([(-w, -.3), (w, -.3), (w, 1.0), (0, 1.32), (-w, 1.0)]); C = A([(0, -.3), (0, -.3), (0, 1.0), (0, 1.32), (0, 1.0)]); Zc = A([.15, .15, .15, .02, .15]); W = s.loft([np.c_[P, np.full(5, -.02)], np.c_[P, np.full(5, .02)], np.c_[C, Zc]], (206, 220, 250), caps=(True, False))
+    s.ext([(-.5, -.34), (-.4, -.48), (.4, -.48), (.5, -.34), (.44, -.16), (-.44, -.16)], -.15, .18, GOLD, .05); s.lathe([(.1, -.9), (.1, -.46)], 6, BROWN); s.at((x, -.1, z), rz(a)); s.ext(ell(0, -1.0, .16, .16, 6), -.14, .14, GOLD, .04); s.at(); return W
+def PassDamage():
+    s = Icon(); blade(s, -42, -.2); W = blade(s, 42, .14); s.star(W, 1, (-.6, 1), .4, (0, 1)); s.at((0, .06, .36)); s.ext([(0, -.52), (.4, -.2), (.42, .34), (0, .5), (-.42, .34), (-.4, -.2)], -.12, .14, RED, .07, front=mix(RED, ORANGE, .3)); s.ext(starp(.24, .52, y=.04), .14, .2, YEL, .02); s.at(); return s
+def PassSlots():
+    s = Paw(); s.G = []; s.at((.78, -.72, .5)); W = s.ext([(-.16, -.48), (.16, -.48), (.16, -.16), (.48, -.16), (.48, .16), (.16, .16), (.16, .48), (-.16, .48), (-.16, .16), (-.48, .16), (-.48, -.16), (-.16, -.16)], -.12, .14, GREEN, .06); s.at(); return s
+def eggat(s, pos, k, col, spot, tilt=0):
+    s.at(pos, rz(tilt) * k); W = s.lathe([(.3, -.98), (.66, -.72), (.82, -.28), (.76, .2), (.56, .64), (.3, .92), (.01, 1.02)], 12, col)
+    for a, y, r in ((-62, -.3, .2), (-118, .1, .18), (-88, .52, .13), (-40, .28, .13)): t = math.radians(a); q = {-.3: .80, .1: .75, .52: .6, .28: .7}[y]; s.at(A(pos) + (rz(tilt) * k) @ A([q * math.cos(t), y, -q * math.sin(t)]), (rz(tilt) @ ry(90 + a)) * k); s.disc([(r, -.05), (r * .9, .05)], 7, spot)
+    s.at(); return W
+def PassTriple():
+    s = Icon(); eggat(s, (-.7, -.1, -.3), .82, CYAN, WHITE, 12); eggat(s, (.7, -.1, -.3), .82, PINK, YEL, -12); W = eggat(s, (0, -.2, .45), .95, YEL, ORANGE); s.hl(-.12, .12, .52, .1); return s
+def PassFast():
+    s = Icon(); eggat(s, (.12, .1, -.1), 1.05, VIO, PINK, -10); s.at((-.34, -.34, .95), np.eye(3) * .62); W = s.ext([(-.62, -1.12), (.70, .16), (.10, .20), (.52, 1.1), (-.22, 1.1), (-.62, -.08), (-.06, -.12)], -.26, .26, GOLD, .09, front=YEL); s.at()
+    for i, y in enumerate((.42, .02, -.42)): s.box((-1.5 + .12 * i, y - .05, -.1), (-.98 + .12 * i, y + .05, .0), WHITE)
+    return s
+def PassVIP():
+    s = Icon()
+    for x in (-1, 1): s.ext([(x * p, y) for p, y in ((.06, -.3), (.66, -.42), (.86, -1.3), (.5, -1.12), (.26, -1.42))][::x], -.14, .0, RED if x < 0 else mix(RED, DARK, .2), .04)
+    P = [(r * math.cos(math.radians(i * 15)), .1 + r * math.sin(math.radians(i * 15))) for i in range(24) for r in ((1.0 if i % 2 else .88),)]; W = s.ext(P, -.1, .16, VIO, .06); s.at((0, .1, 0)); s.disc([(.7, .1), (.7, .24), (.58, .24), (.56, .18)], 14, lambda k, i: ORANGE if k == 2 else GOLD, capcol=mix(VIO, DARK, .2)); s.ext([(-.40, -.26), (.40, -.26), (.48, .26), (.2, .02), (0, .38), (-.2, .02), (-.48, .26)], .18, .32, YEL, .04); s.at(); s.arc(W, 1, 100, 190, .1); return s
+def withpot(c, f):
+    s = potion(c); s.G = []; f(s); s.at(); s.hl(0, -.32, .72); return s
+def BoostLuck():
+    def f(s):
+        for i in range(4): s.at((.62, -.62, 1.0), rz(45 + i * 90)); s.ext([(p[0] * .30, .34 + p[1] * .30) for p in HEART], -.12, .12, mix(GREEN, YEL, .2), .06)
+        s.at((.62, -.62, 1.0)); s.disc([(.1, .08), (.1, .18)], 6, YEL)
+    return withpot(GREEN, f)
+def BoostCoins(): return withpot(GOLD, lambda s: coinat(s, (.62, -.6, 1.0), None, .56))
+def BoostPower():
+    def f(s): s.at((.6, -.5, 1.0), np.eye(3) * .62); s.ext([(-.62, -1.12), (.70, .16), (.10, .20), (.52, 1.1), (-.22, 1.1), (-.62, -.08), (-.06, -.12)], -.2, .2, GOLD, .09, front=YEL)
+    return withpot(RED, f)
+def BoostParty():
+    s = Icon()
+    for x, y, z, k, c, a in ((-1.0, .1, -.4, .72, RED, 14), (1.0, .1, -.4, .72, BLUE, -14), (-.48, -.2, .4, .8, GREEN, 5), (.5, -.2, .4, .8, GOLD, -5)):
+        M = rz(a) * k; s.at((x, y, z), M); s.lathe([(.36, -1), (.78, -.72), (.92, -.3), (.88, .0), (.62, .34), (.28, .5), (.26, .74)], 8, lambda q, i: c if q < 3 else (176, 214, 255)); s.lathe([(.34, .66), (.34, .82)], 8, GOLD); s.lathe([(.22, .8), (.27, 1.16)], 8, BROWN)
+    s.at(); spark(s, .05, 1.15, .5, .26, YEL); return s
+def hexa(r, a=90): return [(r * math.cos(math.radians(a + i * 60)), r * math.sin(math.radians(a + i * 60))) for i in range(6)]
+def Robux():
+    s = Icon(); s.V = np.eye(3); s.ext(hexa(1.08), -.1, .0, WHITE, flat=.72); s.ext(hexa(.82), .0, .1, (70, 84, 120), flat=.45); s.ext(hexa(.66), .1, .2, WHITE, flat=.72); s.ext(rrect(-.24, -.24, .24, .24, .03), .2, .3, (70, 84, 120), flat=.45); return s
+def Plus(): # fat and soft like in a cartoon: round ends, round inner corners
+    s = Icon(); s.V = np.eye(3); w, r, q = .4, .3, .13; arc = lambda x, y, R, a, b, n: [(x + R * math.cos(math.radians(a + (b - a) * i / n)), y + R * math.sin(math.radians(a + (b - a) * i / n))) for i in range(n + 1)]; P = []
+    for k in range(4):
+        c, d = round(math.cos(k * math.pi / 2)), round(math.sin(k * math.pi / 2)); P += [(x * c - y * d, x * d + y * c) for x, y in arc(1 - r, -w + r, r, -90, 0, 7) + arc(1 - r, w - r, r, 0, 90, 7) + arc(w + q, w + q, q, 270, 180, 4)]
+    s.ext(P, -.2, .16, GREEN, flat=.56); s.ext(ell(-.14, .74, .14, .075, 12, 20), .16, .18, WHITE, flat=.8); return s
+N = "Heart Coin Rebirth Gem GemPile GemChest Chest Backpack Bolt Book Boot Cart Clock Clover Crown Gear Gift Globe Lock Magnet Paw PotionCoins PotionDamage PotionLuck PotionSpeed Sword Ticket Trophy Wheel CoinFew CoinStack CoinBag CoinChest CoinKing GemFew GemStack GemBag GemChestOpen GemKing StarterPack PassCoins PassGems PassLuck PassDamage PassSlots PassTriple PassFast PassVIP BoostLuck BoostCoins BoostPower BoostParty Robux Plus".split()
 def one(n):
     im, b = globals()[n]().draw(); f = lambda q: im.convert('RGBa').resize((q, q), Image.LANCZOS, box=(max(b[0], 0), max(b[1], 0), min(b[2], im.width), min(b[3], im.height))).convert('RGBA'); f(256).save(f'out/icons/{n}.png'); return n, f(336), f(124), f(60)
 if __name__ == '__main__':
     os.makedirs('out/icons', exist_ok=True); L = sys.argv[1:] or N
     with ProcessPoolExecutor(4) as ex: D = {q[0]: q[1:] for q in ex.map(one, L)}
-    if L == N:  # sheets 1-4: big pictures, 9 on each; sheet 5: middle and small copies (see atlas.py and client/Art.luau)
-        S = [Image.new('RGBA', (1024, 1024)) for _ in range(5)]
+    BIG = math.ceil(len(N) / 9)
+    if L == N:  # first sheets: big pictures, 9 on each; the last ones: middle and small copies of 32 each (see atlas.py and client/Art.luau)
+        S = [Image.new('RGBA', (1024, 1024)) for _ in range(BIG + math.ceil(len(N) / 32))]
         for i, n in enumerate(N):
-            S[i // 9].paste(D[n][0], (i % 9 % 3 * 341 + 2, i % 9 // 3 * 341 + 2)); S[4].paste(D[n][1], (i % 8 * 128 + 2, i // 8 * 128 + 2)); S[4].paste(D[n][2], (i % 16 * 64 + 2, 512 + i // 16 * 64 + 2))
+            S[i // 9].paste(D[n][0], (i % 9 % 3 * 341 + 2, i % 9 // 3 * 341 + 2)); q = i % 32; S[BIG + i // 32].paste(D[n][1], (q % 8 * 128 + 2, q // 8 * 128 + 2)); S[BIG + i // 32].paste(D[n][2], (q % 16 * 64 + 2, 512 + q // 16 * 64 + 2))
         for i, x in enumerate(S): x.save(f'out/icons_atlas{i + 1}.png')
         json.dump(N, open('out/icons_atlas.json', 'w')); Image.open('out/icons/Cart.png').save('out/icons/Shop.png')
     p = Image.new('RGB', (1960, 280 * math.ceil(len(L) / 7)), (44, 128, 236))

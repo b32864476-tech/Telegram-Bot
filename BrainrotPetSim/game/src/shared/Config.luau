@@ -10,8 +10,10 @@ return {
 	-- multipliers of hp and reward
 	Breakables = { Coins = { hp = 1, reward = 1, respawn = 6 }, Crate = { hp = 3, reward = 3.3, respawn = 9 }, PiggyBank = { hp = 8, reward = 9.5, respawn = 14 }, Chest = { hp = 25, reward = 32, respawn = 45 }, ChestSecret = { hp = 60, reward = 90, respawn = 120 }, Boss = { hp = 230, reward = 340, respawn = 420 } } :: { [string]: { hp: number, reward: number, respawn: number } },
 	-- a boss visits every world with players in it: first after so many seconds, then every so many; it leaves when nobody fights it any more.
-	-- secret, mythic: chance of its pet for everybody who did at least `share` of the damage
-	Boss = { first = 75, every = 420, stay = 300, secret = 0.12, mythic = 0.02, share = 0.03, gems = 30, size = 2.4 },
+	-- the whole loot goes to the player who did the most damage. secret, mythic: chance of its pet
+	Boss = { first = 75, every = 420, stay = 300, secret = 0.12, mythic = 0.02, gems = 30, size = 2.4 },
+	-- what the bosses of the five worlds do while players are around (client/BossActs), seconds between two attacks, how far they see, how long somebody is dizzy
+	BossActs = { list = { { "Stomp", "Charge", "Rain", "Roar", "Quake" }, { "Spin", "Quake", "Leap", "Rain", "Stomp" }, { "Leap", "Roar", "Rain", "Spin", "Stomp" }, { "Breath", "Rain", "Stomp", "Roar", "Leap" }, { "Charge", "Quake", "Roar", "Leap", "Rain" } } :: { { string } }, from = 5, to = 7.5, range = 80, stun = 2 },
 	GemChance = 0.05,
 	Upgrades = {
 		{ id = "power", name = "Pet Power", icon = "Sword", text = "+10% damage", step = 0.10, max = 25, cost = 15, grow = 1.35 },
@@ -27,23 +29,36 @@ return {
 		{ id = "damage", name = "2x Damage", icon = "PotionDamage", kind = "dmg", mult = 2, time = 600, cost = 45 },
 		{ id = "speed", name = "Fast Attacks", icon = "PotionSpeed", kind = "speed", mult = 1.5, time = 600, cost = 35 },
 	},
-	-- Robux. Put the ids from your Creator Dashboard here; while an id is 0 the button says "Soon" and nothing can be bought.
+	-- Robux. Put the ids from your Creator Dashboard here; while an id is 0 the price button can be pressed but nothing happens and nothing is given.
+	-- badge: small yellow letters on the picture. The starter pack is a pass too: its things are given once
 	Passes = {
-		{ key = "Coins2", id = 0, robux = 149, name = "2x Coins", text = "Double coins forever", icon = "Coin" },
-		{ key = "Luck2", id = 0, robux = 199, name = "2x Luck", text = "Double egg luck forever", icon = "Clover" },
-		{ key = "Slots3", id = 0, robux = 249, name = "+3 Pet Slots", text = "Equip three more pets", icon = "Paw" },
-		{ key = "Triple", id = 0, robux = 179, name = "Triple Hatch", text = "Open 3 eggs at once", icon = "egg_W1E1" },
-		{ key = "Fast", id = 0, robux = 129, name = "Fast Hatch", text = "Eggs open twice as fast", icon = "Bolt" },
-		{ key = "VIP", id = 0, robux = 399, name = "VIP", text = "+25% coins, gems and damage", icon = "Crown" },
-	},
+		{ key = "Starter", id = 0, robux = 299, name = "Starter Pack", text = "2.5K gems, a mountain of coins and every boost for 1 hour. Only once!", icon = "StarterPack", gems = 2500, coins = 12000, boosts = { "coins", "luck", "damage", "speed" }, time = 3600 },
+		{ key = "Coins2", id = 0, robux = 299, name = "2x Coins", text = "Double coins from everything, forever", icon = "PassCoins", badge = "x2" },
+		{ key = "GemsX2", id = 0, robux = 299, name = "2x Gems", text = "Double gems from every fight, forever", icon = "PassGems", badge = "x2" },
+		{ key = "Damage2", id = 0, robux = 349, name = "2x Damage", text = "All your pets hit twice as hard, forever", icon = "PassDamage", badge = "x2" },
+		{ key = "Luck2", id = 0, robux = 349, name = "2x Luck", text = "Double luck for every egg, forever", icon = "PassLuck", badge = "x2" },
+		{ key = "Slots3", id = 0, robux = 249, name = "+3 Pet Slots", text = "Equip three more pets, forever", icon = "PassSlots", badge = "+3" },
+		{ key = "Triple", id = 0, robux = 199, name = "Triple Hatch", text = "Open 3 eggs at once", icon = "PassTriple", badge = "x3" },
+		{ key = "Fast", id = 0, robux = 129, name = "Fast Hatch", text = "Eggs open twice as fast", icon = "PassFast" },
+		{ key = "VIP", id = 0, robux = 449, name = "VIP", text = "+25% coins, gems and damage, forever", icon = "PassVIP" },
+	} :: { { key: string, id: number, robux: number, name: string, text: string, icon: string, badge: string?, gems: number?, coins: number?, boosts: { string }?, time: number? } },
+	-- coins: this many times the reward of the best open zone (Logic.scale), so a pack is worth the same in every world. main: the big card with turning rays
 	Products = {
-		{ key = "Gems1", id = 0, robux = 49, name = "150 Gems", gems = 150, icon = "Gem" },
-		{ key = "Gems2", id = 0, robux = 199, name = "800 Gems", gems = 800, icon = "GemPile", tag = "+30%" },
-		{ key = "Gems3", id = 0, robux = 499, name = "2.5K Gems", gems = 2500, icon = "GemChest", tag = "BEST" },
-		{ key = "Donate1", id = 0, robux = 25, name = "Tip 25", donate = true, icon = "Heart" },
-		{ key = "Donate2", id = 0, robux = 100, name = "Tip 100", donate = true, icon = "Heart" },
-		{ key = "Donate3", id = 0, robux = 500, name = "Tip 500", donate = true, icon = "Heart" },
-	},
+		{ key = "CoinPack1", id = 0, robux = 49, name = "Handful of Coins", coins = 1000, icon = "CoinFew" },
+		{ key = "CoinPack2", id = 0, robux = 149, name = "Stacks of Coins", coins = 4000, icon = "CoinStack", tag = "Good Value" },
+		{ key = "CoinPack3", id = 0, robux = 349, name = "Bag of Coins", coins = 12000, icon = "CoinBag", tag = "Great Value" },
+		{ key = "CoinPack4", id = 0, robux = 749, name = "Chest of Coins", coins = 36000, icon = "CoinChest", tag = "Most Value" },
+		{ key = "CoinPack5", id = 0, robux = 1499, name = "Royal Treasure", coins = 120000, icon = "CoinKing", tag = "Best Deal", main = true },
+		{ key = "GemPack1", id = 0, robux = 49, name = "Few Gems", gems = 150, icon = "GemFew" },
+		{ key = "GemPack2", id = 0, robux = 149, name = "Pile of Gems", gems = 500, icon = "GemStack", tag = "Good Value" },
+		{ key = "GemPack3", id = 0, robux = 399, name = "Bag of Gems", gems = 1500, icon = "GemBag", tag = "Great Value" },
+		{ key = "GemPack4", id = 0, robux = 899, name = "Chest of Gems", gems = 4000, icon = "GemChestOpen", tag = "Most Value" },
+		{ key = "GemPack5", id = 0, robux = 1799, name = "Crystal Crown", gems = 10000, icon = "GemKing", tag = "Best Deal", main = true },
+		{ key = "BoostCoins", id = 0, robux = 69, name = "Gold Rush", boosts = { "coins" }, time = 3600, text = "2x coins, 1 hour", icon = "BoostCoins" },
+		{ key = "BoostLuck", id = 0, robux = 79, name = "Lucky Hour", boosts = { "luck" }, time = 3600, text = "2x luck, 1 hour", icon = "BoostLuck" },
+		{ key = "BoostPower", id = 0, robux = 99, name = "Power Hour", boosts = { "damage", "speed" }, time = 3600, text = "2x damage + fast", icon = "BoostPower" },
+		{ key = "BoostParty", id = 0, robux = 249, name = "Boost Party", boosts = { "coins", "luck", "damage", "speed" }, time = 7200, text = "All boosts, 2 hours", icon = "BoostParty", tag = "Best Deal" },
+	} :: { { key: string, id: number, robux: number, name: string, icon: string, tag: string?, text: string?, main: boolean?, gems: number?, coins: number?, boosts: { string }?, time: number? } },
 	Gifts = {
 		{ min = 1, coins = 20, gems = 0 }, { min = 3, coins = 60, gems = 5 }, { min = 5, coins = 0, gems = 12 },
 		{ min = 10, coins = 200, gems = 15 }, { min = 15, boost = "coins", gems = 10 }, { min = 25, boost = "luck", gems = 40 },

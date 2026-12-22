@@ -86,7 +86,7 @@ class Slab(Raw):
     """polygon laid onto a sculpture like a thick sticker (eyes, pupils, brows, nostrils)"""
     ink=0
     def add(s,sc,c,ux,uy,n,poly,lift,col,skirt=.1,clear=0):
-        s.sc=sc; bv=lowbvh(sc); poly=np.array(poly,float); ar=np.sum(poly[:,0]*np.roll(poly[:,1],-1)-np.roll(poly[:,0],-1)*poly[:,1]); poly=poly if ar>0 else poly[::-1]
+        s.sc=sc; s.own=getattr(s,'own',[]); bv=lowbvh(sc); poly=np.array(poly,float); ar=np.sum(poly[:,0]*np.roll(poly[:,1],-1)-np.roll(poly[:,0],-1)*poly[:,1]); poly=poly if ar>0 else poly[::-1]
         from mathutils.geometry import tessellate_polygon
         T=[poly[list(t)] for t in tessellate_polygon([[Vector((x,y,0)) for x,y in poly]])]
         while True:
@@ -102,7 +102,7 @@ class Slab(Raw):
         def put(tr,ref,sh):
             x=np.cross(tr[1]-tr[0],tr[2]-tr[0])
             if np.linalg.norm(x)<1e-9: return
-            o=len(s.V); s.V+=list(tr if x@ref>0 else tr[::-1]); s.T.append((o,o+1,o+2)); s.K.append(np.clip(hexc(col)*sh,0,1))
+            o=len(s.V); s.V+=list(tr if x@ref>0 else tr[::-1]); s.T.append((o,o+1,o+2)); s.own.append(sc); s.K.append(np.clip(hexc(col)*sh,0,1))
         for t in T: put([pr(q,lift) for q in t],n,1)
         for a,b in zip(poly,np.roll(poly,-1,0)):
             m=max(1,int(np.ceil(np.linalg.norm(b-a)/.13))); e=b-a; out=ux*e[1]-uy*e[0]

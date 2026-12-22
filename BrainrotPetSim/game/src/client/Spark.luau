@@ -11,6 +11,16 @@ local function body(d: number, x: number, y: number): (number, number)
 	local rim = clamp((d + 0.09) / 0.05, 0, 1)
 	return edge(d), clamp(0.93 - 0.16 * (x + y) - 0.3 * rim, 0, 1)
 end
+-- a flat plate with a raised square stud in cx, cy (r: half of its side)
+local function plate(d: number, x: number, y: number, cx: number, cy: number, r: number): (number, number)
+	if r == 0 then return body(d, x, y) end -- no stud on thin shapes
+	local a, l = edge(d), if d > -0.08 then 0.7 else 0.86
+	local s = math.max(abs(x - cx), abs(y - cy))
+	if s < r then
+		l = if s > r - 0.05 and x + y < cx + cy then 1 else 0.98
+	elseif math.max(abs(x - cx - 0.05), abs(y - cy - 0.06)) < r + 0.015 then l = 0.58 end -- its shadow
+	return a, l
+end
 -- every picture: point (-1..1, y down) -> how solid it is, how light it is
 M.shapes = {
 	glint = function(x: number, y: number): (number, number) -- four rays and a bright heart
@@ -57,6 +67,65 @@ M.shapes = {
 		local d = if abs(u) > 0.86 then 1 else abs(v) - 0.44 * clamp(1 - (u / 0.86) ^ 2, 0, 1) ^ 0.75
 		local a, l = body(d, x, y)
 		return a, l * (if abs(v) < 0.035 and u < 0.45 then 0.8 else 1)
+	end,
+	-- cartoon shapes (stars and gems carry a square stud) for what flies around the mutated pets
+	p_star = function(x: number, y: number): (number, number)
+		local a = (atan2(x, -y) / (2 * math.pi) * 5 + 0.5) % 1 - 0.5
+		local r, h = len(x, y), abs(a) * 2 * math.pi / 5
+		return plate(r * sin(h + 0.62) / sin(0.62) - 0.92, x, y, 0, 0.02, 0.2)
+	end,
+	p_shard = function(x: number, y: number): (number, number) -- a splinter: a long triangle, one half in the shade
+		local d = math.max(y * 1 - 0.62, abs(x + (y + 0.8) * 0.12) * 0.93 + (-y) * 0.36 - 0.34 + (if x > 0 then 0.06 else 0))
+		return edge(d), if x > -(y + 0.8) * 0.12 + 0.04 then 0.8 else 1
+	end,
+	p_gem = function(x: number, y: number): (number, number)
+		local d = math.max((abs(x) + abs(y)) * 0.707 - 0.6, abs(x) - 0.66, abs(y) - 0.8)
+		return plate(d, x, y, 0, 0, 0.22)
+	end,
+	p_flake = function(x: number, y: number): (number, number) -- a snowflake of blocks
+		local a, b = math.max(abs(x), abs(y)), math.min(abs(x), abs(y))
+		local u, v = abs(x + y) * 0.707, abs(x - y) * 0.707
+		local p, q = math.max(u, v), math.min(u, v)
+		local d = math.min(math.max(b - 0.11, a - 0.86), math.max(b - 0.27, abs(a - 0.58) - 0.09), math.max(q - 0.1, p - 0.62), a - 0.3)
+		return plate(d, x, y, 0, 0, 0)
+	end,
+	p_drop = function(x: number, y: number): (number, number)
+		local h = clamp((y + 0.9) / 1.15, 0, 1)
+		return plate(if y < 0.25 then abs(x) - 0.6 * h ^ 1.1 else len(x, y - 0.25) - 0.6, x, y, 0, 0.25, 0)
+	end,
+	p_bubble = function(x: number, y: number): (number, number)
+		local d = len(x, y) - 0.76
+		local a, l = plate(d, x, y, 0, 0, 0)
+		return a * (if d < -0.13 and math.max(abs(x), abs(y)) > 0.24 then 0.55 else 1), l
+	end,
+	p_flame = function(x: number, y: number): (number, number)
+		local k = clamp((y + 0.92) / 1.2, 0, 1)
+		local mid = 0.2 * sin((y + 0.9) * 2.6) * (1 - k)
+		return plate(if y < 0.28 then abs(x - mid) - 0.6 * k ^ 0.85 else len(x, y - 0.28) - 0.6, x, y, 0, 0.3, 0)
+	end,
+	p_bolt = function(x: number, y: number): (number, number)
+		local d = 1e9 -- two slanted bars that overlap in the middle
+		for _, s in { -1, 1 } do
+			local px, py = x * s, y * s
+			d = math.min(d, math.max(abs(px + 0.46 * py - 0.14) - 0.24, -py - 0.12, py - 0.92, (px * 0.9 + py * 0.42) - 0.42))
+		end
+		return plate(d, x, y, 0, 0, 0)
+	end,
+	p_heart = function(x: number, y: number): (number, number)
+		local a = abs(x)
+		local d = if y < -0.16 then len(a - 0.38, y + 0.16) - 0.44 else math.max((a * 0.8 + y * 0.6) - 0.52, a - 0.82)
+		return plate(d, x, y, 0, -0.06, 0)
+	end,
+	p_feather = function(x: number, y: number): (number, number)
+		local u, v = (x + y) * 0.707, (y - x) * 0.707
+		local d = if abs(u) > 0.95 then 1 else abs(v) - 0.42 * clamp(1 - (u / 0.95) ^ 2, 0, 1) ^ 0.6
+		d = math.max(d, 0.07 - abs(u - v * 0.7 - 0.45) - (if v > 0 then 0 else 1)) -- a notch in the blade
+		local a, l = plate(d, u, v, -0.05, 0, 0)
+		return a, l * (if abs(v) < 0.03 and abs(u + 0.05) > 0.17 then 0.8 else 1)
+	end,
+	halo = function(x: number, y: number): (number, number) -- soft light behind a glowing pet
+		local k = clamp(1 - len(x, y), 0, 1)
+		return k * k * (3 - 2 * k), 1
 	end,
 	flake = function(x: number, y: number): (number, number)
 		local r = len(x, y)

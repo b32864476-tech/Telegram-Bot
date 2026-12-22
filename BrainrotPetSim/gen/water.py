@@ -35,6 +35,16 @@ S={
               sheet([[(-.18+.1*math.cos(a),-.2+.16*math.sin(a)) for a in np.linspace(0,2*math.pi,11)[:-1]]],W,'z',.1)]}
 puff=unary_union([Point(x,y).buffer(r,quad_segs=5) for x,y,r in((0,0,.62),(-.62,-.12,.44),(.64,-.1,.46),(-.3,.38,.44),(.36,.36,.42),(0,-.34,.5))]); sh=unary_union([Point(x,y).buffer(r,quad_segs=4) for x,y,r in((-.42,-.3,.3),(.1,-.44,.3),(.56,-.26,.26))]).intersection(puff.buffer(-.1))
 S['WaterPuff']=[sheet([list(puff.exterior.coords)[:-1]],W,'z')]+[sheet([list(g.exterior.coords)[:-1]],B,'z',.1) for g in getattr(sh,'geoms',[sh])]
+# wind like in a cartoon: strokes of a brush, thick near the front, a long sharp tail, thin hairs beside them (limits of each: 1.2 wide, 10 high)
+def brush(P,w,f=.36,n=34):
+    """P: points of the way, w: greatest half width, f: where it is thickest"""
+    P=np.array(P,float); u=np.linspace(0,1,len(P)); v=np.linspace(0,1,n); c=np.stack([np.interp(v,u,P[:,0]),np.interp(v,u,P[:,1])],1)
+    for _ in range(12): c[1:-1]=(c[:-2]+2*c[1:-1]+c[2:])/4
+    k=np.where(v<f,np.sin(v/f*math.pi/2)**1.25,np.maximum(np.cos((v-f)/(1-f)*math.pi/2),0)**1.35)*(1+.1*np.sin(v*17))
+    return sheet(ribbon([tuple(q) for q in c],np.maximum(k,0)*w+.004),W,'z',t=.05)
+S['GustA']=[brush([(-.35,5),(.12,2.6),(.3,0),(.05,-2.4),(-.3,-5)],.42),brush([(.62,3.4),(.86,1.4),(.8,-1),(.55,-3)],.11,.5),brush([(-.42,2.2),(-.3,.2),(-.42,-1.9)],.075,.5)]
+S['GustB']=[brush([(.2,5),(-.25,3),(-.4,.6),(-.05,-2),(.45,-5)],.31,.45),brush([(.32,1.8),(.2,-.4),(.5,-3.2)],.1,.4)]
+S['GustC']=[brush([(0,5),(.2,3.4),(.12,1.6),(-.05,.4)],.24,.4),brush([(-.12,.1),(-.3,-1.6),(-.22,-3.4),(.05,-5)],.34,.4),brush([(.5,1.2),(.42,-.6),(.52,-2.2)],.08,.5)]
 import sys
 def rivers():
     """void and cloud worlds have no sea: plates of water between the lands and the places where the rivers fall over the edge (first world, Roblox x,z)"""

@@ -8,6 +8,7 @@ local World, Pets = require(script.Parent.World), require(script.Parent.Pets)
 local Fx, Vfx, Mob, Chest = require(script.Parent.Fx), require(script.Parent.Vfx), require(script.Parent.Mob), require(script.Parent.Chest)
 local Travel, Hatch, Puppet, Mesh, Block = require(script.Parent.Travel), require(script.Parent.Hatch), require(script.Parent.Puppet), require(script.Parent.Mesh), require(script.Parent.Block)
 local Kit = require(script.Parent.ui.Kit)
+local Acts = require(script.Parent.BossActs)
 local M = {}
 M.gui = nil :: Frame?
 M.now = os.time :: () -> number -- the clock of the server
@@ -40,11 +41,11 @@ local function crowd(b: any, foot: Vector3): (number, number) -> number
 		return n + Block.between(foot + V(0, 4, 0), foot + V(sin(a) * far, 4, cos(a) * far), b)
 	end
 end
-local function loud(at: Vector3): number return clamp(1.25 - (workspace.CurrentCamera.CFrame.Position - at).Magnitude / 260, 0, 1) end
+local function loud(at: Vector3): number return clamp(1.25 - (workspace.CurrentCamera.CFrame.Position - at).Magnitude / 260, 0.35, 1) end -- a boss is heard in its whole world
 -- name and clock above the boss
 local function plate(b: any, at: Vector3)
 	local g = Instance.new("BillboardGui")
-	g.Name, g.Size, g.AlwaysOnTop, g.LightInfluence, g.MaxDistance, g.StudsOffsetWorldSpace = "BossName", UDim2.fromScale(34, 9), true, 0, 900, Vector3.zero
+	g.Name, g.Size, g.AlwaysOnTop, g.LightInfluence, g.MaxDistance, g.StudsOffsetWorldSpace = "BossName", UDim2.fromScale(34, 12), true, 0, 900, Vector3.zero
 	local a = Instance.new("Attachment")
 	a.Name = "BossName"
 	a.Parent = workspace.Terrain
@@ -55,13 +56,15 @@ local function plate(b: any, at: Vector3)
 		pcall(function() l.UIStroke.StrokeSizingMode = (Enum :: any).StrokeSizingMode.ScaledSize; l.UIStroke.Thickness = 0.1 end)
 		return l
 	end
-	line(string.upper(b.foe.title), 0, 0.56, Color3.fromHex(b.foe.light):Lerp(WHITE, 0.25))
-	local clock = line("BOSS", 0.58, 0.36, WHITE)
+	line(string.upper(b.foe.title), 0, 0.42, Color3.fromHex(b.foe.light):Lerp(WHITE, 0.25))
+	local clock = line("BOSS", 0.44, 0.27, WHITE)
+	local first = line("", 0.73, 0.25, Color3.fromRGB(255, 226, 60)) -- who gets the loot if it ends now
 	b.sign = { g = g, a = a }
 	task.spawn(function()
 		while b.alive and b.parts and g.Parent do
 			local left = b.till - M.now()
 			clock.Text = if left > 0 then "BOSS   " .. L.clock(left) else "BOSS   ENRAGED"
+			first.Text = if b.top1 then "TOP DAMAGE: " .. b.top1 else ""
 			task.wait(0.5)
 		end
 		g:Destroy()
@@ -90,11 +93,12 @@ function M.arrive(b: any, quick: boolean)
 			Fx.sound("notice", 0.6, 0.6 * v)
 			task.wait(0.45)
 		end
-		Fx.sound("pass", 1.2, v)
+		Fx.sound("pass", 1.2, 1.3 * v); Fx.sound("tear", 0.7, 0.3 * v) -- it cuts through the air
 		Fx.run(0.55, function(k) put(260 * (1 - k * k), 1, (1 - k) * 2) end)
 		put(0, 1, 0)
 		Vfx.blast(foot, color, 1.1, false)
-		Fx.sound("boom", 0.7, 1.2 * v); Fx.sound("stones", 0.85, v); Fx.sound("thunder", 1, 0.8 * v)
+		Fx.sound("boom", 0.7, 1.2 * v); Fx.sound("stones", 0.85, v); Fx.sound("smash", 0.6, v); Fx.sound("thunder", 1, 0.8 * v)
+		task.delay(0.55, function() Fx.sound(Acts.roar(World.id), 1, 1.3 * v) end) -- the first roar
 		Fx.shake(1.2 * v)
 		local c = Travel.broken(foot, color, 3)
 		c.set(1, 1)
@@ -152,6 +156,7 @@ function M.death(b: any, mine: boolean, prize: any?)
 	local hum, stopHum = Fx.loop("hum")
 	Fx.sound("thunder", 0.8, 0.8 * v)
 	Fx.sound("rumble", 0.7, v)
+	Fx.sound(Acts.roar(World.id), 0.8, 1.2 * v)
 	-- 1. the last roar, 2. light bursts out of it and lifts it up
 	local start, bolt = os.clock(), 0
 	local wild: { [string]: CFrame } = {}
@@ -245,12 +250,12 @@ end
 function M.pet(foot: Vector3, side: Vector3, prize: any, fov0: number)
 	local cam, gui = workspace.CurrentCamera, M.gui :: Frame
 	local def = L.pet(prize.pet)
-	local color = Theme.Rarity[def.rarity]
+	local color = Theme.Glow[def.rarity] or Theme.Rarity[def.rarity]
 	local folder = Instance.new("Folder")
 	folder.Name, folder.Parent = "Prize", workspace
-	local m = Mesh.get("Pets", prize.pet)
+	local m = Mesh.get("Pets", if prize.mut then prize.pet .. "#" .. prize.mut else prize.pet)
 	local fit = if m then math.min(1.7, 7 / m.size.Y, 11 / m.size.X) else 1.5
-	local rig = Puppet.new("Pets", prize.pet, fit, folder)
+	local rig = Puppet.new("Pets", prize.pet, fit, folder, 1, prize.mut)
 	local dir = (side * V(1, 0, 1)).Unit
 	local face = math.atan2(-dir.X, -dir.Z)
 	local at = foot + V(0, 2.2, 0)
@@ -277,7 +282,7 @@ function M.pet(foot: Vector3, side: Vector3, prize: any, fov0: number)
 			Fx.sound("rare"); Fx.sound("boom", 1.5, 0.7)
 			Fx.shake(0.7)
 			Fx.burst(at + V(0, 2, 0), color, 60, 36, 2); Fx.burst(at + V(0, 2, 0), WHITE, 24, 26, 1.6, "star")
-			card = Hatch.card(gui, { id = prize.pet, new = prize.new }, 1, 1)
+			card = Hatch.card(gui, { id = prize.pet, new = prize.new, mut = prize.mut, size = prize.size }, 1, 1)
 		end
 		local j = clamp((t - 0.85) / 0.7, 0, 1)
 		local gone = smooth((t - 3.95) / 0.45)

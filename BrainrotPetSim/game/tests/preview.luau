@@ -14,7 +14,7 @@ s.gifts = { ["1"] = true, ["2"] = true }
 s.passes = { Triple = true }
 local n = 0
 local function add(id, k, tier) for _ = 1, k do n += 1; L.give(s, id, string.format("u%03d", n), tier) end end
-add("CapybarelloTosterino", 6); add("GattinoCactusini", 4); add("PinguinoGelatoni", 3); add("ScorpionoEspressono", 5); add("LupoMotorupo", 2); add("CapybarelloTosterino", 1, 2); add("GattinoCactusini", 1, 3); add("MurenaTrombonena", 1); add("RagnoLampadagno", 1); add("RinoceroTamburo", 1); add("MammutoAspirauto", 1); add("GorilloFrigorillo", 1); add("PipistrelloOmbrellello", 1)
+add("CapybarelloTosterino", 6); s.pets[1].mut, s.pets[1].size = "Ruby", "Large"; s.pets[2].mut = "Galaxy"; s.pets[3].mut, s.pets[3].size = "Magma", "Huge"; s.pets[4].size = "Big"; add("GattinoCactusini", 1); add("GattinoCactusini", 4); add("PinguinoGelatoni", 3); add("ScorpionoEspressono", 5); add("LupoMotorupo", 2); add("CapybarelloTosterino", 1, 2); add("GattinoCactusini", 1, 3); add("MurenaTrombonena", 1); add("RagnoLampadagno", 1); add("RinoceroTamburo", 1); add("MammutoAspirauto", 1); add("GorilloFrigorillo", 1); add("PipistrelloOmbrellello", 1)
 L.best(s)
 s.pets[2].lock = true
 local boards = { Coins = {}, Power = {}, Rebirths = {}, Donated = {} }
@@ -31,9 +31,9 @@ local function val(v)
 	if t == "EnumItem" then return v.Name end
 	return v
 end
-local KEYS = { "Position", "Size", "AnchorPoint", "BackgroundColor3", "BackgroundTransparency", "ZIndex", "LayoutOrder", "Visible", "Rotation", "ImageTransparency", "ImageColor3", "ClipsDescendants", "Text", "TextSize", "TextColor3", "TextXAlignment", "TextYAlignment", "TextWrapped", "AutomaticSize", "PlaceholderText", "CornerRadius", "Thickness", "Transparency", "Color", "ApplyStrokeMode", "Padding", "FillDirection", "HorizontalAlignment", "VerticalAlignment", "CellSize", "CellPadding", "PaddingLeft", "PaddingTop", "PaddingRight", "PaddingBottom", "ImageColor3" }
+local KEYS = { "CanvasPosition", "Position", "Size", "AnchorPoint", "BackgroundColor3", "BackgroundTransparency", "ZIndex", "LayoutOrder", "Visible", "Rotation", "ImageTransparency", "ImageColor3", "ClipsDescendants", "Text", "TextSize", "TextColor3", "TextXAlignment", "TextYAlignment", "TextWrapped", "AutomaticSize", "PlaceholderText", "CornerRadius", "Thickness", "Transparency", "Color", "ApplyStrokeMode", "Padding", "FillDirection", "HorizontalAlignment", "VerticalAlignment", "CellSize", "CellPadding", "PaddingLeft", "PaddingTop", "PaddingRight", "PaddingBottom", "ImageColor3" }
 local function dump(o)
-	local r: any = { c = o.ClassName, n = o.Name, k = {}, icon = o:GetAttribute("Icon"), studs = o:GetAttribute("Studs"), shadow = o:GetAttribute("Shadow") }
+	local r: any = { c = o.ClassName, n = o.Name, k = {}, icon = o:GetAttribute("Icon"), round = o:GetAttribute("Round"), studs = o:GetAttribute("Studs"), shadow = o:GetAttribute("Shadow") }
 	for _, k in KEYS do
 		local ok, v = pcall(function() return o[k] end)
 		if ok and v ~= nil then r[k] = val(v) end
@@ -44,9 +44,11 @@ end
 local out: any = { hud = dump(Hud.build(ctx).root) }
 for name in Windows do
 	if name ~= "petCard" then
-		for _, tab in if name == "Shop" then { "Boosts", "Passes", "Gems", "Support" } else { "" } do
-			ctx.ui = { shop = tab, egg = "W1E1", code = if name == "Codes" then "RELEASE" else nil, world = 1, pet = "u018" }
-			out[name .. tab] = dump(Windows[name](ctx).root)
+		for _, tab in if name == "Shop" then { "Top", "Coins", "Gems", "Passes", "Boosts" } else { "" } do
+			ctx.ui = { egg = "W1E1", code = if name == "Codes" then "RELEASE" else nil, world = 1, pet = "u018" }
+			local w = Windows[name](ctx)
+			if w.scroll then w.scroll.CanvasPosition = roblox.Vector2.new(0, math.min(w.sections[tab] or 0, w.scroll.CanvasSize.Y.Offset - 440)) end
+			out[name .. tab] = dump(w.root)
 		end
 	end
 end
@@ -59,7 +61,7 @@ do -- signs of the map; in the game their letters fit by themselves, here the si
 	local new = E.load("src/client/ui/Kit").new
 	local all = new("Frame", { Size = roblox.UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
 	local y = 30
-	for i, x in { { G.egg(new("Frame", {}), "Stud Meadow Egg", "100", "Volpino Lampadino", R.Legendary), 680, 256 }, { G.pet(new("Frame", {}), "Cagnolino Burritolo", "Epic", "+23% better egg luck in Stud Island"), 600, 200 }, { new("Frame", {}), 480, 138 } } do
+	for i, x in { { G.egg(new("Frame", {}), "Stud Meadow Egg", "100", "Volpino Lampadino", "Legendary"), 680, 256 }, { G.pet(new("Frame", {}), "Cagnolino Burritolo", "Epic", "+23% better egg luck in Stud Island"), 600, 200 }, { new("Frame", {}), 480, 138 } } do
 		local f = new("Frame", { Name = "Sign", BackgroundTransparency = 1, Size = roblox.UDim2.fromOffset(x[2], x[3]), Position = roblox.UDim2.fromOffset(460, y), Parent = all })
 		if i == 3 then G.price({ f = f, w = 480, h = 138 }, 10, 10, 460, 118, "6.3K") else for _, c in x[1]:GetChildren() do c.Parent = f end end
 		y += x[3] + 24
@@ -86,8 +88,7 @@ end
 do
 	local x = E.load("src/client/ui/Loading").build()
 	E.load("src/client/ui/Kit").fill(x.bar, 0.64); x.bar.Label.Text = "64%"
-	x.view.Parent = x.root; x.view.Size = roblox.UDim2.fromScale(0.25, 0.25); x.view.Position = roblox.UDim2.fromScale(0.375, 0.375); x.score.UIScale.Scale = 1; x.hint.UIScale.Scale = 1
-	x.logo:SetAttribute("Logo", true)
+	x.view.Parent = x.root; x.view.Size = roblox.UDim2.fromScale(1 / 1.2, 1 / 1.2); x.view.Position = roblox.UDim2.fromScale(0.1 / 1.2, 0.1 / 1.2)
 	out.Loading = dump(x.root)
 end
 -- the wheel pictures as raw dots for tests/shot.js

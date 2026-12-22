@@ -167,7 +167,18 @@ say("tap breaks a pile:", fight(first))
 E.go(1.5)
 server("Hello")
 say("coins", state.coins, "tutorial step", state.tutorial)
-do local q = gui.Hud:FindFirstChild("Quest", true); if state.tutorial ~= 1 or (q and q.Visible) then E.errors["TEST: the tutorial goes on after the first egg"] = 1 end end
+do -- second lesson: beat an enemy
+	local q = gui.Hud:FindFirstChild("Quest", true)
+	if state.tutorial ~= 1 or not (q and q.Visible) then E.errors["TEST: no lesson about enemies after the first egg"] = 1 end
+	local best, far = nil, math.huge
+	for _, x in M.World.breaks do if x.foe and not x.boss and x.alive and x.zone == 1 and (x.cf.Position - hrp.Position).Magnitude < far then best, far = x, (x.cf.Position - hrp.Position).Magnitude end end
+	local t0, gems = E.now, state.gems
+	cam.CFrame = CF(best.cf.Position + V(20, 20, 20))
+	local won = fight(best, 60)
+	say("first enemy beaten:", won, "seconds", math.floor((E.now - t0) * 10) / 10)
+	E.go(2.5); server("Hello")
+	if state.tutorial ~= 2 or q.Visible or state.gems < gems + 25 then E.errors["TEST: the tutorial does not end after the first enemy"] = 1 end
+end
 assert(state.coins > 0, "no coins")
 -- 3. every window opens and draws
 local menu = gui.Hud:GetDescendants()
@@ -296,12 +307,12 @@ if part("solid") then
 	if bad / math.max(all, 1) > 0.08 or late > tries * 0.1 then E.errors["TEST: pets go through solid things"] = 1 end
 end
 -- 4d. every animal: all its attacks and its own end, nothing stays behind. Then a boss: it lands, the pets beat it, the film runs, the pet is mine
-if part("foes") then
+if part("foes") or process.env.PART == "acts" then
 	local Mob, Foes, Mesh = E.module(folder.Mob), E.module(root.StarterPlayer.StarterPlayerScripts.Game.Shared.Foes), E.module(folder.Mesh)
 	local at = me.Character.HumanoidRootPart.CFrame * roblox.CFrame.new(0, 0, -40)
 	local foe0, kinds, shown = Mob.foe, 0, {}
 	Mob.foe = function() return { pos = at.Position + V(6, 0, 8), push = V(0, 0, 0), hop = 0 } end
-	for name, k in Foes.Kinds do
+	for name, k in if process.env.PART == "acts" then {} else Foes.Kinds do
 		local m = Mesh.get("Props", name)
 		if not m then E.errors["TEST: no model " .. name] = 1 continue end
 		for n in k.j do
@@ -353,6 +364,31 @@ if part("foes") then
 		say("boss", b.foe.title, "zone", b.zone, "ground under it", ground and math.floor((b.cf.Position.Y - ground) * 10) / 10)
 		if not ground or math.abs(b.cf.Position.Y - ground) > 1 then E.errors["TEST: the boss hangs in the air"] = 1 end
 		go(b.cf.Position + V(24, 4, 0), 1)
+		if process.env.PART == "acts" then
+		-- every big attack: the player who stands there is caught, nothing stays behind, the boss is home again
+		local Acts, Pets, hum = E.module(folder.BossActs), M.Pets, me.Character.Humanoid
+		C.BossActs.range = 0 -- the server is quiet meanwhile
+		E.go(7)
+		local speed = hum.WalkSpeed
+		for _, kind in string.split(process.env.ACTS, ",") do
+			go(b.cf.Position + V(18, 4, 0), 0.5)
+			Pets.target = b
+			Pets.dizzy[me] = 0
+			local n0, stunned, moved = #cam:GetChildren(), false, 0
+			E.task.spawn(Acts.play, b, kind, me, 7)
+			E.go(9.5, 1 / 20, function()
+				cam.CFrame = CF(b.cf.Position + V(40, 30, 40))
+				stunned = stunned or (Pets.dizzy[me] or 0) > E.now
+				if b.shift then moved = math.max(moved, b.shift.Magnitude) end
+				me.Character:PivotTo(CF(b.cf.Position + V(18, 4, 0)))
+				return false
+			end)
+			Pets.target = nil
+			say("boss act", kind, "caught", stunned, "moved", math.floor(moved), "left", #cam:GetChildren() - n0, "speed", hum.WalkSpeed)
+			if (kind ~= "Roar" and not stunned) or b.busy or b.shift or b.move or #cam:GetChildren() > n0 or math.abs(hum.WalkSpeed - speed) > 0.1 then E.errors["TEST: boss act " .. kind] = 1 end
+		end
+		print("ERRORS", problems()) process.exit(if next(E.errors) then 1 else 0)
+		end
 		local film, back = false, cam.CameraType
 		local got = {}
 		local link = S("ReplicatedStorage").Net.Push.OnClientEvent:Connect(function(n, a, c, g, pet) if n == "Reward" and a == i then got = { c, g, pet } end end)

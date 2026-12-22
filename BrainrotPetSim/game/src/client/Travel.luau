@@ -1,16 +1,18 @@
 --!strict
 -- Trips between worlds. The camera backs far away, the player takes the stance of a fighter and gathers power, the ground breaks around
 -- the feet and shakes. Then the body snaps straight and is gone upwards almost at once, torn air behind it, and the shaking camera hardly keeps up. Black screen while the next world is being built. There the player has just hit
--- the ground, stands up, and the crack under the feet heals slowly.
+-- the ground, stands up, and the broken ground heals slowly.
 local RunS, Players = game:GetService("RunService"), game:GetService("Players")
 local Shared = script.Parent.Parent.Shared
 local Fx = require(script.Parent.Fx)
 local Kit = require(script.Parent.ui.Kit)
 local Body = require(script.Parent.Body)
 local Vfx, Mesh = require(script.Parent.Vfx), require(script.Parent.Mesh)
+local Soil = require(script.Parent.Soil)
 local Theme = require(Shared.Theme)
 local Places = require(Shared.Places)
 local BODY = require(Shared.Config).BodyScale
+local World = require(script.Parent.World)
 local FEET = 3 * BODY -- from the middle of the player down to the ground
 local T = {}
 T.busy = false
@@ -40,6 +42,7 @@ local function part(size: Vector3, color: Color3, neon: boolean?, shape: Enum.Pa
 	return p
 end
 -- a cube with the square studs of the game: 1 or 2 x 2 on every side
+local function min3(s: Vector3): number return math.min(s.X, s.Y, s.Z) end
 local function cube(n: number, size: Vector3, color: Color3): BasePart
 	local m = Mesh.get("Props", "Cube" .. n)
 	if not m then return part(size, color) end
@@ -48,76 +51,46 @@ local function cube(n: number, size: Vector3, color: Color3): BasePart
 	return p
 end
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
-local sin, cos, pi, floor, max, min = math.sin, math.cos, math.pi, math.floor, math.max, math.min
-local function dice(a: number, b: number): number return sin(a * 12.9898 + b * 78.233) * 43758.5453 % 1 end
 local ray = RaycastParams.new()
 ray.FilterType = Enum.RaycastFilterType.Include
-local function floorAt(p: Vector3, y: number): (number, BasePart?)
-	local w = workspace:FindFirstChild("World")
-	if not w then return y end
-	ray.FilterDescendantsInstances = { w }
-	local r = workspace:Raycast(V(p.X, y + 5, p.Z), V(0, -12, 0), ray)
-	return if r then r.Position.Y else y, r and r.Instance
-end
-
--- everything that breaks out of the ground has the colour of the floor the player stands on
-local function soil(foot: Vector3): Color3
-	local _, under = floorAt(foot, foot.Y)
-	if under and under.Name == "Sand" then return under.Color end
-	local best = nil :: Color3?
-	for w, o in Places.Offset do
-		for _, d in { V(0, 0, 0), V(4, 0, 0), V(-4, 0, 0), V(0, 0, 4), V(0, 0, -4), V(12, 0, 0), V(-12, 0, 0), V(0, 0, 12), V(0, 0, -12) } do
-			best = best or Mesh.floorColor(w, foot - o + d)
-		end
+-- a piece of whatever lies at this place: a cube of the ground with the same colour, picture and material, or a drop of the water
+local function piece(l: Soil.Look, n: number, size: Vector3): BasePart
+	if l.kind ~= "water" then
+		local p = cube(n, size, l.color)
+		if l.neon then p.Material = Enum.Material.Neon end
+		return p
 	end
-	return best or C(150, 146, 158)
+	local s = min3(size)
+	local p = part(V(s, s, s), l.color, l.neon, Enum.PartType.Ball)
+	p.Transparency = l.clear
+	return p
 end
+local sin, cos, pi, floor, max, min = math.sin, math.cos, math.pi, math.floor, math.max, math.min
+local function dice(a: number, b: number): number return sin(a * 12.9898 + b * 78.233) * 43758.5453 % 1 end
+local function floorAt(p: Vector3, y: number): number return Soil.height(p, y, 7) or y end
 
--- ---------- the broken ground: black cracks run out from the feet over the floor of the world, plates of it stand up around them
-type Arm = { p: BasePart, size: Vector3, off: Vector3, cf: CFrame, far: number, late: number }
-type Crack = { set: (number, number, number?) -> (), box: Folder }
+-- ---------- the broken ground: plates of the floor stand up around the feet
+type Crack = { set: (number, number, number?) -> (), box: Folder, plan: any }
 local function crack(foot: Vector3, color: Color3, seed: number): Crack
 	local home = folder
 	folder = Instance.new("Folder")
 	folder.Name, folder.Parent = "Crack", workspace
 	local box = folder
-	-- ten black arms (gen/crack.py). Each one lies on the slope of the ground under it and ends where the ground breaks off
-	local arms: { Arm } = {}
-	local model = Mesh.get("Props", "Crack")
-	local yaw = seed * 1.3
-	for i, it in if model then model.items else {} do
-		if Fx.low and i % 2 == 0 then continue end
-		local mid = A(0, yaw, 0) * V(it.offset.X, 0, it.offset.Z)
-		local dir = mid.Unit
-		local n, sum, far = 0, 0, 0
-		local hs = {}
-		for r = 3, 24, 3 do
-			local h = (floorAt(foot + dir * r, foot.Y)) - foot.Y
-			if math.abs(h - (if n > 0 then hs[n] else 0)) > 1.3 then break end -- a step, a wall, water
-			n += 1
-			hs[n] = h
-			sum += h / r
-			far = r
-		end
-		local slope = if n > 0 then sum / n else 0
-		local up = 0
-		for k, h in hs do up = max(up, h - slope * k * 3) end
-		local p = it.part:Clone() :: BasePart
-		p.Color, p.Material, p.CastShadow, p.Transparency = Color3.new(), Enum.Material.Neon, false, 1
-		p.Parent = box
-		local cf = CF(foot + V(0, 0.2 + min(up, 0.3), 0)) * CFrame.lookAt(Vector3.zero, dir + V(0, slope, 0)) * CFrame.lookAt(Vector3.zero, dir):Inverse() * A(0, yaw, 0)
-		arms[i] = { p = p, size = it.part.Size, off = it.offset, cf = cf, far = math.clamp(far / 24, 0.12, 1), late = 0.22 * dice(i, seed) }
-	end
-	-- plates of the floor
-	local tone = soil(foot)
+	local plan = Soil.plan(foot)
+	-- plates of the floor: each one looks like the very place where it lies, and lies only where the whole of it has ground under it
 	local plates = {}
-	for ring = 1, 2 do
+	for ring = 1, if plan.ok then 2 else 0 do
 		local n = if ring == 1 then 9 else 13
 		for i = 1, n do
 			local a = (i + 0.5 * dice(i, ring)) / n * pi * 2
 			local r = ring * 2.7 + 0.8 + dice(i, ring + 2)
 			local s = V(1.9 + dice(i, 1), 0.7, 1.5 + 0.8 * dice(i, 2)) * (if ring == 1 then 1 else 1.25)
-			table.insert(plates, { p = cube(2, s, tone), cf = CF(foot + V(cos(a) * r, 0, sin(a) * r)) * A(0, -a + pi / 2, 0), t = r, lean = 0.35 + 0.3 * dice(i, 8), up = 0.1 + 0.5 * dice(i, 9) })
+			local out = V(cos(a), 0, sin(a))
+			local at = foot + out * r
+			local l = Soil.at(at, foot.Y)
+			local edge, under = Soil.height(at + out * 1.1, foot.Y)
+			if not l or l.kind == "water" or math.abs(l.y - foot.Y) > 1.3 or not edge or math.abs(edge - l.y) > 0.8 or under and under.Name == "Sand" then continue end
+			table.insert(plates, { p = piece(l, 2, s), cf = CF(V(at.X, l.y, at.Z)) * A(0, -a + pi / 2, 0), t = r, lean = 0.35 + 0.3 * dice(i, 8), up = 0.1 + 0.5 * dice(i, 9) })
 		end
 	end
 	local lamp = part(Vector3.one, color)
@@ -125,18 +98,11 @@ local function crack(foot: Vector3, color: Color3, seed: number): Crack
 	local glow = Instance.new("PointLight")
 	glow.Color, glow.Range, glow.Brightness, glow.Shadows, glow.Parent = color, 26, 0, false, lamp
 	folder = home
-	-- open: how far the cracks have run (0..1), light: how strong they shine
+	-- open: how far the ground has broken (0..1), light: how strong they shine
 	-- gone: 0 whole .. 1 everything is see-through and has sunk into the ground
 	local function set(open: number, light: number, gone: number?)
 		local g = gone or 0
 		local far = open * 26
-		for _, a in arms do
-			local k = smooth((open * 1.22 - a.late) / 1) * a.far
-			local size = V(k, 1, k)
-			a.p.Size = V(max(a.size.X * k, 0.05), a.size.Y, max(a.size.Z * k, 0.05))
-			a.p.CFrame = CF(0, -0.5 * g, 0) * a.cf * CF(a.off * size)
-			a.p.Transparency = if k > 0.02 then g else 1
-		end
 		for _, q in plates do
 			local k = smooth((far - q.t) / 5)
 			q.p.CFrame = q.cf * CF(0, -0.5 + (0.32 + q.up) * k - 1.5 * g, 0) * A(-q.lean * k, 0, 0)
@@ -145,7 +111,26 @@ local function crack(foot: Vector3, color: Color3, seed: number): Crack
 		glow.Brightness = 3 * light * open * (1 - g)
 	end
 	set(0, 0)
-	return { set = set, box = box }
+	return { set = set, box = box, plan = plan }
+end
+
+-- small pieces that fly away from the feet: of the ground, drops of the water, or none
+local function chips(foot: Vector3, plan: any, n: number, speed: number, size: number)
+	local l: Soil.Look? = plan.water or if plan.ok then plan.here else nil
+	if not l then return end
+	Fx.chips(V(foot.X, l.y, foot.Z), l.color, n, speed, size, l)
+end
+-- a crown of drops and rings on the water
+local function splash(foot: Vector3, l: Soil.Look, n: number)
+	local at = V(foot.X, l.y + 0.1, foot.Z)
+	local foam = World.river.foam or Color3.new(1, 1, 1)
+	for i = 0, 2 do
+		local p = part(V(0.1, 1, 1), foam, false, Enum.PartType.Cylinder)
+		p.CFrame, p.Transparency = CF(at + V(0, 0.03 * i, 0)) * A(0, 0, pi / 2), 0.55
+		task.delay(0.12 * i, function() Fx.tween(p, 0.9, { Size = V(0.1, (10 + n) * (1 + 0.5 * i), (10 + n) * (1 + 0.5 * i)), Transparency = 1 }, Enum.EasingStyle.Quart) end)
+		game:GetService("Debris"):AddItem(p, 1.3)
+	end
+	Fx.burst(at, foam, n, 20, 1.6, "drop")
 end
 
 -- what everybody sees of the start: the stance, the light, the broken ground, the shot into the sky. mine: it is my own trip
@@ -154,12 +139,14 @@ local function near(at: Vector3): number -- far away the ground shakes less
 	return math.clamp(1 - (workspace.CurrentCamera.CFrame.Position - at).Magnitude / 170, 0, 1)
 end
 local function rubble(foot: Vector3, color: Color3, n: number): { any } -- stones that lie around the crater
-	local out, tone = {}, soil(foot)
+	local out = {}
+	if not Soil.plan(foot).ok then return out end
 	for i = 1, if Fx.low then n // 2 else n do
 		local a, r = dice(i, 21) * pi * 2, 6 + 13 * dice(i, 22) ^ 1.5
 		local q = foot + V(cos(a) * r, 0, sin(a) * r)
 		local s = 0.5 + 1.1 * dice(i, 23)
-		out[i] = { p = cube(1, V(s, s * 0.9, s * 1.1), tone), at = V(q.X, (floorAt(q, foot.Y)) + s * 0.3, q.Z), r = A(i, i * 2, i * 3) }
+		local l = Soil.at(q, foot.Y, 5)
+		if l and l.kind ~= "water" then table.insert(out, { p = piece(l, 1, V(s, s * 0.9, s * 1.1)), at = V(q.X, l.y + s * 0.3, q.Z), r = A(i, i * 2, i * 3), clear = 0 }) end
 	end
 	return out
 end
@@ -173,7 +160,7 @@ local function heal(c: Crack, stones: { any }, foot: Vector3, color: Color3, wai
 			c.set(1, (0.6 + 0.2 * sin(k * 30)) * (1 - g), g)
 			for i, q in stones do
 				local x = smooth(k * 1.35 - 0.35 * dice(i, 3))
-				q.p.CFrame, q.p.Transparency = CF(q.at - V(0, 1.3 * x, 0)) * q.r, x
+				q.p.CFrame, q.p.Transparency = CF(q.at - V(0, 1.3 * x, 0)) * q.r, q.clear + (1 - q.clear) * x
 			end
 		end)
 		c.box:Destroy()
@@ -189,11 +176,13 @@ local function power(char: Model, root: BasePart, at: CFrame, foot: Vector3, dye
 	local c = crack(foot, dye, 1)
 	local home = folder
 	folder = c.box
-	local pebbles, tone = {}, soil(foot)
-	for i = 1, if Fx.low then 12 else 34 do
+	local pebbles, plan = {}, c.plan
+	local wet: Soil.Look? = plan.water
+	for i = 1, if not plan.ok and not wet then 0 elseif Fx.low then 12 else 34 do
 		local a, r = dice(i, 1) * pi * 2, 3 + 15 * dice(i, 2)
 		local q = foot + V(cos(a) * r, 0, sin(a) * r)
-		pebbles[i] = { p = cube(1, Vector3.one * (0.5 + 0.9 * dice(i, 3)), tone), at = V(q.X, (floorAt(q, foot.Y)), q.Z), t = dice(i, 5) }
+		local l = Soil.at(q, foot.Y, 5)
+		if l then table.insert(pebbles, { p = piece(l, 1, Vector3.one * (0.5 + 0.9 * dice(i, 3))), at = V(q.X, l.y, q.Z), t = dice(i, 5), clear = l.clear }) end
 	end
 	local energy, calm = Vfx.charge(foot, dye, BODY)
 	local hum, quiet = Fx.loop("hum", if mine then nil else root)
@@ -225,22 +214,22 @@ local function power(char: Model, root: BasePart, at: CFrame, foot: Vector3, dye
 		end
 		local shiver = 0.05 * low + 0.12 * load
 		root.CFrame = first:Lerp(at, smooth(t / 0.4)) * CF(sin(t * 71) * shiver, 0, cos(t * 83) * shiver)
-		-- the cracks run in jumps, every jump is heard
+		-- the ground breaks in jumps, every jump is heard
 		local x = math.clamp((t - CROUCH - 0.25) / 1.9, 0, 1) * 5
 		local open = (floor(x) + smooth((x % 1) * 2.6)) / 5 * 0.86
 		if floor(x) > steps or (steps == 0 and x > 0) then
 			steps = floor(x) + (if x > 0 and steps == 0 and floor(x) == 0 then 1 else 0)
-			snd("crack", 0.7 + 0.12 * steps, 0.6 + 0.08 * steps)
+			if plan.ok then snd("crack", 0.7 + 0.12 * steps, 0.6 + 0.08 * steps) elseif wet then snd("splash", 0.7 + 0.1 * steps, 0.5 + 0.08 * steps); splash(foot, wet, 5) end
 			jolt(0.35 + 0.12 * steps)
-			snd("stones", 0.9 + 0.08 * steps, 0.35 + 0.12 * steps)
+			if plan.ok then snd("stones", 0.9 + 0.08 * steps, 0.35 + 0.12 * steps) end
 			energy.puff()
-			Fx.chips(foot, tone, 5 + steps * 2, 16 + 4 * steps, 0.6, true)
+			chips(foot, plan, 5 + steps * 2, 16 + 4 * steps, 0.6)
 		end
 		c.set(open, smooth((t - CROUCH) / 2) * (0.6 + 0.2 * sin(t * 21)))
 		if t > CROUCH then jolt(0.05 + 0.3 * smooth((t - CROUCH) / 2.2)) end
 		for _, p in pebbles do
 			local q = smooth((t - CROUCH - 0.5 - p.t) / 1.4)
-			p.p.CFrame = CF(p.at + V(0, 0.2 + q * (2 + 5 * p.t) + 0.25 * sin(t * 5 + p.t * 20) * q, 0)) * A(t * 2 * q + p.t * 6, p.t * 9, t * q)
+			p.p.CFrame = CF(p.at + V(0, 0.2 - 1.3 * (1 - smooth((t - CROUCH + 0.4 - 0.5 * p.t) / 0.5)) + q * (2 + 5 * p.t) + 0.25 * sin(t * 5 + p.t * 20) * q, 0)) * A(t * 2 * q + p.t * 6, p.t * 9, t * q)
 		end
 		return low, load
 	end
@@ -249,13 +238,14 @@ local function power(char: Model, root: BasePart, at: CFrame, foot: Vector3, dye
 		folder = c.box
 		c.set(1, 1)
 		-- the blow, the thunder of the light that breaks free, the sound barrier, the smoke, and the body that rips through the air
-		snd("boom", 0.7, 1.2); snd("sonic", 1, 1); snd("thunder", 1.1, 1); snd("steam", 0.8, 1); snd("pass", 1.15, 1.3); snd("stones", 0.8, 0.9)
+		snd("boom", 0.7, 1.2); snd("sonic", 1, 1); snd("thunder", 1.1, 1); snd("steam", 0.8, 1); snd("pass", 1.15, 1.3)
+		if plan.ok then snd("stones", 0.8, 0.9) elseif wet then snd("splash", 0.6, 1.3); splash(foot, wet, 16) end
 		jolt(2.4)
 		calm(); quiet(0.15)
 		energy.bolt(3)
-		Vfx.blast(foot, dye, 1, true)
+		Vfx.blast(foot, dye, 1, true, wet and wet.color)
 		wake, along = Vfx.wake(root, dye, BODY)
-		Fx.chips(foot, tone, 26, 62, 1.1, true)
+		chips(foot, plan, 26, 62, 1.1)
 		folder = home
 	end
 	-- t: 0 .. UP, returns where the player is
@@ -287,7 +277,7 @@ local function power(char: Model, root: BasePart, at: CFrame, foot: Vector3, dye
 		if mine then if Body.fly == pose then Body.fly = nil end else Body.others[char] = nil end
 		if now then c.box:Destroy() return end
 		local list = {}
-		for i, q in pebbles do list[i] = { p = q.p, at = q.at + V(0, 0.2, 0), r = A(q.t * 6, q.t * 9, 0) } end
+		for i, q in pebbles do list[i] = { p = q.p, at = q.at + V(0, 0.2, 0), r = A(q.t * 6, q.t * 9, 0), clear = q.clear } end
 		heal(c, list, foot, dye, 0.8)
 	end
 	return me
@@ -301,10 +291,12 @@ local function impact(root: BasePart, foot: Vector3, a: Color3, b: Color3, mine:
 	local stones = rubble(foot, b, 22)
 	for _, q in stones do q.p.CFrame = CF(q.at) * q.r end
 	local function snd(n: string, pitch: number, v: number) Fx.sound(n, pitch, v, if mine then nil else root) end
-	snd("boom", 0.8, 1.3); snd("crack", 0.6, 1); snd("steam", 0.95, 1.1); snd("stones", 0.9, 1); snd("thunder", 1.3, 0.5)
+	snd("boom", 0.8, 1.3); snd("steam", 0.95, 1.1)
+	if c.plan.ok then snd("crack", 0.6, 1); snd("stones", 0.9, 1) elseif c.plan.water then snd("splash", 0.6, 1.4); splash(foot, c.plan.water, 18) end
+	 snd("thunder", 1.3, 0.5)
 	Fx.shake(if mine then 2.2 else 1.5 * near(foot))
-	Vfx.blast(foot, a, 0.8, false)
-	Fx.chips(foot, soil(foot), 22, 50, 0.9, true)
+	Vfx.blast(foot, a, 0.8, false, c.plan.water and c.plan.water.color)
+	chips(foot, c.plan, 22, 50, 0.9)
 	folder = home
 	return c, stones
 end
@@ -395,16 +387,18 @@ function T.play(from: number, w: number, go: () -> CFrame?): boolean
 	local best, score = back, -1
 	local w0 = workspace:FindFirstChild("World")
 	local swing = 0
-	for i = 0, 8 do -- the camera flies around to the front, where the stance is seen best
-		local turn = 2.35 + (i + 1) // 2 * (if i % 2 == 0 then 0.3 else -0.3)
+	local look = math.atan2(at.LookVector.X, at.LookVector.Z) - math.atan2(back.X, back.Z)
+	for i = 0, 8 do -- the camera goes to the front of the player, wherever it was: only there the stance is seen
+		local turn = (look + (if i % 2 == 0 then 1 else -1) * (0.5 + 0.22 * (i // 2)) + pi) % (2 * pi) - pi
 		local d = A(0, turn, 0) * back
 		local hit = nil
 		if w0 then ray.FilterDescendantsInstances = { w0 }; hit = workspace:Raycast(foot + V(0, 8, 0), d * 56 + V(0, 15, 0), ray) end
-		local free = (if hit then (hit.Position - foot).Magnitude else 60) - i * 1.5
+		local free = (if hit then (hit.Position - foot).Magnitude else 60) - math.abs(turn) * 3 - (i // 2)
 		if free > score then best, score, swing = d, free, turn end
 	end
-	local far = math.clamp(score - 6, 24, 44)
-	local wide = foot + best * far + V(0, 7 + far * 0.24, 0)
+	local far = math.clamp(score - 6, 15, 22) -- near enough to see how the player stands
+	local wide = foot + best * far + V(0, 3 + far * 0.2, 0)
+	Body.stay[char] = CFrame.lookAt(foot + V(0, FEET, 0) - best * 9, foot + V(0, FEET, 0)) -- the pets step back behind the player, out of the picture
 	Fx.run(GO, function(k)
 		local t = k * GO
 		local low, load = p.charge(t)
@@ -412,7 +406,7 @@ function T.play(from: number, w: number, go: () -> CFrame?): boolean
 		local go = smooth(t / 1.7)
 		local flat0 = V(start.X - foot.X, 0, start.Z - foot.Z).Magnitude
 		local eye = foot + A(0, swing * smooth(t / 2.1), 0) * back * (flat0 + (far - flat0) * go) + V(0, start.Y - foot.Y + (wide.Y - start.Y) * go + 5 * sin(go * pi), 0)
-		eye = eye:Lerp(foot + V(0, 5, 0), 0.16 * smooth((t - 1.8) / 1.7))
+		eye = eye:Lerp(foot + V(0, 5, 0), 0.22 * smooth((t - 1.8) / 1.7))
 		local aim = foot + V(0, FEET + 1.5 * (1 - low), 0)
 		cam.CFrame = start.Rotation:Lerp(CFrame.lookAt(eye, aim).Rotation, smooth(t / 0.7)) + eye
 		cam.FieldOfView = fov0 + (58 - fov0) * go - 6 * load

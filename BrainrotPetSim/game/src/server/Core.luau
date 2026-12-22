@@ -2,6 +2,7 @@
 -- Everything a player can ask the server for. No services here: Core.act(env, state, name, ...) -> ok, message, extra
 local Shared = script.Parent.Parent.Shared
 local Config, L, Codes = require(Shared.Config), require(Shared.Logic), require(Shared.Codes)
+local Mut = require(Shared.Mutations)
 local Core = {}
 export type Env = {
 	now: number, session: number, random: () -> number, uid: () -> string,
@@ -135,9 +136,11 @@ function A.Hatch(env, s, eggId, count)
 	for _ = 1, n do
 		local pet = L.roll(id, luck, env.random())
 		local fresh = not s.index[pet .. 1]
-		L.give(s, pet, env.uid())
+		local mut = Mut.roll(env.random(), luck)
+		local size = Mut.rollSize(env.random())
+		L.give(s, pet, env.uid(), 1, mut, size)
 		s.eggs += 1
-		table.insert(out, { id = pet, new = fresh })
+		table.insert(out, { id = pet, new = fresh, mut = mut, size = size })
 	end
 	return true, nil, out
 end
@@ -158,7 +161,7 @@ end
 function A.Tutorial(_, s, step)
 	local n = int(step, 0, 20)
 	if not n then return false end
-	if n >= 1 and (s.tutorial or 0) < 1 then s.gems += 25 end -- a present for finishing
+	if n >= 2 and (s.tutorial or 0) < 2 and s.total < 3000 then s.gems += 25 end -- a present for finishing
 	s.tutorial = math.max(s.tutorial or 0, n)
 	return true
 end
@@ -166,17 +169,19 @@ function A.Pass(env, s, key)
 	for _, p in Config.Passes do
 		if p.key == key then
 			if s.passes[p.key] then return false, "You already own it" end
-			if p.id == 0 then return false, "Coming soon" end
+			if p.id == 0 then return true end
 			env.buy("pass", p.id)
 			return true
 		end
 	end
 	return false
 end
-function A.Product(env, _, key)
+function A.Product(env, s, key)
 	for _, p in Config.Products do
 		if p.key == key then
-			if p.id == 0 then return false, "Coming soon" end
+			if p.id == 0 then return true end
+			-- what the button promised is what comes, also when the receipt arrives after a rebirth
+			if p.coins then s.promise[p.key] = p.coins * L.scale(s) end
 			env.buy("product", p.id)
 			return true
 		end
@@ -188,11 +193,29 @@ function Core.act(env: Env, s: any, name: any, ...: any): (boolean, string?, any
 	if not f then return false, "Unknown action" end
 	return f(env, s, ...)
 end
+-- the things inside a pack
+function Core.pack(s: any, p: any, coins: number?, now: number)
+	if p.gems then s.gems += p.gems end
+	if coins then Core.coins(s, coins) end
+	for _, id in p.boosts or {} do s.boosts[id] = math.max(s.boosts[id] or 0, now) + p.time end
+end
+-- a pass the player really owns. New = bought right now. Things of a pack are given only the first time
+function Core.own(s: any, p: any, now: number): boolean
+	local new = not s.passes[p.key]
+	s.passes[p.key] = true
+	if p.time and not s.given[p.key] then
+		s.given[p.key] = true
+		Core.pack(s, p, p.coins and p.coins * L.scale(s), now)
+	end
+	return new
+end
 -- one paid product; returns false when it is unknown
-function Core.product(s: any, id: number, robux: number): boolean
+function Core.product(s: any, id: number, robux: number, now: number): boolean
 	for _, p in Config.Products do
 		if p.id == id and id ~= 0 then
-			if p.gems then s.gems += p.gems end
+			local coins = p.coins and math.max(p.coins * L.scale(s), tonumber(s.promise[p.key]) or 0)
+			s.promise[p.key] = nil
+			Core.pack(s, p, coins, now)
 			s.donated += if robux > 0 then robux else p.robux
 			return true
 		end

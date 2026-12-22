@@ -1,6 +1,6 @@
 --!strict
 -- Welcome flight over the island and the first steps with arrows.
-local Players, UIS, RunS = game:GetService("Players"), game:GetService("UserInputService"), game:GetService("RunService")
+local Players, RunS = game:GetService("Players"), game:GetService("RunService")
 local Shared = script.Parent.Parent.Shared
 local Fx, World, Pets = require(script.Parent.Fx), require(script.Parent.World), require(script.Parent.Pets)
 local Block, Puppet = require(script.Parent.Block), require(script.Parent.Puppet)
@@ -15,90 +15,66 @@ local smooth = Fx.smooth
 -- ---------- welcome ----------
 -- straight letters that drop in one after another
 local WIDE: { [string]: number } = { B = 0.769, R = 0.74, A = 0.786, I = 0.339, N = 0.806, O = 0.846, T = 0.635, P = 0.737, E = 0.672, S = 0.647, M = 0.954, U = 0.786, L = 0.61, [" "] = 0.29 } -- real widths of the letters, so that they never touch
+-- the name of the game in the blue and violet of the loading screen. BRAINROT: pictures with studs (gen/logo.py), PET SIMULATOR: text with a thick rim,
+-- a deep side and a bright face. Every layer is a line of its own, so the rim of one letter never lies on the face of the next one
+local INK, SIDE = Color3.fromRGB(16, 8, 46), Color3.fromRGB(66, 24, 176)
+local function key(k: number, r: number, g: number, b: number): ColorSequenceKeypoint return ColorSequenceKeypoint.new(k, Color3.fromRGB(r, g, b)) end
+local FACE = ColorSequence.new({ key(0, 255, 255, 255), key(0.4, 255, 255, 255), key(0.6, 206, 220, 255), key(0.8, 176, 150, 255), key(1, 176, 150, 255) }) -- a letter fills its box from 0.2 to 0.8
+-- words: { text, size, y, pictures? }
 function T.logo(parent: GuiObject, words: { { any } }): { any }
 	local all = {}
 	for row, w in words do
-		local line = Kit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, w[2] * 1.15), Position = UDim2.fromOffset(0, w[4]), ZIndex = 41, Parent = parent }, { Kit.list(0, true, Enum.HorizontalAlignment.Center) })
-		for i = 1, #w[1] do
-			local ch = string.sub(w[1], i, i)
-			local box = Kit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(w[2] * ((WIDE[ch] or 0.75) + 0.035), w[2] * 1.15), LayoutOrder = i, ZIndex = 41, Parent = line })
-			local l = Kit.text(ch, w[2], { Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0, -5), TextColor3 = w[3], Outline = w[2] / 20, ZIndex = 42, Parent = box })
-			table.insert(all, { l = l, d = (row - 1) * 0.35 + i * 0.045 })
+		local size, deep, pics = w[2], w[2] * 0.075, w[4]
+		local list = {}
+		for i = 1, #w[1] do list[i] = { all = {}, d = (row - 1) * 0.35 + i * 0.045 } end
+		local layers: { any } = if pics then { { 0, "LogoB" }, { 0, "LogoF" } } else { { deep, INK, size * 0.1 }, { 0, INK, size * 0.1 }, { deep, SIDE, 0 }, { 0, Color3.new(1, 1, 1), 0 } }
+		for z, q in layers do
+			local line = Kit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, size * 1.15), Position = UDim2.fromOffset(0, w[3] + q[1]), ZIndex = 40 + row * 6 + z, Parent = parent }, { Kit.list(0, true, Enum.HorizontalAlignment.Center) })
+			for i, x in list do
+				local ch = string.sub(w[1], i, i)
+				local wide = size * ((WIDE[ch] or 0.75) + if pics then 0.05 else 0.045)
+				local box = Kit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(wide, size * 1.15), LayoutOrder = i, Parent = line })
+				if ch == " " then continue end
+				local l: any
+				if pics then -- the picture is 0.15 of the size larger than the letter on every side
+					local move = Kit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0, -900 / (size * 1.15)), Parent = box })
+					Kit.icon(q[2] .. i, { Size = UDim2.fromOffset(wide + 0.3 * size, 1.3 * size), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Parent = move })
+					l = move
+				else
+					l = Kit.text(ch, size, { Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0, -900 / (size * 1.15)), TextColor3 = q[2], Outline = 0, Parent = box })
+					if q[3] > 0 then Kit.stroke(q[3], INK, true).Parent = l end
+					if z == 4 then Kit.new("UIGradient", { Rotation = 90, Color = FACE, Parent = l }) end
+				end
+				table.insert(x.all, l)
+			end
 		end
+		for _, x in list do table.insert(all, x) end
 	end
 	return all
 end
-T.News = {
-	{ "Sword", "BOSSES HAVE LANDED!", "One falls into every world. Beat it for a Secret or Mythic pet" },
-	{ "Paw", "20 NEW ANIMALS", "Every zone has its own. They all fight back" },
-	{ "Globe", "5 WORLDS", "Fly from the island to space, ice, hell and heaven" },
-	{ "Wheel", "FREE SPIN", "The Lucky Wheel is free once an hour" },
-	{ "Gift", "GIFTS", "The longer you play, the better they get" },
-}
--- the menu before the game. info: { index = found pets, cheer = function, music = function(): boolean (turns it on or off) }
-function T.welcome(first: boolean, name: string, offline: number, info: any)
+T.name = { { "BRAINROT", 126, 0, true }, { "PET SIMULATOR", 68, 142 } } :: { { any } }
+-- moves one letter with all its layers
+function T.move(x: any, time: number, y: number, style: Enum.EasingStyle, dir: Enum.EasingDirection?)
+	for _, l in x.all do Fx.tween(l, time, { Position = UDim2.fromScale(0, y) }, style, dir) end
+end
+-- the menu before the game: the camera flies down to the player, the name of the game and PLAY under it in the middle,
+-- the world behind them is blurred. After PLAY they fly past the camera, the blur goes away and the camera goes behind the player. ready: called when the interface may come
+function T.welcome(ready: () -> ())
 	local gui = T.gui :: Frame
 	local cam = workspace.CurrentCamera
 	local me = Players.LocalPlayer
 	local O = Places.Offset[World.id]
 	local function body(): BasePart? return me.Character and me.Character:FindFirstChild("HumanoidRootPart") :: BasePart? end
 	local shade = Kit.new("Frame", { Name = "Menu", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 40, Parent = gui })
-	local logo = Kit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(1100, 330), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.05), ZIndex = 41, Parent = shade })
-	local letters = T.logo(logo, { { "BRAINROT", 128, Color3.fromRGB(255, 226, 60), 0 }, { "PET SIMULATOR", 82, Color3.new(1, 1, 1), 150 } })
-	-- the greeting on a plate
-	local hello = Kit.block(Theme.Blue, { Name = "Hello", Look = "plate", Studs = 27, Size = UDim2.fromOffset(640, if offline > 0 then 104 else 66), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.05, 268), Radius = 13, Stroke = 5, ZIndex = 41, Parent = shade })
-	local words = if first then "Welcome, " .. name .. "!" else "Welcome back, " .. name .. "!"
-	Kit.text(words, Kit.fit(words, 32, 600), { Size = UDim2.new(1, 0, 0, 46), Position = UDim2.fromOffset(0, 10), ZIndex = 42, Parent = hello })
-	if offline > 0 then Kit.text("Your pets earned " .. L.fmt(offline) .. " coins", 24, { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 56), TextColor3 = Color3.fromRGB(255, 232, 70), ZIndex = 42, Parent = hello }) end
-	local grow = Kit.new("UIScale", { Scale = 0, Parent = hello })
+	local logo = Kit.new("Frame", { Name = "Logo", BackgroundTransparency = 1, Size = UDim2.fromOffset(1100, 356), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 41, Parent = shade })
+	local zoom = Kit.new("UIScale", { Parent = logo })
+	local blur = Instance.new("BlurEffect")
+	blur.Name, blur.Size, blur.Parent = "Menu", 18, game:GetService("Lighting")
+	local letters = T.logo(logo, T.name)
 	local go = false
-	local play = Kit.button("PLAY", Theme.Green, { Size = UDim2.fromOffset(320, 92), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 1.2), TextSize = 46, Radius = 22, Stroke = 5, ZIndex = 43, Parent = shade }, function() go = true end)
-	-- left: the news, one after another. A tap shows the next one
-	local px = UDim2.fromOffset
-	local function card(title: string, color: Color3, side: number, h: number): any
-		local c = Kit.block(color, { Name = title, Class = "TextButton", Text = "", AutoButtonColor = false, Look = "plate", Studs = 26, Size = px(340, h), AnchorPoint = Vector2.new(side, 0.5), Position = UDim2.new(side, if side == 0 then -420 else 420, 0.6, 0), Radius = 16, Stroke = 5, ZIndex = 41, Parent = shade })
-		local tag = Kit.block(Theme.Yellow, { Name = "Tag", Look = "plate", Size = px(200, 40), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, -2), Radius = 10, Stroke = 4, ZIndex = 44, Parent = c })
-		Kit.text(title, 23, { Size = UDim2.fromScale(1, 1), ZIndex = 45, Parent = tag })
-		return c
-	end
-	local news = card("NEWS", Theme.Purple, 0, 250)
-	local index = card("COLLECT!", Theme.Blue, 1, 300)
-	local newsN, petN, nextNews, nextPet = 0, 0, 0, 0
-	local function page(host: any): any -- the new page grows in, the old one is thrown away
-		local old = host:FindFirstChild("Page")
-		if old then old:Destroy() end
-		local f = Kit.new("Frame", { Name = "Page", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 42, Parent = host })
-		local z = Kit.new("UIScale", { Scale = 0.86, Parent = f })
-		Fx.tween(z, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
-		return f
-	end
-	local function showNews()
-		newsN = newsN % #T.News + 1
-		nextNews = os.clock() + 5
-		local n = T.News[newsN]
-		local f = page(news)
-		Kit.icon(n[1], { Size = px(92, 92), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 22), ZIndex = 43, Parent = f })
-		Kit.text(n[2], Kit.fit(n[2], 27, 310), { Size = UDim2.new(1, 0, 0, 36), Position = px(0, 114), TextColor3 = Color3.fromRGB(255, 232, 70), ZIndex = 43, Parent = f })
-		Kit.text(n[3], 20, { Size = UDim2.new(1, -36, 0, 56), Position = px(18, 150), TextWrapped = true, ZIndex = 43, Parent = f })
-		for i = 1, #T.News do Kit.new("Frame", { BackgroundColor3 = if i == newsN then Theme.Yellow else Color3.new(1, 1, 1), BackgroundTransparency = if i == newsN then 0 else 0.6, Size = px(12, 12), Position = UDim2.new(0.5, (i - (#T.News + 1) / 2) * 22 - 6, 0, 222), ZIndex = 43, Parent = f }, { Kit.corner(6) }) end
-	end
-	local pool = {}
-	for _, d in L.pets() do if d.world == World.id or d.rarity == "Secret" or d.rarity == "Mythic" then table.insert(pool, d.id) end end
-	local function showPet()
-		petN = math.random(#pool)
-		nextPet = os.clock() + 3.4
-		local d = L.pet(pool[petN])
-		local f = page(index)
-		local have = info.index and info.index[d.id]
-		Kit.icon("pet_" .. d.id, { Size = px(180, 160), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 20), ZIndex = 43, Parent = f })
-		Kit.text(d.name, Kit.fit(d.name, 27, 310), { Size = UDim2.new(1, 0, 0, 36), Position = px(0, 178), ZIndex = 43, Parent = f })
-		local band = Kit.block(Theme.Rarity[d.rarity], { Name = "Rarity", Look = "plate", Size = px(150, 34), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 216), Radius = 9, Stroke = 3, ZIndex = 43, Parent = f })
-		Kit.text(d.rarity, 20, { Size = UDim2.fromScale(1, 1), ZIndex = 44, Parent = band })
-		Kit.text(if have then "Already yours!" else "Not found yet", 20, { Size = UDim2.new(1, 0, 0, 30), Position = px(0, 256), TextColor3 = if have then Color3.fromRGB(150, 255, 140) else Color3.fromRGB(214, 224, 255), ZIndex = 43, Parent = f })
-	end
-	if Kit.press then Kit.press(news); Kit.press(index); Kit.click(news, showNews); Kit.click(index, showPet) end
+	local FLY = 2 -- seconds of the flight behind the back after PLAY
+	local play = Kit.button("PLAY", Theme.Green, { Size = UDim2.fromOffset(320, 92), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 800), TextSize = 46, Radius = 22, Stroke = 5, ZIndex = 60, Parent = logo }, function() go = true end)
 	-- who has no pets yet stands among those that can be won
-	local cheer = 0
 	local guests: { any } = {}
 	local yard = Instance.new("Folder")
 	yard.Name, yard.Parent = "Guests", workspace
@@ -128,62 +104,27 @@ function T.welcome(first: boolean, name: string, offline: number, info: any)
 			local p = r.Position + Vector3.new(math.sin(q), 0, math.cos(q)) * (6 + 5.5 * n)
 			g.y = g.y or Pets.ground(p) or (r.Position.Y - 3)
 			g.at = g.at or p
-			local joy = math.clamp((os.clock() - cheer - g.i * 0.06) / 1.1, 0, 1)
 			local own = (t * 0.21 + g.i * 0.37) % 1 -- jumps for joy now and then
-			g.rig:pose(CFrame.new(Vector3.new(g.at.X, g.y, g.at.Z)) * CFrame.Angles(0, math.pi + a + side * 0.12, 0), { t = t + g.i * 3.1, speed = 0, phase = 0, seed = g.i * 1.7, joy = if joy < 1 and cheer > 0 then joy elseif own > 0.8 then (own - 0.8) / 0.2 else nil }, parts, frames, math.clamp((t - 1.5 - g.i * 0.1) * 3, 0.02, 1))
+			g.rig:pose(CFrame.new(Vector3.new(g.at.X, g.y, g.at.Z)) * CFrame.Angles(0, math.pi + a + side * 0.12, 0), { t = t + g.i * 3.1, speed = 0, phase = 0, seed = g.i * 1.7, joy = if own > 0.8 then (own - 0.8) / 0.2 else nil }, parts, frames, math.clamp((t - 1.5 - g.i * 0.1) * 3, 0.02, 1))
 		end
 		workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 	end
-	-- small round toys beside PLAY
-	local extra = {}
-	local function toy(label: string, pic: string, color: Color3, x: number, click: () -> ())
-		local b = Kit.button(label, color, { Name = label, Size = px(190, 66), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, x, 1.2, 0), Icon = pic, TextSize = 25, Radius = 16, Stroke = 5, ZIndex = 41, Parent = shade }, click)
-		table.insert(extra, { b = b, x = x })
-		return b
-	end
-	toy("Cheer", "Paw", Theme.Pink, -285, function()
-		Pets.celebrate()
-		cheer = os.clock()
-		Fx.sound("reveal", 1.3, 0.5)
-		local r = body()
-		if r then
-			for i, c in { Theme.Yellow, Theme.Pink, Theme.Green, Theme.Blue } do Fx.chips(r.Position + Vector3.new(0, 5, 0), c, 7, 38, 0.6); Fx.burst(r.Position + Vector3.new(0, 5, 0), c, 8, 24, 1.2, if i % 2 == 0 then "star" else "stud") end
-		end
-	end)
-	toy("Music", "Bolt", Theme.Orange, 285, function() info.music() end)
-	-- a tap into the world throws stars
-	local tap = UIS.InputBegan:Connect(function(i, used)
-		if used or (i.UserInputType ~= Enum.UserInputType.MouseButton1 and i.UserInputType ~= Enum.UserInputType.Touch) then return end
-		local p = UIS:GetMouseLocation()
-		local ray = cam:ViewportPointToRay(p.X, p.Y)
-		local c = Color3.fromHSV(math.random(), 0.6, 1)
-		Fx.burst(ray.Origin + ray.Direction * 22, c, 9, 12, 0.8, "star")
-		Fx.sound("chime", 0.9 + math.random() * 0.7, 0.25)
-	end)
 	cam.CameraType = Enum.CameraType.Scriptable
 	for _, x in letters do
 		task.delay(0.5 + x.d, function()
-			Fx.tween(x.l, 0.55, { Position = UDim2.fromScale(0, 0) }, Enum.EasingStyle.Bounce)
+			T.move(x, 0.55, 0, Enum.EasingStyle.Bounce)
 			Fx.sound("tick", 0.8 + x.d * 0.5, 0.6)
 		end)
 	end
-	showNews()
-	showPet()
 	task.delay(1.9, function()
-		Fx.tween(grow, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
-		Fx.tween(play, 0.7, { Position = UDim2.fromScale(0.5, 0.87) }, Enum.EasingStyle.Back)
-		for i, q in extra do task.delay(0.12 * i, function() if not go then Fx.tween(q.b, 0.6, { Position = UDim2.new(0.5, q.x, 0.87, 0) }, Enum.EasingStyle.Back) end end) end
-		if not go then
-			Fx.tween(news, 0.6, { Position = UDim2.new(0, 34, 0.6, 0) }, Enum.EasingStyle.Back)
-			Fx.tween(index, 0.6, { Position = UDim2.new(1, -34, 0.6, 0) }, Enum.EasingStyle.Back)
-		end
+		if not go then Fx.tween(play, 0.7, { Position = UDim2.new(0.5, 0, 0, 300) }, Enum.EasingStyle.Back) end
 	end)
 	-- the camera falls from the sky and then sways in front of the player and the pets, on the side with the freest view
 	local t0, wave = os.clock(), 0
 	local angle: number? = nil
-	local function hero(t: number): CFrame?
+	local function hero(t: number): (Vector3?, Vector3?)
 		local r = body()
-		if not r then return nil end
+		if not r then return nil, nil end
 		local at = r.Position
 		if not angle then
 			local best, few = 0, math.huge
@@ -198,67 +139,97 @@ function T.welcome(first: boolean, name: string, offline: number, info: any)
 			angle = best
 		end
 		local a = (angle :: number) + 0.42 * math.sin(t * 0.23)
-		return CFrame.lookAt(at + Vector3.new(math.sin(a) * 31, 6.5 + 1.5 * math.sin(t * 0.31), math.cos(a) * 31), at + Vector3.new(0, 3, 0))
+		return at + Vector3.new(math.sin(a) * 31, 6.5 + 1.5 * math.sin(t * 0.31), math.cos(a) * 31), at + Vector3.new(0, 3, 0)
 	end
+	local eye1, look1, seen, speed = nil :: Vector3?, Vector3.zero, 0, Vector3.zero
 	while not go do
 		local t = os.clock() - t0
-		local a = 0.9 + t * 0.12
+		if not angle then hero(t) end
+		local a = math.pi / 2 - (angle or 0.7) + (t - 4) * 0.09 -- it comes down on the side where it will stand
 		local far = 620 - 330 * smooth(t / 6)
-		local high = CFrame.lookAt(O + Vector3.new(math.cos(a) * far, 330 - 170 * smooth(t / 6), math.sin(a) * far), O + Vector3.new(0, 20, 0))
-		local near = if t > 1 then hero(t) else nil
+		local eye, look = O + Vector3.new(math.cos(a) * far, 330 - 170 * smooth(t / 6), math.sin(a) * far), O + Vector3.new(0, 20, 0)
+		local eye2, look2 = nil :: Vector3?, nil :: Vector3?
+		if t > 1 then eye2, look2 = hero(t) end
 		if angle then guestStep(t, angle) end
-		cam.CFrame = if near then high:Lerp(near, smooth((t - 1.4) / 4.4)) else high
-		cam.FieldOfView = 60 - 8 * smooth((t - 1.4) / 4.4)
-		if t > 2.6 then play.Size = px(320 + 10 * math.sin(t * 4), 92 + 5 * math.sin(t * 4)) end
+		local k = math.clamp((t - 1.4) / 5, 0, 1)
+		k = k * k * (3 - 2 * k) -- softly out of the sky; the eyes stay on the goal the whole way
+		if eye2 and look2 then eye, look = eye:Lerp(eye2, k), look:Lerp(look2, math.min(k * 1.4, 1)) end
+		local now = os.clock()
+		if eye1 and now > seen then speed = speed:Lerp((eye - eye1) / (now - seen), 0.35) end -- how fast it flies, for the moment PLAY is pressed
+		eye1, look1, seen = eye, look, now
+		cam.CFrame = CFrame.lookAt(eye, look)
+		cam.FieldOfView = 60 - 8 * k
+		if t > 3 then -- it stands still first, then breathes softly from its own size upwards
+			local w = (1 - math.cos((t - 3) * 2.6)) / 2
+			play.Size = UDim2.fromOffset(320 + 16 * w, 92 + 6 * w)
+		end
 		if t > 4 and t - wave > 5 then -- a wave runs through the logo
 			wave = t
 			for i, x in letters do
 				task.delay(i * 0.045, function()
 					if go then return end
-					Fx.tween(x.l, 0.16, { Position = UDim2.fromScale(0, -0.14) }, Enum.EasingStyle.Quad)
+					T.move(x, 0.16, -0.14, Enum.EasingStyle.Quad)
 					task.wait(0.17)
-					if not go then Fx.tween(x.l, 0.5, { Position = UDim2.fromScale(0, 0) }, Enum.EasingStyle.Bounce) end
+					if not go then T.move(x, 0.5, 0, Enum.EasingStyle.Bounce) end
 				end)
 			end
 		end
-		if os.clock() > nextNews then showNews() end
-		if os.clock() > nextPet then showPet() end
 		RunS.RenderStepped:Wait()
 	end
-	tap:Disconnect()
-	for i, x in letters do task.delay(i * 0.012, function() Fx.tween(x.l, 0.35, { Position = UDim2.fromScale(0, -6) }, Enum.EasingStyle.Back, Enum.EasingDirection.In) end) end
-	Fx.tween(play, 0.3, { Position = UDim2.fromScale(0.5, 1.25) }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
-	for _, q in extra do Fx.tween(q.b, 0.3, { Position = UDim2.new(0.5, q.x, 1.25, 0) }, Enum.EasingStyle.Back, Enum.EasingDirection.In) end
-	Fx.tween(news, 0.35, { Position = UDim2.new(0, -420, 0.6, 0) }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
-	Fx.tween(index, 0.35, { Position = UDim2.new(1, 420, 0.6, 0) }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
-	Fx.tween(grow, 0.25, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+	-- everything grows towards the camera, melts away and is gone behind it
+	local fade: { any } = {}
+	for _, o in logo:GetDescendants() do
+		for _, n in if o:IsA("TextLabel") or o:IsA("TextButton") then { "TextTransparency", "BackgroundTransparency" } elseif o:IsA("ImageLabel") then { "ImageTransparency" } elseif o:IsA("Frame") then { "BackgroundTransparency" } elseif o:IsA("UIStroke") or o.ClassName == "UIShadow" then { "Transparency" } else {} do
+			local v = (o :: any)[n]
+			if v < 1 then table.insert(fade, { o, n, v }) end
+		end
+	end
+	local soft = blur.Size
+	task.spawn(function()
+		Fx.run(0.75, function(k)
+			zoom.Scale = 1 + 5.5 * k ^ 2.6
+			local a = smooth((k - 0.35) / 0.6)
+			for _, q in fade do q[1][q[2]] = q[3] + (1 - q[3]) * a end
+		end)
+		shade:Destroy()
+	end)
+	task.spawn(function()
+		Fx.run(1.3, function(k) blur.Size = soft * (1 - smooth(k)) end)
+		blur:Destroy()
+	end)
+	task.delay(FLY - 0.75 + 0.8 * math.clamp(((eye1 or cam.CFrame.Position) - (body() and (body() :: BasePart).Position or O)).Magnitude / 300 - 0.13, 0, 1), ready)
 	Fx.sound("whoosh", 1, 0.7)
 	Pets.celebrate()
 	for _, g in guests do Fx.burst(g.at + Vector3.new(0, 3, 0), Theme.Yellow, 9, 16, 1.2, "star") end
 	yard:Destroy()
-	-- around the player to the place behind the back
+	-- to the place behind the back from wherever the camera is now: it keeps the speed it has, hurries more from far away and lands softly
 	local r0 = body()
+	while not r0 and os.clock() - seen < 15 do RunS.RenderStepped:Wait(); r0 = body() end
 	if r0 then
-		local from, fov = cam.CFrame, cam.FieldOfView
-		local d = from.Position - r0.Position
+		local start, fov = eye1 or cam.CFrame.Position, cam.FieldOfView
+		local d = start - r0.Position
 		local a0, r1, h0 = math.atan2(d.X, d.Z), Vector3.new(d.X, 0, d.Z).Magnitude, d.Y
-		Fx.run(1.7, function(k)
+		local sight = look1 - r0.Position
+		local away = math.clamp((d.Magnitude - 40) / 300, 0, 1)
+		local ZOOM, DOWN = 12.5, math.rad(15) -- exactly where the camera of Roblox takes over, so nothing jumps
+		local long = FLY + 0.8 * away
+		Fx.run(long, function(k)
 			local r = body() or r0
 			local m = smooth(k)
+			local near = smooth(k / (1 - 0.12 * away)) -- from far away it comes closer first and turns then
 			local look = r.CFrame.LookVector
 			local goal = math.atan2(-look.X, -look.Z)
 			local turn = (goal - a0 + math.pi) % (2 * math.pi) - math.pi
-			local a = a0 + turn * m
-			local far = r1 + (15 - r1) * m
-			local eye = r.Position + Vector3.new(math.sin(a) * far, h0 + (6 - h0) * m, math.cos(a) * far)
-			local want = CFrame.lookAt(eye, r.Position + Vector3.new(0, 3 + (1.5 - 3) * m, 0))
-			cam.CFrame = from:Lerp(want, smooth(k * 3)) -- the first moment keeps the old look
+			local q = away * 0.22
+			local a = a0 + turn * smooth((k - q) / (1 - q))
+			local far = r1 + (ZOOM * math.cos(DOWN) - r1) * near
+			local eye = r.Position + Vector3.new(math.sin(a) * far, h0 + (1.5 + ZOOM * math.sin(DOWN) - h0) * near, math.cos(a) * far)
+			eye += speed * (1 - math.exp(-k * long * 3)) / 3 * (1 - m)
+			cam.CFrame = CFrame.lookAt(eye, r.Position + sight:Lerp(Vector3.new(0, 1.5, 0), smooth(k * 1.3)))
 			cam.FieldOfView = fov + (70 - fov) * m
 		end)
 	end
 	cam.CameraType = Enum.CameraType.Custom
-	yard:Destroy()
-	shade:Destroy()
 end
 
 -- ---------- arrows ----------
@@ -351,9 +322,11 @@ end
 
 -- ---------- steps ----------
 -- { text, goal(state) -> world point or nil, done(state) -> bool, button = hud button name }
--- one step: the tutorial is over as soon as the first egg is bought
+-- the first egg, then the first enemy: after that the player knows everything that is needed
+T.beat = false -- the first enemy is defeated, see On.Reward
 T.Steps = {
 	{ text = "Go to the spinning egg and open it!", goal = "egg", done = function(s: any) return #s.pets > 0 or (s.eggs or 0) > 0 end },
+	{ text = "Tap an enemy - your pet will attack it!", goal = "foe", done = function(_: any) return T.beat end },
 }
 T.since = nil :: number?
 return T

@@ -8,7 +8,8 @@ E.viewport = roblox.Vector2.new(1280, 720)
 local R = require("./rec")(E, OUT)
 E.project()
 local root, S = E.root, E.S
-local me = E.join(101, "You")
+local me = E.join(101, "NovaPlays")
+pcall(function() E.set(me, "DisplayName", "Nova") end)
 E.me = me
 E.set(S("Players"), "LocalPlayer", me)
 local srv, cli
@@ -58,6 +59,7 @@ local cam = E.workspace.CurrentCamera
 local gui = me.PlayerGui
 local HRP = function() return me.Character.HumanoidRootPart end
 local cf = CF
+local SEEN = {}
 local JOINT = {
 	{ "HumanoidRootPart", "RootJoint", "Torso", cf(0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0), cf(0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0) },
 	{ "Torso", "Neck", "Head", cf(0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0), cf(0, -0.5, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0) },
@@ -135,7 +137,9 @@ local function tick()
 			local a, b = c:FindFirstChild(j[1]), c:FindFirstChild(j[3])
 			local m = a:FindFirstChild(j[2])
 			local q = SCALE
-			b.CFrame = a.CFrame * (j[4].Rotation + j[4].Position * q) * (m and m.Transform or CF()) * (j[5].Rotation + j[5].Position * q):Inverse()
+			local c0 = j[4].Rotation + j[4].Position * q
+			if m and not SEEN[m] then SEEN[m] = true; m.C0 = c0 end
+			b.CFrame = a.CFrame * (m and m.C0 or c0) * (m and m.Transform or CF()) * (j[5].Rotation + j[5].Position * q):Inverse()
 		end
 	end
 	R.frame({ cam = { cam.CFrame:GetComponents() }, fov = cam.FieldOfView, cur = F.cursor, cap = F.cap, finger = M.Tutorial and M.Tutorial.point and raw[M.Tutorial.point].id or nil, w = M.World and M.World.id or 1, l = F.hum and F.hum() or {} })
@@ -221,7 +225,18 @@ end
 SCALE = E.module(client.Parent.Shared.Config).BodyScale
 Kit.drawPet = function() end -- the painter shows ready pictures of the same models
 local get = M.Mesh.get
-M.Mesh.get = function(f, n, c) local m = get(f, n, c); if m then R.tag(m, f .. "/" .. n) end return m end
+local Mut = E.module(client.Parent.Shared.Mutations)
+local paint = Mut.paint
+local painted: any = nil
+local later = {} -- writing files stops the thread, so they are written between the scenes
+Mut.paint = function(id, layers) local out = paint(id, layers); painted = out; return out end
+M.Mesh.get = function(f, n, c) painted = nil; local m = get(f, n, c)
+	if painted and string.find(n, "#") then
+		local t = {}
+		for i, L in painted do local k = {}; for j, q in L.colors do k[j] = { math.round(q.R * 255), math.round(q.G * 255), math.round(q.B * 255) } end; local c = {}; for j, q in L.pal do c[j] = q - 1 end; t[i] = { K = k, c = c } end
+		later[OUT .. "/mut_" .. n .. ".raw"] = serde.encode("json", t)
+	end
+	if m then R.tag(m, f .. "/" .. n) end return m end
 local L = E.module(root.StarterPlayer.StarterPlayerScripts.Game.Shared.Logic)
 local Data = E.module(S("ReplicatedStorage").Data.Data)
 -- names of the sounds
@@ -308,24 +323,19 @@ end
 local function piles(zone, near) local out = {}; for _, x in M.World.breaks do if x.zone == zone and x.alive then table.insert(out, x) end end; table.sort(out, function(a, b) return (a.cf.Position - near).Magnitude < (b.cf.Position - near).Magnitude end) return out end
 local function hud(on) gui.Hud.Enabled = on end
 local function on(name) return not ONLY or ONLY == name end
-local function scene(name, f) if on(name) then R.start(name); f(); R.stop(); F.cam, F.cap, F.cursor = nil, nil, nil end end
+local function scene(name, f) if on(name) then R.start(name); f(); R.stop(); for k, v in later do fs.writeFile(k, v) end; F.cam, F.cap, F.cursor = nil, nil, nil end end
 local function closeWin() F.cursor = nil; E.fire(E.sig(S("UserInputService"), "InputBegan"), { UserInputType = E.Enum.UserInputType.Gamepad1, KeyCode = E.Enum.KeyCode.ButtonB }, false); go(0.35) end
 local function menu(name) for _, x in gui.Hud:GetDescendants() do if x.Name == name and x.Parent.Name == "Menu" then return x end end return nil end
 local function window() for _, c in gui.Windows.Full:GetChildren() do if c:IsA("Frame") then return c end end return nil end
 
-if ONLY == "load" then -- the run on the loading screen (played well: jumps when a coin is near), then the menu and the start
-	local Stage: any = nil
-	local at, slow = 0, E.now
-	go(60, function()
-		Stage = Stage or E.module(client.Stage)
-		if Stage and Stage.ready and E.now > at then at = E.now + 1.35 + 0.5 * math.random(); E.fire(E.sig(S("UserInputService"), "InputBegan"), { UserInputType = E.Enum.UserInputType.Keyboard, KeyCode = E.Enum.KeyCode.Space }, false) end
-		return find("PLAY") ~= nil and E.now - slow > 6
-	end)
-	go(13)
-	click(find("Cheer"), 1.6)
-	click(find("PLAY"), 3.4)
+if ONLY == "load" then -- the loading screen, then the menu and the start
+	local slow = E.now
+	go(60, function() return find("PLAY") ~= nil and E.now - slow > 5 end)
+	go(tonumber(process.env.WAIT) or 9)
+	F.dist, F.up = 12.07, 4.74 -- the default camera of Roblox
+	click(find("PLAY"), 4)
 	R.stop()
-	print("done load", Stage.caught) process.exit(0)
+	print("done load") process.exit(0)
 end
 go(60, function() return M.World.progress >= 1 end)
 assert(find("PLAY") or go(5, function() return find("PLAY") ~= nil end), "no welcome")
@@ -333,10 +343,30 @@ local function intro()
 	go(5.6)
 	click(find("PLAY"), 2.6)
 end
+local function team(list) for i, q in list do L.give(saved, q[1], "demo" .. i, q[2]) end; L.best(saved); server("Best") end
+if ONLY == "shop" then -- money in the corner, the plus button, the page glides to the coins, every section, a price is pressed
+	intro()
+	server("Setting", "sfx", true)
+	give(12500, 391)
+	team({ { "CapybarelloTosterino" }, { "VolpinoLampadino" }, { "GattinoCactusini" } })
+	put(Places.spawn(M.World.data, 1), Places.Offset[1])
+	go(1)
+	scene("shop", function()
+		go(1)
+		click(gui.Hud:FindFirstChild("More", true), 2.6)
+		local function price(i) local k = 0; for _, x in window():GetDescendants() do if x.Name == "Buy" then k += 1; if k == i then return x end end end return nil end
+		click(price(2), 1.2)
+		click(find("Gems", window()), 1.7)
+		click(find("Passes", window()), 1.7)
+		click(find("Boosts", window()), 1.7)
+		closeWin()
+		go(0.8)
+	end)
+	print("done shop") process.exit(0)
+end
 if PART == 1 then scene("01_intro", intro) end
 if not (PART == 1 and on("01_intro")) then intro() end
 for _, c in { "RELEASE" } do server("Code", c) end
-local function team(list) for i, q in list do L.give(saved, q[1], "demo" .. i, q[2]) end; L.best(saved); server("Best") end
 local function rare(w, z, i) return Data.eggs[(w - 1) * 4 + z].pets[i].id end
 
 if PART == 1 then
@@ -569,8 +599,8 @@ if PART == 1 then
 	scene("99_end", function()
 		hud(false); M.Pets.hidden = true
 		local box = Kit.new("Frame", { BackgroundTransparency = 1, Size = roblox.UDim2.fromOffset(1100, 330), AnchorPoint = roblox.Vector2.new(0.5, 0.5), Position = roblox.UDim2.fromScale(0.5, 0.42), Parent = gui.Top })
-		local letters = M.Tutorial.logo(box, { { "BRAINROT", 128, roblox.Color3.fromRGB(255, 226, 60), 0 }, { "PET SIMULATOR", 82, roblox.Color3.new(1, 1, 1), 150 } })
-		for _, x in letters do E.task.delay(0.4 + x.d, function() M.Fx.tween(x.l, 0.55, { Position = roblox.UDim2.fromScale(0, 0) }, E.Enum.EasingStyle.Bounce); M.Fx.sound("tick", 0.8 + x.d * 0.5, 0.6) end) end
+		local letters = M.Tutorial.logo(box, M.Tutorial.name)
+		for _, x in letters do E.task.delay(0.4 + x.d, function() M.Tutorial.move(x, 0.55, 0, E.Enum.EasingStyle.Bounce); M.Fx.sound("tick", 0.8 + x.d * 0.5, 0.6) end) end
 		fly(7.5, { { -260, 190, 420, 0, 20, 0 }, { 0, 150, 380, 0, 20, 0 }, { 240, 130, 280, 0, 20, 0 } }, 60)
 	end)
 else
@@ -591,11 +621,12 @@ else
 	local O = Places.Offset[w - 1]
 	put(Places.spawn(M.World.data, w - 1), O)
 	go(2)
-	if ONLY == "foes" or ONLY == "boss" then -- animals of the world before and their ends; its boss from the landing to the film
+	if ONLY == "foes" or ONLY == "boss" or ONLY == "acts" then -- animals of the world before and their ends; its boss from the landing to the film
 		local W, Conf = M.World, E.module(S("ServerScriptService").Game.Shared.Config)
 		E.module(client.Water).set(w - 1)
 		Conf.Boss.mythic, Conf.Boss.secret = 1, 0
-		Conf.Breakables.Boss.hp = tonumber(process.env.HP) or 30
+		Conf.Boss.first = 4
+		Conf.Breakables.Boss.hp = tonumber(process.env.HP) or if ONLY == "acts" then 90000 else 30
 		F.dist, F.up = 27, 13
 		if ONLY == "foes" then
 			local seen = {}
@@ -633,6 +664,23 @@ else
 			local x = b()
 			local dir = way(x.cf.Position, 40)
 			put(x.cf.Position + dir * 42, x.cf.Position)
+			if ONLY == "acts" then -- all big attacks of this boss
+				Conf.BossActs.range = 0
+				hud(false)
+				scene("acts", function()
+					go(3.6)
+					local side = dir:Cross(V(0, 1, 0))
+					F.cam = function() return E.lookAt(x.cf.Position + dir * 74 + side * 40 + V(0, 34, 0), x.cf.Position + dir * 8 + V(0, 6, 0)), 60 end
+					for _, kind in Conf.BossActs.list[w - 1] do
+						cap(string.upper(kind), x.foe.title)
+						put(x.cf.Position + dir * 24, x.cf.Position)
+						M.Pets.target = x
+						E.task.spawn(E.module(client.BossActs).play, x, kind, me, 7)
+						go(1); go(8, function() return not x.busy end); cap(nil); go(1.4)
+					end
+				end)
+				print("done acts") process.exit(0)
+			end
 			scene("boss", function()
 				local side, a0 = dir:Cross(V(0, 1, 0)), clock
 				F.cam = function(now) local k = smooth((now - a0) / 12); return E.lookAt(x.cf.Position + dir * (62 - 8 * k) + side * (6 + 26 * k) + V(0, 9, 0), x.cf.Position + V(0, 17, 0)), 60 end
@@ -647,6 +695,182 @@ else
 			end)
 		end
 		print("done " .. ONLY) process.exit(0)
+	end
+	if ONLY == "zoo" then -- every pet with one mutation (MUT), twelve in a picture
+		hud(false); M.Pets.hidden = true
+		local P = E.module(client.Puppet)
+		local list = {}
+		for _, p in Data.pets do if (process.env.PICK or "") == "" or string.find(process.env.PICK, p.id, 1, true) then table.insert(list, p.id) end end; if process.env.PART2 then local a, b = string.match(process.env.PART2, "(%d+)-(%d+)"); list = table.move(list, tonumber(a), math.min(tonumber(b), #list), 1, {}) end
+		local at = Places.spawn(M.World.data, w - 1) + V(0, 900, 0); local near = process.env.PICK and process.env.PICK ~= ""
+		if process.env.AUDIT then -- does anything a mutation adds touch the body? while standing, running, hitting, cheering
+			local Pack = E.module(client.Parent.Shared.Pack)
+			local MUTS = string.split(process.env.MUT, ",")
+			local bad, all = 0, 0
+			for _, id in list do
+				local p = P.new("Pets", id, 1, E.workspace, 1, MUTS[1])
+				local layers = select(2, Pack.read(require("@lune/fs").readFile("assets/Pets/" .. id .. ".txt"), function(s) return require("@lune/serde").decode("json", s) end))
+				local pts = {} -- limb -> points on its surface
+				for _, L in layers do
+					if L.name == "Outline" then continue end
+					local q = pts[L.limb or "B"] or {}; pts[L.limb or "B"] = q
+					for n = 1, #L.tris - 2, 3 do
+						local a, b, c = L.verts[L.tris[n]], L.verts[L.tris[n + 1]], L.verts[L.tris[n + 2]]
+						table.insert(q, a); table.insert(q, (a + b + c) / 3)
+					end
+				end
+				P.destroy(p)
+				local sum = 0
+				for _, q in pts do sum += #q end
+				local step = math.max(1, math.floor(sum / 900))
+				if step > 1 then for l, q in pts do local w = {}; for n = 1, #q, step do table.insert(w, q[n]) end; pts[l] = w end end
+				for _, mut in MUTS do
+					p = P.new("Pets", id, 1, E.workspace, 1, mut)
+					local s, worst, what, first = p.seat, 1e9, "", nil
+					for i = 0, 11 do
+						local st = { t = i * 0.41, seed = 3, phase = i * 0.9, speed = if i % 4 == 1 then 1 else 0, attack = if i % 4 == 2 then (i % 5) / 5 else nil, joy = if i % 4 == 3 then (i % 5) / 5 else nil, turn = 0 }
+						p.pose0 = nil
+						local parts, frames = {}, {}
+						P.pose(p, CF(), st, parts, frames)
+						local M, base = {}, #p.parts
+						for j = 1, base do M[p.limb[j]] = frames[j] * CF(p.off[j]):Inverse() end
+						for j, g in p.gear do
+							local l = string.sub(g.limb, 1, 1)
+							if (l ~= "H" and l ~= "O") or (first and first[g.limb] == false) then continue end
+							local f = (frames[base + j] * CF(g.off):Inverse()):Inverse()
+							for limb, list in pts do
+								local m = f * (M[limb] or CF())
+								for _, v in list do
+									local q = m * v
+									local r = math.sqrt(q.X * q.X + q.Z * q.Z)
+									local gap
+									if l == "H" then
+										local h = s.halo
+										gap = (if mut == "Divine" then math.sqrt(math.max(0.29 * h - r, 0, r - 0.55 * h) ^ 2 + math.max(math.abs(q.Y) - 0.05 * h, 0) ^ 2) else math.sqrt(math.max(0, r - 0.57 * h) ^ 2 + math.max(math.abs(q.Y) - 0.09 * h, 0) ^ 2)) / h
+									else
+										local n = string.sub(g.limb, 2, 2)
+										gap = (if mut == "Galaxy" and n == "2" then math.sqrt(q.X * q.X + q.Y * q.Y + (q.Z - math.clamp(q.Z, -0.42 * s.grow, 0.02 * s.grow)) ^ 2) - 0.06 * s.grow else q.Magnitude - (if mut == "Galaxy" and n == "1" then 0.25 elseif mut == "Toxic" then 0.2 else 0.13) * s.grow) / s.grow
+									end
+									if gap < worst then worst, what = gap, g.limb .. "/" .. limb .. " frame " .. i end
+								end
+							end
+						end
+					end
+					all += 1
+					if worst < 0.02 then bad += 1; print("TOUCH", id, mut, string.format("%.2f", worst), what) end
+					P.destroy(p)
+				end
+			end
+			print("audit", all, "touching", bad) process.exit(0)
+		end
+		scene("zoo", function()
+			for from = 1, #list, 12 do
+				local all, names = {}, {}
+				for i = from, math.min(from + 11, #list) do
+					local n = i - from
+					local p = P.new("Pets", list[i], 1, E.workspace, 1, process.env.MUT)
+					local q = math.max(p.wide / 0.45, p.height)
+					P.destroy(p)
+					p = P.new("Pets", list[i], 7 / q, E.workspace, 1, process.env.MUT)
+					table.insert(all, { p = p, cf = CF(at + V((n % 4 - 1.5) * 13, -(n // 4) * 13, 0)) * A(0, 0.5, 0) })
+					table.insert(names, list[i])
+				end
+				print(F.frame, table.concat(names, " "))
+				F.cam = function(t)
+					for i, x in all do
+						local parts, frames = {}, {}
+						P.pose(x.p, x.cf, { t = t + i * 0.7, seed = i, phase = 0, speed = 0, air = 0 }, parts, frames)
+						for j, part in parts do part.CFrame = frames[j] end
+					end
+					return E.lookAt(at + V(0, -4, if near then -52 else -64), at + V(0, -9.5, 0)), 40
+				end
+				go(0.5)
+				for _, x in all do P.destroy(x.p) end
+			end
+		end)
+		print("done zoo") process.exit(0)
+	end
+	if ONLY == "mut" then -- pets with mutations, sizes and names of every rarity
+		hud(false)
+		local at = Places.spawn(M.World.data, w - 1) + V(0, 0, -16)
+		local function id(r, n) local k = 0; for _, p in Data.pets do if p.rarity == r then k += 1; if k == n then return p.id end end end end
+		local sets = {
+			{ id("Common", 1) .. ":1:Silver:", id("Rare", 2) .. ":1:Candy:Big", id("Epic", 1) .. ":1:Toxic:" },
+			{ id("Legendary", 1) .. ":1:Frozen:Large", id("Legendary", 2) .. ":1:Ruby:", id("Mythic", 1) .. ":1:Magma:Big" },
+			{ id("Secret", 1) .. ":1:Electric:", id("Mythic", 2) .. ":1:Galaxy:Large", id("Secret", 2) .. ":1:Divine:Huge" },
+			{ id("Uncommon", 1) .. ":1::", id("Legendary", 3) .. ":2::", id("Epic", 3) .. ":3:Ruby:" },
+		}
+		local pick = process.env.SET -- only some of them: "3" or "1,3"; close: the camera comes nearer
+		if process.env.PETS then sets = {}; for s in string.gmatch(process.env.PETS, "[^/]+") do table.insert(sets, string.split(s, ",")) end end
+		if pick then local q = {}; for k in string.gmatch(pick, "%d") do table.insert(q, sets[tonumber(k)]) end; sets = q end
+		at += V(-14, 0, 30); put(at, at + V(10, 0, -7)) -- the sun stands behind the camera
+		scene("mut", function()
+			for i, set in sets do
+				F.set = i
+				E.task.spawn(function() while F.set == i do if me:GetAttribute("Pets") ~= table.concat(set, ",") then me:SetAttribute("Pets", table.concat(set, ",")) end; E.task.wait() end end)
+				local c = me.Character:FindFirstChild("HumanoidRootPart").Position
+				local look = me.Character:FindFirstChild("HumanoidRootPart").CFrame.LookVector
+				local b = c - look * 9
+				F.cam = function(t) return E.lookAt(b + look * 7 + V(math.sin(t * 0.4) * 4 + 5, 13, 0) + look * (if string.find(table.concat(set), "Huge") then 30 else 14) + V(0, 2, 0), b + V(0, if string.find(table.concat(set), "Huge") then 11 else 7, 0)), 60 end
+				go(5.6)
+				print(i, me:GetAttribute("Pets"), "|", table.concat(set, ","), #M.Pets.team(me), M.Pets.keep); if i == 1 then for _, v in E.warns do print("WARN", v) end end
+			end
+		end)
+		print("done mut") process.exit(0)
+	end
+	if ONLY == "soil" then -- the broken ground on everything somebody can stand on
+		local W, Me, Soil, Tr = M.World, E.module(client.Mesh), E.module(client.Soil), M.Travel or E.module(client.Travel)
+		local base = E.ray
+		E.ray = require("../ray")(E, base, W, Me, Places)
+		hud(false); M.Pets.hidden = true
+		local spots = {}
+		local names, done = {}, {}
+		for _, q in W.placed do local d = q.cf.Position - Places.spawn(W.data, w - 1); if d.Magnitude < 260 then names[q.name] = (names[q.name] or 0) + 1 end end
+		local s = {}; for k, n in names do table.insert(s, k .. n) end; print(table.concat(s, " "))
+		local function top(p, y) return Soil.height(p, y, 60) end
+		local at = Places.spawn(W.data, w - 1)
+		local function add(name, p, y) local h = top(p, y); if h then table.insert(spots, { name, V(p.X, h, p.Z) }) else print("no ground", name) end end
+		add("plaza", at, at.Y); add("plaza2", at + V(7, 0, 5), at.Y)
+		for _, k in string.split(process.env.THINGS or "Fountain,Bridge,Shop,Bench,Dock,Lamp,EggShop,Planter,Altar", ",") do
+			for _, q in W.placed do
+				if q.name == k and not done[k] then
+					done[k] = true
+					local best = nil
+					for a = 0, 40 do -- something of it to stand on
+						local r, b = (a // 8) * 0.12, a * 0.785
+						local o = q.cf * CF(q.m.center * q.sc) .Position + V(math.cos(b) * r * q.m.size.X * q.sc.X, 0, math.sin(b) * r * q.m.size.Z * q.sc.Z)
+						for up = 12, 1, -1 do
+							local h, u = Soil.height(o, q.cf.Y + up, 0.9)
+							if h and h > q.cf.Y + 0.5 then best = V(o.X, h, o.Z) break end
+						end
+						if best then break end
+					end
+					if best then table.insert(spots, { k, best }) else print("nothing to stand on", k) end
+				end
+			end
+		end
+		for _, b in { 1, 40, 90, 140, 200 } do local x = W.breaks[b]; if x then add("zone" .. x.zone, x.cf.Position + V(9, 0, 9), x.cf.Position.Y + 1) end end
+		for _, q in W.solids do if q.Name == "Sand" then
+			for _, o in { V(0, 0, 0), V(0.3, 0, 0), V(0, 0, 0.3), V(-0.3, 0, 0) } do
+				local p = q.Position + V(o.X * q.Size.X, 0, o.Z * q.Size.Z)
+				local l = Soil.at(V(p.X, W.sea - 1.7, p.Z), W.sea - 1.7)
+				if l and l.kind == "water" and not done.water and Soil.plan(V(p.X, W.sea - 1.75, p.Z)).water then done.water = true; table.insert(spots, { "water", V(p.X, W.sea - 1.75, p.Z) }) end
+			end
+		end end
+		scene("soil", function()
+			for _, q in spots do
+				local foot = q[2]
+				put(foot, foot + V(0, 0, 9))
+				local t0 = os.clock()
+				local plan = Soil.plan(foot)
+				F.cam = function() return E.lookAt(foot + V(11, 15, 17), foot), 60 end
+				go(0.2)
+				E.task.spawn(Tr.watch, me.Character, "land", w - 1)
+				print(q[1], "ok", plan.ok, "water", plan.water ~= nil, plan.here and plan.here.kind, "ms", math.floor((os.clock() - t0) * 1000), "frame", F.frame)
+				go(3.8)
+				for _, x in E.workspace:GetChildren() do if x.Name == "Travel" or x.Name == "Crack" then x:ClearAllChildren() end end
+			end
+		end)
+		print("done soil") process.exit(0)
 	end
 	if ONLY == "look" then -- stills of the world before: waterfall, egg places, crystals and trees, a gate
 		E.module(client.Water).set(w - 1)
@@ -676,13 +900,16 @@ else
 		print("done look") process.exit(0)
 	end
 	scene(w .. "0_trip", function()
-		cap("WORLD " .. w, "Opens for " .. L.fmt(Data.worlds[w].price) .. " coins", true)
+		if process.env.FACE then body.yaw += math.pi end -- the player looks into the camera when it starts
+		if not process.env.CLEAN then cap("WORLD " .. w, "Opens for " .. L.fmt(Data.worlds[w].price) .. " coins", true) end
 		go(0.8)
 		click(menu("Teleport"), 0.5)
 		click(find(Data.worlds[w].name, window()), 0.6)
 		click(find(L.fmt(Data.worlds[w].price), window()), 0.1)
 		F.cursor = nil; cap(nil)
-		go(40, function() return M.World.id == w and M.World.progress >= 1 and gui.Hud.Enabled end)
+		go(12)
+		if M.World.id ~= w then for _, v in E.warns do print("WARN", v) end; print("no trip", M.World.id, M.Travel and M.Travel.busy) process.exit(1) end
+		go(28, function() return M.World.id == w and M.World.progress >= 1 and gui.Hud.Enabled end)
 		go(8)
 		R.stop(); R.start(w .. "1_world")
 		hud(false); M.Pets.hidden = true

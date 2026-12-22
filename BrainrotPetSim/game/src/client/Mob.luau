@@ -4,6 +4,7 @@
 local Fx, World = require(script.Parent.Fx), require(script.Parent.World)
 local M = {}
 M.foe = nil :: ((any, number) -> any)? -- a pet that is attacking this breakable
+M.eyes = nil :: ((any) -> Vector3?)? -- the player a boss looks at, see BossActs
 local sin, abs, clamp, A = math.sin, math.abs, math.clamp, CFrame.Angles
 local function bump(x: number, a: number, b: number, c: number): number -- 0 at a, 1 at b, 0 at c, soft
 	return if x <= a or x >= c then 0 elseif x < b then Fx.smooth((x - a) / (b - a)) else 1 - Fx.smooth((x - b) / (c - b))
@@ -154,9 +155,12 @@ local function pose(b: any, dt: number, t: number)
 	local seed, weak = m.seed, fight and b.hp < 0.35
 	local big = if b.boss then 0.72 else 1 -- heavy ones are slower
 	m.calm += ((if fight then 0 else 1) - m.calm) * (1 - math.exp(-dt * 6))
-	local foe = if fight and M.foe then M.foe(b, m.n) else nil
-	if foe then -- turn to the attacker, smoothly
-		local to = b.cf:PointToObjectSpace(foe.pos)
+	-- a boss turns to the players: always while it waits, every second blow in a fight goes to them, the others to the pets. b.aim = the goal of a big attack
+	local eyes: Vector3? = b.aim or if b.boss and M.eyes and not (fight and m.n % 2 == 0) then M.eyes(b) else nil
+	local foe = if fight and M.foe and not eyes then M.foe(b, m.n) else nil
+	local goal: Vector3? = eyes or if foe then foe.pos else nil
+	if goal then -- turn there, smoothly
+		local to = b.cf:PointToObjectSpace(goal)
 		local want = math.atan2(to.X, to.Z)
 		local d = (want - m.yaw + math.pi) % (2 * math.pi) - math.pi
 		m.yaw += clamp(d, -9 * big * dt, 9 * big * dt)
@@ -178,7 +182,10 @@ local function pose(b: any, dt: number, t: number)
 		c.fr -= (0.35 + 0.4 * sin(t * 9)) * k
 		c.nod += 0.05 * k
 	end
-	if fight then
+	if b.move then -- a big attack of a boss has the whole body, see BossActs
+		b.move(c)
+		m.act, m.done = 0, true
+	elseif fight then
 		local a = act(b, m)
 		m.act += dt * big / (a.long * (if weak then 0.72 else 1))
 		if m.act >= 1 then
@@ -201,7 +208,7 @@ local function pose(b: any, dt: number, t: number)
 	c.z -= 0.55 * h; c.nod -= 0.13 * h; c.hx -= 0.25 * h; c.roll += 0.1 * h * sin(seed + m.n * 2)
 	local s = b.s
 	local mid = CFrame.new(0, 4.4 * s, 0)
-	local root = b.cf * A(0, m.yaw + c.turn, 0) * CFrame.new(0, c.y * s, c.z * s) * mid * A(c.nod, 0, c.roll) * mid:Inverse()
+	local root = (if b.shift then b.cf + b.shift else b.cf) * A(0, m.yaw + c.turn, 0) * CFrame.new(0, c.y * s, c.z * s) * mid * A(c.nod, 0, c.roll) * mid:Inverse()
 	local limb = { Head = A(c.hx, c.hy, c.hz), Tail = A(tz + c.tail, ty, 0), FL = A(c.fl, c.flz, 0), FR = A(c.fr, c.frz, 0), BL = A(c.bl, 0, 0), BR = A(c.br, 0, 0), WL = A(0, 0.25 * c.wing, c.wing), WR = A(0, -0.25 * c.wing, -c.wing) }
 	if crab then -- the legs of a crab go up and down on the sides
 		limb.BL, limb.BR = A(c.bl, 0, 0.07 * sin(t * 8 + seed)), A(c.br, 0, 0.07 * sin(t * 8 + seed + 2))
@@ -252,7 +259,7 @@ function M.strike(b: any, m: any, foe: any, ring: boolean)
 	if away.Magnitude > 0.1 then foe.push = away.Unit * (if b.boss then 38 else 26) end
 	foe.hop = 1
 	Fx.burst(at, light, if b.boss then 16 else 8, 18, if b.boss then 1.7 else 1.1)
-	Fx.sound("hit", 0.6, 0.6)
+	Fx.sound("thump", 0.6, 0.6)
 end
 -- where every piece stands for this pose. k: size, a number or one for every direction
 local function put(b: any, items: { any }, root: CFrame, limb: { [string]: CFrame }, k: any, each: (number, CFrame) -> ())
@@ -545,6 +552,7 @@ function M.take(b: any): any
 	local parts, items = b.parts, b.items
 	b.parts = nil -- the world does not own them any more
 	if not parts or not items then return nil end
+	b.move, b.shift, b.aim = nil, nil, nil
 	local root, limb = pose(b, 0, os.clock())
 	put(b, items, root, limb, 1, function(i, cf) parts[i].CFrame = cf end)
 	b.fight, b.hurt = nil, nil

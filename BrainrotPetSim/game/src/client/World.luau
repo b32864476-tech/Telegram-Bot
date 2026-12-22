@@ -18,6 +18,8 @@ W.gates = {} :: { any }
 W.falls = {} :: { { cf: CFrame, sc: Vector3, edge: boolean? } } -- waterfalls, see Water
 W.boards = {} :: { any }
 W.chest = nil :: any -- the daily chest: { cf, s, parts, items }
+W.solids = {} :: { BasePart } -- the invisible bodies of everything
+W.placed = {} :: { any } -- every visible thing: { name, m, cf, sc, tone }, see Soil
 W.progress = 0
 W.WADE = 1.75 -- depth of the water: up to the knees
 W.sea = nil :: number? -- height of the water or lava
@@ -40,6 +42,7 @@ local function solid(size: Vector3, cf: CFrame, class: string?): BasePart
 	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 	p.CustomPhysicalProperties = PhysicalProperties.new(1, 0.7, 0)
 	p.Parent = W.folder
+	table.insert(W.solids, p)
 	return p
 end
 -- one floor triangle -> two wedge parts with the given thickness (top face is level)
@@ -192,7 +195,7 @@ function W.clear()
 	Block.clear()
 	workspace.Terrain:Clear()
 	for _, x in W.lights do if x.l.Parent then x.l.Parent:Destroy() end end
-	W.lights, W.chest = {}, nil
+	W.lights, W.chest, W.solids, W.placed = {}, nil, {}, {}
 	W.breaks, W.toys, W.sway, W.move, W.gates, W.boards, W.fences, W.falls = {}, {}, {}, {}, {}, {}, {}, {}
 end
 -- yields while it builds; done near the spawn first. progress goes 0..1
@@ -213,7 +216,7 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 	used[Foes.Bosses[id]] = true
 	used[W.river.fall] = true
 	Mesh.sweep(function(folder, name)
-		if name == "Crack" or name == "Cube1" or name == "Cube2" then return true end
+		if string.sub(name, 1, 4) == "Gust" or string.sub(name, 1, 4) == "Gear" or name == "Cube1" or name == "Cube2" or name == "CubeCoin" or name == "CubeGem" or name == "CubeStar" then return true end
 		if folder == "Ground" then return starts(name, "W" .. id .. "_") end
 		return used[name] or used[(string.gsub(name, "_%d$", ""))] or starts(name, "Water") or starts(name, "Guide") or false
 	end)
@@ -346,6 +349,7 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 		if not live() then return end
 		if m then
 			local parts = Mesh.place(m, cf, sc, F)
+			table.insert(W.placed, { name = model, m = m, cf = cf, sc = sc, tone = tone })
 			local size, mid = m.size * sc, m.center * sc
 			if tone then for _, q in parts do if q.Name ~= "Neon" then q.Color = tone end end end
 			for _, q in parts do

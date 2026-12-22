@@ -6,10 +6,12 @@ local HttpService = game:GetService("HttpService")
 local Pack = require(script.Parent.Parent.Shared.Pack)
 local M = { scale = 1 } -- scale: how much the whole UI is enlarged on this screen
 type Head = { w: number, h: number, p: number, names: { string } }
--- sheets 1-4 hold the big pictures (9 on each), sheet 5 the middle and the small copies
+-- the first sheets hold the big pictures (9 on each), the last ones the middle and the small copies (32 of each)
 local order: { [string]: number } = {}
 local sheet: { any } = {}
-local ready = false
+local ready, BIG = false, 0
+-- the name of the game: pictures of its letters (gen/logo.py), "LogoB1" = rim of the first one, "LogoF1" = its face
+local logo: any, logoRect: any = nil, nil
 local waiting: { ImageLabel } = {}
 -- pictures of the lucky wheel: see Shared/Disc
 local Disc, Theme = require(script.Parent.Parent.Shared.Disc), require(script.Parent.Parent.Shared.Theme)
@@ -27,7 +29,7 @@ local function wheel(name: string): any
 	return big[name]
 end
 
-local function unpackSheet(n: number): (Head, buffer)
+local function unpackSheet(n: number | string): (Head, buffer)
 	local folder = RS:WaitForChild("Assets"):WaitForChild("Sheet")
 	local parts = {}
 	while folder:FindFirstChild(n .. "_" .. #parts + 1) do table.insert(parts, (folder:FindFirstChild(n .. "_" .. #parts + 1) :: StringValue).Value) end
@@ -52,6 +54,11 @@ local function unpackSheet(n: number): (Head, buffer)
 end
 local function show(v: ImageLabel)
 	local name = v:GetAttribute("Icon") :: string
+	local at_ = logoRect and logoRect[string.match(name, "^Logo(%u%d)$") or ""]
+	if at_ then
+		v.ImageContent, v.ImageRectOffset, v.ImageRectSize = logo, Vector2.new(at_[1], at_[2]), Vector2.new(at_[3], at_[4])
+		return
+	end
 	local i = order[if name == "Shop" then "Cart" else name]
 	if not i then return end
 	-- there is a copy for every size: shrinking a big picture much makes its edges rough. AbsoluteSize is in points,
@@ -60,9 +67,11 @@ local function show(v: ImageLabel)
 		local side = math.min(v.AbsoluteSize.X, v.AbsoluteSize.Y)
 		local n, at, size
 		if side > 0 and side <= 30 then
-			n, at, size = 5, Vector2.new(i % 16 * 64, 512 + i // 16 * 64), 64
+			local q = i % 32
+			n, at, size = BIG + i // 32 + 1, Vector2.new(q % 16 * 64, 512 + q // 16 * 64), 64
 		elseif side > 0 and side <= 62 then
-			n, at, size = 5, Vector2.new(i % 8 * 128, i // 8 * 128), 128
+			local q = i % 32
+			n, at, size = BIG + i // 32 + 1, Vector2.new(q % 8 * 128, q // 8 * 128), 128
 		else
 			n, at, size = i // 9 + 1, Vector2.new(i % 9 % 3 * 341, i % 9 // 3 * 341), 340
 		end
@@ -75,9 +84,14 @@ local function show(v: ImageLabel)
 	v.AncestryChanged:Connect(fit)
 end
 function M.load()
-	for n = 5, 1, -1 do
+	local folder, last = RS:WaitForChild("Assets"):WaitForChild("Sheet"), 1
+	while folder:FindFirstChild(last + 1 .. "_1") do last += 1 end
+	for n = last, 1, -1 do
 		local head, pixels = unpackSheet(n)
-		if n == 5 then for i, name in head.names do order[name] = i - 1 end end
+		if n == last then
+			for i, name in head.names do order[name] = i - 1 end
+			BIG = math.ceil(#head.names / 9)
+		end
 		local ok, err = pcall(function()
 			local size = Vector2.new(head.w, head.h)
 			local img = AssetService:CreateEditableImage({ Size = size })
@@ -91,6 +105,14 @@ function M.load()
 		if not ok then warn("[Brainrot Pet Simulator] Icons are switched off: " .. tostring(err)); return end
 		task.wait()
 	end
+	pcall(function()
+		local head, pixels = unpackSheet("Logo")
+		local size = Vector2.new(head.w, head.h)
+		local img = AssetService:CreateEditableImage({ Size = size })
+		img:WritePixelsBuffer(Vector2.zero, size, pixels)
+		logo = Content.fromObject(img)
+		logoRect = (head :: any).rect
+	end)
 	ready = true
 	for _, v in waiting do show(v) end
 	table.clear(waiting)

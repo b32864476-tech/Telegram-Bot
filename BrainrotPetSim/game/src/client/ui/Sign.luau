@@ -66,39 +66,50 @@ local function board(at: Instance, w: number, h: number, studs: number): (Billbo
 	g.Adornee = at :: any
 	return g, { f = g, w = w, h = h }
 end
-function M.egg(at: Instance, name: string, price: string, best: string, bestColor: Color3): BillboardGui
+function M.egg(at: Instance, name: string, price: string, best: string, rarity: string): BillboardGui
 	local g, b = board(at, 680, 256, 40)
 	local p = M.plate(b, 10, 10, 660, 236, T.Purple, 30)
 	M.text(p, 24, 16, 612, 60, name)
 	M.price(p, 185, 82, 290, 78, price)
-	M.text(p, 24, 172, 612, 46, "Best: " .. best, bestColor:Lerp(WHITE, 0.25))
+	Kit.rare(M.text(p, 24, 172, 612, 46, "Best: " .. best), rarity)
 	g.Parent = at
 	return g
 end
+-- lines without a plate, fat round letters with a black outline, one close under the other
+local function lines(b: Box, list: { any })
+	local y = 4
+	for _, q in list do
+		local t = M.text(b, 14, y, b.w - 28, q.h, q.t, q.c)
+		t.FontFace, t.Name = T.Round, q.n
+		t:SetAttribute("Round", true)
+		local s = t:FindFirstChildOfClass("UIStroke") :: any
+		s.Color = Color3.new(0, 0, 0)
+		pcall(function() s.Thickness = 0.1 end)
+		if q.rare then Kit.rare(t, q.rare) elseif q.shine then Kit.shine(t, q.shine) end
+		y += q.h * 0.94
+	end
+end
+-- a pet on a stand: name, rarity, boost
 function M.pet(at: Instance, name: string, rarity: string, boost: string): BillboardGui
-	local g, b = board(at, 600, 200, 40)
-	local col = T.Rarity[rarity]
-	local p = M.plate(b, 10, 10, 580, 180, Kit.shade(col, 0.7), 30)
-	M.text(p, 20, 12, 540, 56, name)
-	local band = M.plate(p, 175, 74, 230, 46, col, nil, 3)
-	M.text(band, 10, 6, 210, 34, rarity)
-	M.text(p, 20, 128, 540, 36, boost, Color3.fromRGB(180, 255, 238))
+	local g, b = board(at, 760, 172, 40)
+	lines(b, { { n = "Name", t = name, h = 72, rare = rarity }, { n = "Rarity", t = string.upper(rarity), h = 46, c = WHITE }, { n = "Boost", t = boost, h = 50, c = Color3.fromRGB(140, 255, 92) } })
 	g.Parent = at
 	return g
 end
--- over the head of a pet that follows a player: name and boost without a plate, both in the colour of the boost
-function M.tag(on: BasePart, up: number, name: string, boost: string, color: Color3, far: number): BillboardGui
-	local g, b = board(on, 460, 124, 44)
-	g.MaxDistance, g.StudsOffsetWorldSpace = far, Vector3.new(0, up, 0)
+-- over the head of a pet that follows a player: mutation, name in the colours of the rarity, size, boost. What it does not have is not written
+function M.tag(on: BasePart, up: number, x: { name: string, rarity: string, boost: string, color: Color3, far: number, label: string?, look: string?, size: string? }): BillboardGui
+	local list = {}
+	if x.label then table.insert(list, { n = "Mutation", t = x.label, h = 46, shine = x.look }) end
+	table.insert(list, { n = "Name", t = x.name, h = 62, rare = x.rarity })
+	if x.size then table.insert(list, { n = "Size", t = x.size, h = 40, c = WHITE }) end
+	table.insert(list, { n = "Boost", t = x.boost, h = 48, c = x.color:Lerp(WHITE, 0.12) })
+	local h = 10
+	for _, q in list do h += q.h * 0.94 end
+	local g, b = board(on, 460, h, 44)
+	g.MaxDistance, g.StudsOffsetWorldSpace = x.far, Vector3.new(0, up + (h - 124) / 88, 0) -- the lowest line always keeps its place
 	;(g :: any).DistanceLowerLimit = 26
 	g.Name = "PetTag"
-	local edge = Kit.shade(color, 0.3)
-	for i, q in { { name, 6, 58, color:Lerp(WHITE, 0.5) }, { boost, 66, 50, color:Lerp(WHITE, 0.08) } } :: { any } do
-		local t = M.text(b, 14, q[2], 432, q[3], q[1], q[4])
-		local s = t:FindFirstChildOfClass("UIStroke") :: UIStroke
-		s.Color = edge
-		t.Name = if i == 1 then "Name" else "Boost"
-	end
+	lines(b, list)
 	g.Parent = on
 	return g
 end

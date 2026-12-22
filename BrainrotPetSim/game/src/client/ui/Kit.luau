@@ -1,6 +1,7 @@
 --!strict
 -- Small set of building blocks. Every window is made only from these, so the style stays the same everywhere.
 local T = require(script.Parent.Parent.Parent.Shared.Theme)
+local Mut = require(script.Parent.Parent.Parent.Shared.Mutations)
 local Kit = {}
 Kit.T = T
 -- set by the client: how to draw a flat icon, a pet or egg picture, and how to play sounds/animations (nil in the preview)
@@ -60,12 +61,59 @@ function Kit.text(text: string, size: number, props: Props?): any
 		if k == "Outline" then outline = v else p[k] = v end
 	end
 	local l = new("TextLabel", p)
+	if p.FontFace == T.Round then l:SetAttribute("Round", true) end -- for the preview pictures
 	if outline > 0 then
 		Kit.stroke(outline, nil, true).Parent = l
 	end
 	return l
 end
 
+-- letters in the colours of a mutation; a white light runs over them every five seconds.
+-- a gradient of Roblox covers the whole label, the word is often shorter: so the colours are squeezed to where the letters really stand
+local shining: { any } = {}
+local function squeeze(label: any): (number, number)
+	local ok, share = pcall(function() return label.TextBounds.X / label.AbsoluteSize.X end)
+	if not ok or share ~= share or share <= 0.02 or share > 1 then share = 1 end
+	return if label.TextXAlignment == Enum.TextXAlignment.Left then 0 elseif label.TextXAlignment == Enum.TextXAlignment.Right then 1 - share else (1 - share) / 2, share
+end
+local function dye(label: any, id: string, moving: boolean)
+	label.TextColor3 = Color3.new(1, 1, 1)
+	local g = new("UIGradient", { Color = Mut.gradient(id, 2) })
+	g.Parent = label
+	table.insert(shining, { g = g, label = label, id = id, moving = moving, seed = (#shining * 1.37) % 5, share = 1 })
+end
+function Kit.shine(label: any, id: string) dye(label, id, true) end
+-- a name in the colours of its rarity; the three rarest shine too. Black letters get a light outline
+function Kit.rare(label: any, rarity: string): any
+	dye(label, rarity, Mut.Shine[rarity] == true)
+	if rarity == "Secret" then
+		local s = label:FindFirstChildOfClass("UIStroke")
+		if s then s.Color = Color3.fromRGB(236, 238, 250) end
+	end
+	return label
+end
+local shineAt = 0
+function Kit.stepShine(t: number)
+	if t - shineAt < 0.045 then return end
+	shineAt = t
+	for i = #shining, 1, -1 do
+		local q = shining[i]
+		if not q.g.Parent or not q.g:FindFirstAncestorWhichIsA("LayerCollector") then
+			q.lost = (q.lost or 0) + 1
+			if q.lost > 60 then table.remove(shining, i) end -- its window or its pet is gone
+			continue
+		end
+		q.lost = 0
+		local at = if q.moving then t + q.seed else 2
+		local runs = q.moving and at % 5 < 0.75
+		local from, share = squeeze(q.label)
+		if runs or q.ran or math.abs(share - q.share) > 0.01 then -- nothing to do while the light rests
+			q.g.Color = Mut.gradient(q.id, at, from, share)
+			q.share = share
+		end
+		q.ran = runs
+	end
+end
 -- 3D picture: coin, gem, potion, egg_W1E1, pet_<Id> ...
 function Kit.icon(name: string, props: Props?): any
 	-- pets and eggs are shown as models, everything else is a flat picture
@@ -102,12 +150,20 @@ local function ramp(list: { { any } }): any
 end
 local WHITE = Color3.new(1, 1, 1)
 local RAINBOW = ramp({ { 0, Color3.fromRGB(255, 196, 40) }, { 0.22, Color3.fromRGB(120, 226, 60) }, { 0.45, Color3.fromRGB(30, 206, 226) }, { 0.68, Color3.fromRGB(50, 120, 255) }, { 1, Color3.fromRGB(206, 60, 255) } })
+local SUNSET = ramp({ { 0, Color3.fromRGB(255, 176, 20) }, { 0.5, Color3.fromRGB(255, 62, 120) }, { 1, Color3.fromRGB(150, 60, 255) } })
+local SKY = ramp({ { 0, Color3.fromRGB(84, 190, 255) }, { 0.5, Color3.fromRGB(84, 118, 255) }, { 1, Color3.fromRGB(150, 66, 246) } })
 -- the look of every plate: light on the top that sinks into a deep colour, a bright rim inside the black outline, soft shadow under it
--- how: "tile" = also a darker strip at the bottom, "rainbow" = tile with all colours, "plate" = nothing more
+-- how: "tile" = also a darker strip at the bottom, "rainbow" = tile with all colours, "sunset" = plate from gold to violet, "sky" = plate from blue to violet like the loading screen, "plate" = nothing more
 function Kit.finish(f: any, color: Color3, r: number, stroke: number, how: string)
 	if how == "rainbow" then
 		f.BackgroundColor3 = WHITE
 		new("UIGradient", { Name = "Body", Rotation = 55, Color = RAINBOW, Parent = f })
+	elseif how == "sunset" then
+		f.BackgroundColor3 = WHITE
+		new("UIGradient", { Name = "Body", Rotation = 0, Color = SUNSET, Parent = f })
+	elseif how == "sky" then
+		f.BackgroundColor3 = WHITE
+		new("UIGradient", { Name = "Body", Rotation = 90, Color = SKY, Parent = f })
 	else
 		local top = color:Lerp(WHITE, 0.2)
 		f.BackgroundColor3 = top

@@ -1,9 +1,10 @@
 --!strict
 -- Pure rules of the game: no Roblox services here, so everything can be tested outside Studio.
 local Config = require(script.Parent.Config)
+local Mut = require(script.Parent.Mutations)
 local L = {}
 
-export type OwnedPet = { uid: string, id: string, tier: number, eq: boolean?, lock: boolean? }
+export type OwnedPet = { uid: string, id: string, tier: number, mut: string?, size: string?, eq: boolean?, lock: boolean? }
 export type State = {
 	coins: number, gems: number, rebirths: number, world: number, zone: number, total: number, donated: number,
 	pets: { OwnedPet }, index: { [string]: boolean }, up: { [string]: number }, boosts: { [string]: number },
@@ -39,6 +40,14 @@ function L.fmt(n: number): string
 	if string.find(s, "%.") then s = string.gsub(string.gsub(s, "0+$", ""), "%.$", "") end
 	return s .. SUF[i + 1]
 end
+function L.comma(n: number): string
+	local s = tostring(math.floor(n))
+	while true do
+		local r, k = string.gsub(s, "^(%d+)(%d%d%d)", "%1,%2")
+		s = r
+		if k == 0 then return s end
+	end
+end
 function L.clock(sec: number): string
 	sec = math.max(0, math.floor(sec))
 	if sec >= 3600 then return string.format("%dh %02dm", sec // 3600, sec % 3600 // 60) end
@@ -46,7 +55,7 @@ function L.clock(sec: number): string
 end
 
 function L.new(now: number): State
-	return { coins = 100, gems = 10, rebirths = 0, world = 1, zone = 1, total = 0, donated = 0, pets = {}, index = {}, up = {}, boosts = {}, gifts = {}, codes = {}, settings = { music = true, musicVol = 0.7, sfx = true, fast = false, others = true, auto = false, skip = false }, passes = {}, daily = 0, spin = 0, spins = 0, unlocked = { ["11"] = true }, joined = now, last = now, playtime = 0, receipts = {}, eggs = 0, tutorial = 0 }
+	return { coins = 100, gems = 10, rebirths = 0, world = 1, zone = 1, total = 0, donated = 0, pets = {}, index = {}, up = {}, boosts = {}, gifts = {}, codes = {}, settings = { music = true, musicVol = 0.7, sfx = true, fast = false, others = true, auto = false, skip = false }, passes = {}, daily = 0, spin = 0, spins = 0, unlocked = { ["11"] = true }, joined = now, last = now, playtime = 0, receipts = {}, given = {}, promise = {}, eggs = 0, tutorial = 0 }
 end
 -- fills fields that old saves do not have yet
 function L.repair(s: any, now: number): State
@@ -59,7 +68,10 @@ function L.repair(s: any, now: number): State
 	end
 	for i = #s.pets, 1, -1 do
 		local p = s.pets[i]
-		if type(p) ~= "table" or not PET[p.id] or not Config.Tiers[p.tier] then table.remove(s.pets, i) end
+		if type(p) ~= "table" or not PET[p.id] or not Config.Tiers[p.tier] then table.remove(s.pets, i) else
+			if not Mut.real(p.mut) then p.mut = nil end
+			if not Mut.size(p.size) then p.size = nil end
+		end
 	end
 	L.rescue(s)
 	return s
@@ -103,7 +115,18 @@ function L.storage(s: State): number
 end
 function L.rebirthCost(n: number): number return Config.RebirthBase * Config.RebirthStep ^ n end
 function L.petPower(p: OwnedPet): number
-	return PET[p.id].power * Config.Tiers[p.tier].mult
+	return PET[p.id].power * Config.Tiers[p.tier].mult * Mut.power(p.mut, PET[p.id].rarity) * Mut.strong(p.size)
+end
+-- percents this very pet gives: its own boost, stronger with every fusion with its mutation and its size
+function L.petBoost(p: OwnedPet): number
+	local d = PET[p.id]
+	local top = if d.boost.kind == "walk" then 120 elseif d.boost.kind == "speed" then 300 elseif d.boost.kind == "magnet" then 400 else math.huge
+	return math.min(top, math.floor(d.boost.value * (1 + 0.5 * (p.tier - 1)) * Mut.boost(p.mut, d.rarity) * math.sqrt(Mut.strong(p.size)) + 0.5))
+end
+-- the words of a boost with the real number of this pet
+function L.boostText(p: OwnedPet): string
+	local b = PET[p.id].boost
+	return (string.gsub(b.text, "%+" .. b.value .. "%%", "+" .. L.petBoost(p) .. "%%", 1))
 end
 function L.team(s: State): { OwnedPet }
 	local t = {}
@@ -120,7 +143,7 @@ function L.boost(s: State, kind: string, w: number, z: number, now: number): num
 		if p.eq then
 			local b = PET[p.id].boost
 			if b.kind == kind and (b.scope == "all" or b.scope == "w" .. w or b.scope == "z" .. w .. z) then
-				add += b.value / 100 * (1 + 0.5 * (p.tier - 1))
+				add += L.petBoost(p) / 100
 			end
 		end
 	end
@@ -133,8 +156,10 @@ function L.boost(s: State, kind: string, w: number, z: number, now: number): num
 	if kind == "walk" then m *= 1 + L.level(s, "speed") * 0.05 end
 	if kind == "magnet" then m *= 1 + L.level(s, "magnet") * 0.15 end
 	if kind == "coins" then m *= (1 + s.rebirths * Config.RebirthBonus) * (if s.passes.Coins2 then 2 else 1) end
+	if kind == "gems" and s.passes.GemsX2 or kind == "dmg" and s.passes.Damage2 then m *= 2 end
 	if s.passes.VIP and (kind == "coins" or kind == "gems" or kind == "dmg") then m *= 1.25 end
-	return m
+	-- faster than this nobody can play
+	return if kind == "walk" then math.min(m, 2.6) elseif kind == "speed" then math.min(m, 5) elseif kind == "magnet" then math.min(m, 8) else m
 end
 function L.teamPower(s: State): number
 	local n = 0
@@ -176,8 +201,8 @@ function L.roll(eggId: string, luck: number, r: number): string
 	end
 	return t[1].id
 end
-function L.give(s: State, id: string, uid: string, tier: number?): OwnedPet
-	local p: OwnedPet = { uid = uid, id = id, tier = tier or 1, eq = #L.team(s) < L.slots(s) }
+function L.give(s: State, id: string, uid: string, tier: number?, mut: string?, size: string?): OwnedPet
+	local p: OwnedPet = { uid = uid, id = id, tier = tier or 1, mut = mut, size = size, eq = #L.team(s) < L.slots(s) }
 	table.insert(s.pets, p)
 	s.index[id .. (tier or 1)] = true
 	return p
@@ -219,16 +244,22 @@ end
 function L.fuse(s: State, id: string, tier: number, uid: string): (boolean, string?)
 	if not PET[id] or not Config.Tiers[tier + 1] then return false, "This pet is already Rainbow" end
 	if L.count(s, id, tier) < Config.FuseCount then return false, "You need " .. Config.FuseCount .. " equal pets" end
-	local left, eq = Config.FuseCount, false
-	for i = #s.pets, 1, -1 do
-		local p = s.pets[i]
-		if left > 0 and p.id == id and p.tier == tier and not p.lock then
-			eq = eq or (p.eq == true)
-			table.remove(s.pets, i)
-			left -= 1
-		end
+	-- plain pets go first; if mutated ones are needed too, the best mutation and the biggest size stay on the new pet
+	local list, eq, mut, size, grown = {}, false, nil :: string?, nil :: string?, 0
+	for _, p in s.pets do if p.id == id and p.tier == tier and not p.lock then table.insert(list, p) end end
+	table.sort(list, function(a, b)
+		local x, y = L.petPower(a), L.petPower(b)
+		return if x == y then a.uid < b.uid else x < y
+	end)
+	for i = 1, Config.FuseCount do
+		local p = list[i]
+		eq = eq or (p.eq == true)
+		mut = p.mut or mut
+		local _, k = Mut.size(p.size)
+		if k > grown then size, grown = p.size, k end
+		table.remove(s.pets, table.find(s.pets, p) :: number)
 	end
-	local p = L.give(s, id, uid, tier + 1)
+	local p = L.give(s, id, uid, tier + 1, mut, size)
 	p.eq = eq or p.eq
 	return true
 end

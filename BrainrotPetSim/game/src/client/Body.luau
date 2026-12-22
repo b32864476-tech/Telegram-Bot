@@ -10,7 +10,7 @@ local me = Players.LocalPlayer
 local sin, A = math.sin, CFrame.Angles
 -- the same animations that the standard R6 "Animate" script plays
 local IDS: { [string]: number } = { idle = 180435571, look = 180435792, walk = 180426354, jump = 125750702, fall = 180436148, climb = 180436334, sit = 178130996 }
-type Rig = { char: Model, hum: Humanoid, tracks: { [string]: AnimationTrack }, now: string, jump: number }
+type Rig = { char: Model, hum: Humanoid, tracks: { [string]: AnimationTrack }, now: string, jump: number, posed: number }
 local rig: Rig? = nil
 
 local function setup(char: Model)
@@ -18,7 +18,13 @@ local function setup(char: Model)
 	local hum = char:WaitForChild("Humanoid", 10) :: Humanoid?
 	if not hum then return end
 	local animator = hum:WaitForChild("Animator", 10) :: Animator?
-	if not animator or char:FindFirstChild("Animate") or hum.RigType ~= Enum.HumanoidRigType.R6 or not char:IsDescendantOf(workspace) then return end
+	if not animator or hum.RigType ~= Enum.HumanoidRigType.R6 or not char:IsDescendantOf(workspace) then return end
+	-- the standard script would play its own animations over the poses of the cinematics
+	local old = char:FindFirstChild("Animate")
+	if old then
+		old:Destroy()
+		for _, t in animator:GetPlayingAnimationTracks() do t:Stop(0) end
+	end
 	local tracks: { [string]: AnimationTrack } = {}
 	for name, id in IDS do
 		local a = Instance.new("Animation")
@@ -27,7 +33,7 @@ local function setup(char: Model)
 		t.Priority, t.Looped = Enum.AnimationPriority.Core, name ~= "jump" and name ~= "look"
 		tracks[name] = t
 	end
-	rig = { char = char, hum = hum, tracks = tracks, now = "", jump = 0 }
+	rig = { char = char, hum = hum, tracks = tracks, now = "", jump = 0, posed = 0 }
 	-- now and then the player looks around while standing
 	tracks.idle.DidLoop:Connect(function()
 		if rig and rig.char == char and rig.now == "idle" and math.random() < 0.1 then tracks.look:Play(0.2) end
@@ -50,7 +56,12 @@ RunS.PreAnimation:Connect(function()
 	if not root then return end
 	local v, state, size = root.AssemblyLinearVelocity, r.hum:GetState(), r.char:GetScale()
 	local flat = Vector3.new(v.X, 0, v.Z).Magnitude
-	if state == Enum.HumanoidStateType.Seated then
+	-- a cinematic holds the body: under its pose the player simply stands. Without this the arms went up (falling) when the pose let go
+	if M.fly then r.posed = os.clock() end
+	local held = os.clock() - r.posed < 0.7
+	if M.fly or held and flat <= 0.75 and state ~= Enum.HumanoidStateType.Jumping then
+		play(r, "idle", 0.1)
+	elseif state == Enum.HumanoidStateType.Seated then
 		play(r, "sit", 0.3)
 	elseif state == Enum.HumanoidStateType.Climbing then
 		play(r, "climb", 0.1)
@@ -59,7 +70,7 @@ RunS.PreAnimation:Connect(function()
 		r.jump = os.clock()
 		play(r, "jump", 0.1)
 	elseif state == Enum.HumanoidStateType.Freefall then
-		if os.clock() - r.jump > 0.3 then play(r, "fall", 0.3) end
+		if os.clock() - r.jump > 0.3 and not held then play(r, "fall", 0.3) end
 	elseif flat > 0.75 then
 		play(r, "walk", 0.1)
 		r.tracks.walk:AdjustSpeed(flat / 14.5 / size) -- the steps match the ground
@@ -69,10 +80,26 @@ RunS.PreAnimation:Connect(function()
 end)
 
 -- Transform axes of R6 joints: shoulders and hips swing around Z (right side +, left side - is forward), X lifts sideways; neck and root: X nods forward, Z turns, Y rolls
+-- The pose goes into C0, not into Transform: Transform belongs to the running animation, which may write it again. C0 is divided by it, so only the pose is seen
+local rest: { [Motor6D]: CFrame } = {}
 local function joint(from: Instance?, name: string, pose: CFrame, k: number)
 	local m = from and from:FindFirstChild(name)
-	if m and m:IsA("Motor6D") then m.Transform = m.Transform:Lerp(pose, k) end
+	if not m then return end
+	if m:IsA("Motor6D") then
+		local c = rest[m]
+		if not c then c = m.C0; rest[m] = c end
+		local now = m.Transform
+		m.C0 = c * now:Lerp(pose, k) * now:Inverse()
+	elseif m:IsA("AnimationConstraint") then -- the newer kind of joint
+		m.Transform = m.Transform:Lerp(pose, k)
+	end
 end
+local function release(char: Model) -- the joints as they were
+	for m, c in rest do
+		if not m.Parent then rest[m] = nil elseif m:IsDescendantOf(char) then m.C0 = c; rest[m] = nil end
+	end
+end
+local posed: { [Model]: boolean } = {}
 local function apply(char: Model, f: any)
 	local t, w, k = os.clock(), f.wave, math.clamp(f.k, 0, 1)
 	local torso, root = char:FindFirstChild("Torso"), char:FindFirstChild("HumanoidRootPart")
@@ -87,7 +114,10 @@ local function apply(char: Model, f: any)
 	joint(torso, "Neck", A(f.head, 0, 0), k)
 end
 RunS.PreSimulation:Connect(function()
-	if M.fly and me.Character then apply(me.Character, M.fly) end
-	for char, f in M.others do if char.Parent then apply(char, f) else M.others[char] = nil end end
+	for char in posed do
+		if not (M.fly and char == me.Character) and not M.others[char] then release(char); posed[char] = nil end
+	end
+	if M.fly and me.Character then posed[me.Character] = true; apply(me.Character, M.fly) end
+	for char, f in M.others do if char.Parent then posed[char] = true; apply(char, f) else M.others[char] = nil end end
 end)
 return M

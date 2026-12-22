@@ -40,9 +40,11 @@ local function jump(pill: any)
 	s.Scale = 1.12
 	Fx.tween(s, 0.22, { Scale = 1 }, Enum.EasingStyle.Back)
 end
-local function plus(pill: any, amount: number)
-	local p = inLayer(pill.AbsolutePosition + Vector2.new(pill.AbsoluteSize.X, pill.AbsoluteSize.Y / 2))
-	local t = Kit.text("+" .. L.fmt(amount), 30, { Size = UDim2.fromOffset(170, 40), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(p.X + 14, p.Y), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(150, 255, 110), ZIndex = 26, Parent = M.layer })
+local function plus(k: string, pill: any, amount: number)
+	-- right of the number and of the plus button
+	local last = pill:FindFirstChild("More") or M.hud[k]
+	local p = inLayer(Vector2.new(last.AbsolutePosition.X + last.AbsoluteSize.X, pill.AbsolutePosition.Y + pill.AbsoluteSize.Y / 2))
+	local t = Kit.text("+" .. L.fmt(amount), 34, { FontFace = Kit.T.Round, Size = UDim2.fromOffset(170, 40), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(p.X + 14, p.Y), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(150, 255, 110), ZIndex = 26, Parent = M.layer })
 	local s = Kit.new("UIScale", { Scale = 0.2, Parent = t })
 	Fx.tween(s, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
 	Fx.tween(t, 1, { Position = t.Position - UDim2.fromOffset(0, 26) })
@@ -56,7 +58,7 @@ function M.pour(k: string, from: Vector2, n: number, amount: number?)
 	local pill = hud[k].Parent
 	if Fx.low then n = math.ceil(n / 2) end
 	n = math.min(n, 40 - busy)
-	if amount then task.delay(0.55, function() if pill.Parent then plus(pill, amount) end end) end
+	if amount then task.delay(0.55, function() if pill.Parent then plus(k, pill, amount) end end) end
 	for i = 1, n do
 		busy += 1
 		task.spawn(function()

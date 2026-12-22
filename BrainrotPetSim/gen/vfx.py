@@ -57,8 +57,8 @@ def bolt(seed=11):
 def one(f,n=128): g=np.linspace(-1,1,n); y,x=np.meshgrid(g,g,indexing='ij'); a,l=f(x,y,np.hypot(x,y)); return [(np.clip(a,0,1),np.clip(l,0,1))]
 def flare(x,y,r):
     a=np.arctan2(y,x); m=fbm((8,512),40,3,3)[4]; ray=np.interp(a,np.linspace(-math.pi,math.pi,512),np.roll(m,0)); e=st(1-r,0,.6); return e*(1.1*np.exp(-(r/.13)**2)+.55*np.exp(-r/.22)+.5*st(ray,.45,.9)*np.exp(-r/.33)),.6+.6*np.exp(-(r/.25)**2)
-def streak(x,y,r):
-    w=.13*np.clip(1-np.abs(y)**1.6,0,1)**.8*(.35+.65*st(-y,-1,.6))+.004; e=st(1-np.abs(y),0,.2); return e*(np.exp(-(x/w)**2)+.3*np.exp(-(x/(w*3.2))**2))*st(1-np.abs(x),0,.3),.55+.6*np.exp(-(x/w)**2)
+def streak(x,y,r): # lies: Roblox turns the left-right axis of a picture into the direction of flight (VelocityParallel)
+    x,y=y,x; w=.13*np.clip(1-np.abs(y)**1.6,0,1)**.8+.004; e=st(1-np.abs(y),0,.2); return e*(np.exp(-(x/w)**2)+.3*np.exp(-(x/(w*3.2))**2))*st(1-np.abs(x),0,.3),.55+.6*np.exp(-(x/w)**2)
 def dot(x,y,r): return st(1-r,0,1)*.35+np.exp(-(r/.26)**2),.7+.3*np.exp(-(r/.3)**2)
 def wind(x,y,r):
     """a thin torn arc of air"""

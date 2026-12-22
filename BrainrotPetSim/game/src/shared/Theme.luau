@@ -3,6 +3,8 @@
 return {
 	Font = Enum.Font.FredokaOne,
 	Face = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.ExtraBold),
+	-- fat round letters: coins, gems, shop
+	Round = Font.new("rbxasset://fonts/families/FredokaOne.json", Enum.FontWeight.Regular),
 	Ink = Color3.fromRGB(11, 12, 18),
 	Panel = Color3.fromRGB(30, 36, 54),
 	Panel2 = Color3.fromRGB(41, 49, 73),
@@ -25,9 +27,10 @@ return {
 		Rare = Color3.fromRGB(30, 136, 255),
 		Epic = Color3.fromRGB(156, 66, 255),
 		Legendary = Color3.fromRGB(255, 170, 14),
-		Secret = Color3.fromRGB(255, 58, 92),
-		Mythic = Color3.fromRGB(24, 214, 196),
+		Secret = Color3.fromRGB(46, 47, 60),
+		Mythic = Color3.fromRGB(240, 24, 44),
 	} :: { [string]: Color3 },
+	Glow = { Secret = Color3.fromRGB(176, 170, 226) } :: { [string]: Color3 }, -- black cannot shine: light and sparks of secret pets
 	-- what a pet boosts: its colour over the head of the pet
 	Boost = {
 		dmg = Color3.fromRGB(255, 74, 66),

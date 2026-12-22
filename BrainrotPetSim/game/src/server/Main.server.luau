@@ -3,6 +3,7 @@
 local Players, RS, Market, Http = game:GetService("Players"), game:GetService("ReplicatedStorage"), game:GetService("MarketplaceService"), game:GetService("HttpService")
 local Shared = script.Parent.Parent.Shared
 local Config, L, Places = require(Shared.Config), require(Shared.Logic), require(Shared.Places)
+local Mut = require(Shared.Mutations)
 local Core, Store = require(script.Parent.Core), require(script.Parent.Store)
 local DataFolder = RS:WaitForChild("Data")
 local Data = require(DataFolder:WaitForChild("Data") :: ModuleScript) :: any
@@ -26,7 +27,7 @@ for w, world in Worlds do
 	pad.Parent = workspace
 end
 
-type P = { s: any, save: boolean, joined: number, target: { number }?, nextHit: number, toy: any, hatch: any, calls: number, callT: number, dirty: boolean, best: number, trip: number?, caught: boolean? }
+type P = { s: any, save: boolean, joined: number, target: { number }?, nextHit: number, toy: any, hatch: any, calls: number, callT: number, dirty: boolean, best: number, trip: number?, stun: number? }
 local all: { [Player]: P } = {}
 local boards: { [string]: { any } } = {}
 local eventEnd = 0
@@ -45,11 +46,11 @@ for w, world in Worlds do
 end
 -- the last entry of every world is its boss: it sleeps (back = never) until the clock below calls it
 local Foes = require(script.Parent.Parent.Shared.Foes)
-type Boss = { i: number, next: number, till: number, spot: number }
+type Boss = { i: number, next: number, till: number, spot: number, act: number, turn: number }
 local bosses: { Boss } = {}
 for w in Worlds do
 	table.insert(breaks[w], { hp = 0, max = 1, kind = "Boss", zone = 1, pos = Places.Offset[w], by = {}, back = math.huge })
-	bosses[w] = { i = #breaks[w], next = 0, till = 0, spot = 1 }
+	bosses[w] = { i = #breaks[w], next = 0, till = 0, spot = 1, act = 0, turn = 0 }
 end
 local function root(p: Player): BasePart?
 	local c = p.Character
@@ -64,7 +65,7 @@ end
 -- ---------- player state ----------
 local function look(p: Player, d: P)
 	local t = {}
-	for _, x in L.team(d.s) do table.insert(t, x.id .. ":" .. x.tier) end
+	for _, x in L.team(d.s) do table.insert(t, x.id .. ":" .. x.tier .. ":" .. (x.mut or "") .. ":" .. (x.size or "")) end
 	p:SetAttribute("Pets", table.concat(t, ","))
 	p:SetAttribute("World", d.s.world)
 	local ls = p:FindFirstChild("leaderstats")
@@ -154,7 +155,7 @@ local function passes(p: Player, d: P)
 	for _, g in Config.Passes do
 		if g.id ~= 0 then
 			local ok, own = pcall(function() return Market:UserOwnsGamePassAsync(p.UserId, g.id) end)
-			if ok then d.s.passes[g.key] = own or nil end
+			if ok and own then Core.own(d.s, g, now()) elseif ok then d.s.passes[g.key] = nil end
 		else
 			d.s.passes[g.key] = nil
 		end
@@ -221,21 +222,20 @@ Act.OnServerInvoke = function(p: Player, name: any, ...: any): ...any
 		sync(p, d)
 		return true, nil, { boards = boards, offline = d.toy.offline or 0, event = eventEnd }
 	end
-	if name == "Catch" then -- coins of the run on the loading screen: once per visit, never many
-		local n = ...
-		if d.caught or type(n) ~= "number" or n ~= n or n < 1 then return false end
-		d.caught = true
-		local got = math.floor(math.min(n, 60))
-		d.s.coins += got
-		sync(p, d)
-		return true, got
-	end
 	if name == "Trip" then -- the others in this world see how somebody flies away or lands
 		local stage = ...
 		if stage ~= "go" and stage ~= "land" then return false end
 		if t - (d.trip or -99) < 1.5 then return false end
 		d.trip = t
 		for q, e in all do if q ~= p and e.s.world == d.s.world then Push:FireClient(q, "Trip", p, stage, d.s.world) end end
+		return true
+	end
+	if name == "Stun" then -- the attack of a boss has caught this player or only the pets: they cannot fight for a moment, the others see the stars
+		local b = breaks[d.s.world][bosses[d.s.world].i]
+		if b.back ~= 0 or t - (d.stun or -99) < 0.8 then return false end
+		d.stun = t
+		d.nextHit = math.max(d.nextHit, t + Config.BossActs.stun)
+		for q, e in all do if q ~= p and e.s.world == d.s.world then Push:FireClient(q, "Stunned", p, (...) == true) end end
 		return true
 	end
 	if name == "World" then -- health of everything in the current world
@@ -279,14 +279,26 @@ Target.OnServerEvent:Connect(function(p: Player, i: any)
 end)
 
 -- ---------- fighting ----------
+-- who did the most damage to a boss (of those who are still in its world)
+local function leader(w: number, b: B): Player?
+	local best, most = nil :: Player?, 0
+	for p, x in b.by do
+		local d = all[p]
+		if d and d.s.world == w and x > most then best, most = p, x end
+	end
+	return best
+end
 local function reward(w: number, i: number, b: B)
 	local sum = 0
 	for _, x in b.by do sum += x end
+	local top = if b.kind == "Boss" then leader(w, b) else nil
 	local event = now() < eventEnd
 	for p, x in b.by do
 		local d = all[p]
-		if d and d.s.world == w then
-			local share = math.clamp(x / sum, 0.25, 1)
+		if top and top ~= p then -- the whole loot of a boss belongs to the best one
+			if d and d.s.world == w then Push:FireClient(p, "Note", top.DisplayName .. " did the most damage and gets the loot", false) end
+		elseif d and d.s.world == w then
+			local share = if top then 1 else math.clamp(x / sum, 0.25, 1)
 			local coins = L.reward(d.s, b.kind, w, b.zone, now(), event) * share
 			Core.coins(d.s, coins)
 			local gems = 0
@@ -294,23 +306,25 @@ local function reward(w: number, i: number, b: B)
 				gems = math.ceil((if b.kind == "ChestSecret" then 25 elseif b.kind == "Chest" then 8 else 1) * L.boost(d.s, "gems", w, b.zone, now()))
 				d.s.gems += gems
 			end
-			local pet: string?, fresh = nil, false
+			local pet: string?, fresh, mut, size = nil, false, nil :: string?, nil :: string?
 			if b.kind == "Boss" then
-				gems = math.ceil(Config.Boss.gems * (0.6 + share) * L.boost(d.s, "gems", w, b.zone, now()))
+				gems = math.ceil(Config.Boss.gems * 1.6 * L.boost(d.s, "gems", w, b.zone, now()))
 				d.s.gems += gems
-				if x / sum >= Config.Boss.share then
+				do
 					local r = rng:NextNumber()
 					local rarity = if r < Config.Boss.mythic then "Mythic" elseif r < Config.Boss.mythic + Config.Boss.secret then "Secret" else nil
 					for _, q in Data.pets do
 						if q.world == w and q.rarity == rarity then
-							pet, fresh = q.id, not d.s.index[q.id]
-							L.give(d.s, q.id, string.sub(Http:GenerateGUID(false), 1, 13))
+							pet, fresh = q.id, not d.s.index[q.id .. 1]
+							mut = Mut.roll(rng:NextNumber(), L.boost(d.s, "luck", w, b.zone, now()))
+							size = Mut.rollSize(rng:NextNumber())
+							L.give(d.s, q.id, string.sub(Http:GenerateGUID(false), 1, 13), 1, mut, size)
 						end
 					end
 				end
 			end
 			d.dirty = true
-			Push:FireClient(p, "Reward", i, coins, gems, pet, fresh)
+			Push:FireClient(p, "Reward", i, coins, gems, pet, fresh, mut, size)
 			if pet then task.delay(0.6, function() if all[p] == d then sync(p, d) end end) end -- after the message: the player sees the pet in the film first
 		end
 		if d and d.target and d.target[1] == w and d.target[2] == i then d.target = nil end
@@ -341,7 +355,8 @@ task.spawn(function()
 					local dmg = math.min(L.damage(d.s, w, b.zone, now()) * (if crit then Config.CritMult else 1), b.hp)
 					b.hp -= dmg
 					b.by[p] = (b.by[p] or 0) + dmg
-					inWorld(w, "Hit", i, b.hp / b.max, dmg, crit, p)
+					local top = if b.kind == "Boss" then leader(w, b) else nil
+					inWorld(w, "Hit", i, b.hp / b.max, dmg, crit, p, top and top.DisplayName)
 					if b.hp <= b.max * 1e-9 then reward(w, i, b) end
 				end
 			end
@@ -381,6 +396,19 @@ task.spawn(function()
 					for z = 1, 4 do if d.s.unlocked[w .. "" .. z] then open[z] = true end end
 				end
 			end
+			if b.back == 0 and os.clock() >= q.act then -- a big attack against somebody who is near
+				q.act = os.clock() + Config.BossActs.from + rng:NextNumber() * (Config.BossActs.to - Config.BossActs.from)
+				local near = {}
+				for p, d in all do
+					local r = d.s.world == w and root(p)
+					if r and (r.Position - b.pos).Magnitude < Config.BossActs.range then table.insert(near, p) end
+				end
+				if #near > 0 then
+					local list = Config.BossActs.list[w]
+					q.turn = q.turn % #list + 1
+					inWorld(w, "BossAct", q.i, list[q.turn], near[rng:NextInteger(1, #near)], rng:NextInteger(1, 1000000))
+				end
+			end
 			if b.back == 0 then -- it leaves when its time is over and nobody hurts it
 				if here == 0 or (t >= q.till and (next(b.by) == nil or t >= q.till + 120)) then
 					b.back, b.by, q.next = math.huge, {}, t + Config.Boss.every
@@ -397,6 +425,7 @@ task.spawn(function()
 				b.pos = Places.Offset[w] + Vector3.new(at[1], at[2], at[3])
 				b.max = L.zone(w, b.zone).hp * Config.Breakables.Boss.hp * (1 + 0.6 * (here - 1))
 				b.hp, b.by, b.back, q.till = b.max, {}, 0, t + Config.Boss.stay
+				q.act = os.clock() + 7
 				inWorld(w, "Boss", q.i, b.zone, q.spot, q.till, 1)
 			end
 		end
@@ -430,13 +459,25 @@ end)
 -- ---------- Robux ----------
 Market.PromptGamePassPurchaseFinished:Connect(function(p: any, id: number, bought: boolean)
 	local d = all[p]
-	if not d or not bought then return end
+	if not d or not bought or id == 0 then return end
 	for _, g in Config.Passes do
-		if g.id == id and id ~= 0 then
-			d.s.passes[g.key] = true
-			d.s.donated += g.robux
-			sync(p, d)
-			Push:FireClient(p, "Note", g.name .. " is yours. Thank you!", true)
+		if g.id == id then
+			-- this event can be faked by a cheater, so Roblox is asked who really owns the pass (it may need a moment to know).
+			-- a test purchase in Studio is never owned for real
+			local own = game:GetService("RunService"):IsStudio()
+			for try = 1, 8 do
+				if own or not p.Parent then break end
+				local ok, res = pcall(function() return Market:UserOwnsGamePassAsync(p.UserId, id) end)
+				own = ok and res == true
+				if not own then task.wait(try) end
+			end
+			if not own or all[p] ~= d then return end -- a late answer is caught when the player joins again
+			if Core.own(d.s, g, now()) then
+				d.s.donated += g.robux
+				sync(p, d)
+				Push:FireClient(p, "Bought", g.key)
+				if d.save then Store.save(p.UserId, d.s, false) end
+			end
 		end
 	end
 end)
@@ -447,10 +488,10 @@ Market.ProcessReceipt = function(r: any): Enum.ProductPurchaseDecision
 	if not p or not d then return later end
 	local key = tostring(r.PurchaseId)
 	if d.s.receipts[key] then return if not d.save or Store.save(p.UserId, d.s, false) then done else later end
-	if not Core.product(d.s, r.ProductId, r.CurrencySpent or 0) then return later end
+	if not Core.product(d.s, r.ProductId, r.CurrencySpent or 0, now()) then return later end
 	d.s.receipts[key] = true
 	sync(p, d)
-	Push:FireClient(p, "Note", "Thank you for your support!", true)
+	for _, g in Config.Products do if g.id == r.ProductId then Push:FireClient(p, "Bought", g.key) end end
 	-- the purchase counts only when it is really saved
 	return if not d.save or Store.save(p.UserId, d.s, false) then done else later
 end

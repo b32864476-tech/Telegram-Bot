@@ -86,12 +86,82 @@ s.coins = L.rebirthCost(s.rebirths)
 local r = s.rebirths
 ok("rebirth", (act("Rebirth")) and s.rebirths == r + 1 and s.coins == 0)
 ok("toy", (act("Toy", "Trampoline", 1)) and not (act("Toy", "Trampoline", 1)))
-ok("pass soon", not (act("Pass", "Coins2")) and #bought == 0)
+-- Robux: nothing without an id, nothing without a purchase, everything promised after it
+s = L.new(now)
+act("Pass", "Coins2"); act("Product", "CoinPack5"); act("Product", "GemPack5"); act("Pass", "Starter")
+ok("no id: nothing", #bought == 0 and next(s.passes) == nil and s.coins == 100 and s.gems == 10 and next(s.boosts) == nil)
+ok("id 0 is no product", not Core.product(s, 0, 100, now) and s.donated == 0)
+for i, p in Config.Passes do p.id = 100 + i end
+for i, p in Config.Products do p.id = 900 + i end
+for _, p in Config.Products do
+	s = L.new(now)
+	act("Product", p.key)
+	ok("prompt " .. p.key, #bought == 1 and bought[1] == "product" .. p.id and s.coins == 100 and s.gems == 10 and next(s.boosts) == nil)
+	table.clear(bought)
+	ok("paid " .. p.key, Core.product(s, p.id, p.robux, now) and s.donated == p.robux)
+	ok("coins " .. p.key, s.coins == 100 + (p.coins or 0) * L.scale(s))
+	ok("gems " .. p.key, s.gems == 10 + (p.gems or 0))
+	local k = 0
+	for id, t in s.boosts do k += 1; ok("time " .. p.key, table.find(p.boosts, id) and t == now + p.time) end
+	ok("boosts " .. p.key, k == #(p.boosts or {}))
+end
+do
+	local text = {}
+	for _, p in Config.Products do ok("own icon " .. p.key, not text[p.icon]); text[p.icon] = true end
+	for _, p in Config.Passes do ok("own icon " .. p.key, not text[p.icon]); text[p.icon] = true end
+end
+local before = { coins = L.boost(s, "coins", 1, 1, now + 9e4), gems = L.boost(s, "gems", 1, 1, now + 9e4), dmg = L.boost(s, "dmg", 1, 1, now + 9e4), luck = L.boost(s, "luck", 1, 1, now + 9e4) }
+for key, kind in { Coins2 = "coins", GemsX2 = "gems", Damage2 = "dmg", Luck2 = "luck" } do
+	for _, p in Config.Passes do if p.key == key then
+		act("Pass", key)
+		ok("not yet " .. key, not s.passes[key] and L.boost(s, kind, 1, 1, now + 9e4) == before[kind])
+		ok("new " .. key, Core.own(s, p, now) and not Core.own(s, p, now))
+		ok("double " .. key, L.boost(s, kind, 1, 1, now + 9e4) == before[kind] * 2)
+	end end
+end
+s = L.new(now)
+local star = Config.Passes[1]
+Core.own(s, star, now); Core.own(s, star, now); s.passes.Starter = nil; Core.own(s, star, now)
+ok("starter once", s.gems == 10 + star.gems and s.coins == 100 + star.coins * L.scale(s) and s.boosts.luck == now + 3600)
+-- the receipt comes after a rebirth, when coins are worth less: the promised number counts
+s = L.new(now); s.unlocked["14"] = true
+act("Product", "CoinPack1")
+local promised = 1000 * L.scale(s)
+s.unlocked = { ["11"] = true }
+for _, p in Config.Products do if p.key == "CoinPack1" then Core.product(s, p.id, 49, now) end end
+ok("promise", s.coins == 100 + promised and s.promise.CoinPack1 == nil)
 ok("repair", #L.repair({ coins = "bad", pets = { { id = "Nope", tier = 1 }, { id = "GattinoCactusini", tier = 9 } } }, now).pets == 0)
 for _, v in { 0, 999, 1000, 1234, 99999, 1e6, 1.5e9, 1e33 } do ok("fmt", type(L.fmt(v)) == "string") end
 -- everybody has their own boost
 local seen = {}
 for _, p in E.data.pets do ok("boost of " .. p.id, not seen[p.boost.text]); seen[p.boost.text] = true end
+do -- mutations and sizes
+	local Mut = E.load("src/shared/Mutations")
+	local hits, sizes, n = {}, {}, 60000
+	for k = 1, n do local m = Mut.roll(k / n, 1) or "none"; hits[m] = (hits[m] or 0) + 1; local z = Mut.rollSize(k / n) or "none"; sizes[z] = (sizes[z] or 0) + 1 end
+	local last = 1e9
+	for _, m in Mut.List do
+		ok("chance " .. m.id, math.abs((hits[m.id] or 0) / n - m.chance) < 0.0002 and hits[m.id] < last and hits[m.id] > 0)
+		last = hits[m.id]
+		for _, r in { "Common", "Rare", "Mythic" } do ok("stronger", Mut.power(m.id, r) > 1 and Mut.boost(m.id, r) > 1) end
+		for k = 0, 100 do local c = Mut.gradient(m.id, k * 0.013, 0.3, 0.4); ok("letters", #c.Keypoints <= 20 and c.Keypoints[1].Time == 0 and c.Keypoints[#c.Keypoints].Time == 1) end
+	end
+	ok("most are plain", hits.none > n * 0.75 and sizes.none > n * 0.7)
+	for _, d in L.pets() do
+		local a = { uid = "a", id = d.id, tier = 1 }
+		local b = { uid = "b", id = d.id, tier = 1, mut = "Ruby" }
+		local c = { uid = "c", id = d.id, tier = 1, mut = "Ruby", size = "Huge" }
+		ok("order " .. d.id, L.petPower(a) < L.petPower(b) and L.petPower(b) < L.petPower(c) and L.petBoost(a) == d.boost.value and L.petBoost(b) > L.petBoost(a) and L.petBoost(c) >= L.petBoost(b))
+		ok("words " .. d.id, string.find(L.boostText(c), tostring(L.petBoost(c)), 1, true) ~= nil and L.boostText(a) == d.boost.text)
+	end
+	local q = L.new(now)
+	for k = 1, 5 do L.give(q, "GattinoCactusini", "f" .. k, 1, if k == 2 then "Ruby" else nil, if k == 4 then "Large" else nil) end
+	L.fuse(q, "GattinoCactusini", 1, "new")
+	ok("fusion keeps the best", #q.pets == 1 and q.pets[1].mut == "Ruby" and q.pets[1].size == "Large" and q.pets[1].tier == 2)
+	q.pets[1].mut, q.pets[1].size = "Golden", "Tiny"
+	L.repair(q, now)
+	ok("unknown ones are cleaned", q.pets[1].mut == nil and q.pets[1].size == nil)
+end
 print(n, "checks,", fails, "failed")
 -- balance: a greedy player with auto farm on ordinary piles, no passes, no codes
 local st = L.new(now)
@@ -109,8 +179,10 @@ while guard < 3000000 do
 	local zone = L.zone(w, z)
 	local hp = zone.hp * Config.Breakables[kind].hp
 	local dmg = L.damage(st, w, z, now)
-	t += math.ceil(hp / dmg) * Config.HitTime + 0.8
-	st.coins += L.reward(st, kind, w, z, now, false)
+	if dmg > 0 then -- without a pet nobody fights: first the egg
+		t += math.ceil(hp / dmg) * Config.HitTime + 0.8
+		st.coins += L.reward(st, kind, w, z, now, false)
+	end
 	if rand() < Config.GemChance then st.gems += 1 end
 	if st.gems >= L.upgradeCost("power", L.level(st, "power")) then L.buyUpgrade(st, "power") end
 	if L.level(st, "slots") < 5 and st.coins > L.upgradeCost("slots", L.level(st, "slots")) * 2 then L.buyUpgrade(st, "slots") end

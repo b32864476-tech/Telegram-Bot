@@ -65,18 +65,20 @@ local loading = require(C.ui.Loading).build()
 local load, loadBar = loading.root, loading.bar
 load.Parent = topFull
 loading.view.Parent = topFull
-local letters = Tutorial.logo(loading.logo, { { "BRAINROT", 120, Color3.fromRGB(255, 226, 60), 0 }, { "PET SIMULATOR", 76, Color3.new(1, 1, 1), 140 } })
-for _, x in letters do task.delay(x.d * 0.6, function() Fx.tween(x.l, 0.4, { Position = UDim2.fromScale(0, 0) }, Enum.EasingStyle.Back) end) end
 do
 	local boot = me.PlayerGui:FindFirstChild("Boot")
 	if boot then boot:Destroy() end
 end
 task.spawn(Fx.preload)
-task.spawn(function() require(script.Parent.Mesh).get("Props", "Crack") end)
 task.spawn(function()
 	local m = require(script.Parent.Mesh).get("Props", "Cube1")
 	if m then Fx.cube = m.items[1].part end
 	require(script.Parent.Mesh).get("Props", "Cube2")
+	for _, x in { "GustA", "GustB", "GustC" } do require(script.Parent.Mesh).get("Props", x) end
+	local coin, gem = require(script.Parent.Mesh).get("Props", "CubeCoin"), require(script.Parent.Mesh).get("Props", "CubeGem")
+	local star = require(script.Parent.Mesh).get("Props", "CubeStar")
+	Fx.star = star and star.items[1].part
+	Fx.coin, Fx.gem = coin and coin.items[1].part, gem and gem.items[1].part
 end)
 pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false); StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false); StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) end)
 
@@ -115,6 +117,7 @@ Kit.press = function(b: GuiButton)
 	b.MouseButton1Down:Connect(function() Gain.press, Gain.pressAt = b.AbsolutePosition + b.AbsoluteSize / 2, os.clock(); Fx.tween(s, 0.07, { Scale = 0.95 }); Fx.sound(b:GetAttribute("Sound") or "click") end)
 	b.MouseButton1Up:Connect(function() Fx.tween(s, 0.25, { Scale = 1.03 }, Enum.EasingStyle.Back) end)
 end
+local Shop = require(C.ui.Shop)
 local Hud, Windows = require(C.ui.Hud), require(C.ui.Windows) :: { [string]: (any) -> any }
 
 -- ---------- messages ----------
@@ -187,7 +190,7 @@ local eventEnd, boards = 0, {} :: any
 local function now(): number return os.time() + shift end
 local ctx: any = { ui = {}, data = Data, boards = {} }
 local hud: any = nil
-local win: { name: string, root: any, scale: any }? = nil
+local win: { name: string, root: any, scale: any, w: any }? = nil
 local zone = 0
 local locked = false -- cinematics on the screen
 local act: (string, ...any) -> (boolean, any)
@@ -214,7 +217,7 @@ local function refreshCtx()
 	ctx.event, ctx.eventLeft = now() < eventEnd, L.clock(eventEnd - now())
 end
 -- films: the whole interface glides over the edge of the screen it is nearest to, and comes back when the film is over
-local SIDE = { Menu = { -1, 0, 300 }, coins = { -1, 0, 300 }, gems = { -1, 0, 300 }, Right = { 1, 0, 300 }, Goal = { 0, -1, 220 }, Event = { 0, -1, 260 }, Team = { 0, 1, 220 } } :: { [string]: { number } }
+local SIDE = { Menu = { -1, 0, 300 }, coins = { -1, 0, 520 }, gems = { -1, 0, 520 }, Right = { 1, 0, 300 }, Goal = { 0, -1, 220 }, Event = { 0, -1, 260 }, Team = { 0, 1, 220 } } :: { [string]: { number } }
 local away, film = 0, 0
 local TOAST = UDim2.new(0.5, 0, 0.21, 0)
 local function slide()
@@ -327,7 +330,7 @@ function build(name: string, animate: boolean)
 	local scale = Kit.new("UIScale", { Scale = if animate then 0.55 else 1, Parent = w.root })
 	w.root.Parent = winFull
 	Kit.click(w.close, close)
-	win = { name = name, root = w.root, scale = scale }
+	win = { name = name, root = w.root, scale = scale, w = w }
 	for _, d in w.root:GetDescendants() do
 		if d:IsA("ScrollingFrame") and keep[tostring(#d:GetFullName())] then d.CanvasPosition = keep[tostring(#d:GetFullName())] end
 	end
@@ -338,11 +341,38 @@ function build(name: string, animate: boolean)
 		Fx.tween(scale, 0.32, { Scale = 1 }, Enum.EasingStyle.Back)
 	end
 end
-local function open(name: string)
+-- the page of the shop glides to a section; a finger or the mouse wheel stops it
+local glide = 0
+local function jump(section: string)
+	glide += 1
+	local mine = glide
+	task.spawn(function()
+		local w = win and win.w
+		if not w or not w.scroll or not w.sections[section] then return end
+		local from, last = w.scroll.CanvasPosition.Y, w.scroll.CanvasPosition.Y
+		-- the page is measured in dots of the screen, the plan of the shop in units of the interface
+		local dots = w.scroll.AbsoluteCanvasSize.Y / math.max(w.scroll.CanvasSize.Y.Offset, 1)
+		local goal_ = math.clamp(w.sections[section] * dots, 0, math.max(w.scroll.AbsoluteCanvasSize.Y - w.scroll.AbsoluteWindowSize.Y, 0))
+		local far = math.abs(goal_ - from) / math.max(dots, 0.1)
+		Fx.run(math.clamp(0.35 + far / 3200, 0.4, 0.8), function(k)
+			local a = win and win.w -- the page may be built again on the way
+			if glide ~= mine or not a or not a.scroll or not a.sections then return end
+			if k > 0.05 and math.abs(a.scroll.CanvasPosition.Y - last) > 6 then glide += 1 return end
+			local e = k * k * k * (k * (k * 6 - 15) + 10)
+			last = from + (goal_ - from) * e
+			a.scroll.CanvasPosition = Vector2.new(0, last)
+		end)
+	end)
+end
+ctx.jump = jump
+local function open(name: string, section: string?)
 	if locked or not s or not Windows[name] then return end
 	if name == "Teleport" then ctx.ui.world = World.id end
 	ctx.ui.codeMsg = nil
-	build(name, win == nil or win.name ~= name)
+	local fresh = win == nil or win.name ~= name
+	build(name, fresh)
+	-- first the window is there, then its page moves
+	if section then task.delay(if fresh then 0.34 else 0, jump, section) end
 end
 Kit.click(dim, close)
 ctx.open = open
@@ -455,7 +485,7 @@ local function travel(w: number, z: number)
 		local ok = Act:InvokeServer("Travel", w, z)
 		if not ok then w = old end
 		enter(w)
-		return landing(w, z)
+		return landing(w, 0) -- another world: always in the middle of its spawn
 	end)
 	if not fine then
 		warn(good)
@@ -581,12 +611,12 @@ end
 Mob.foe = Pets.foe
 World.opened = function(z: number): boolean return s ~= nil and s.unlocked[World.id .. "" .. z] == true end
 Pets.onStrike = function(b: any) if b == Pets.target then Target:FireServer(b.i) end end
-local function nearest(range: number): any
+local function nearest(range: number, foe: boolean?): any
 	local _, root = character()
 	if not root or not s then return nil end
 	local best, bd = nil, range
 	for _, b in World.breaks do
-		if b.alive and s.unlocked[World.id .. "" .. b.zone] then
+		if b.alive and (not foe or b.foe and not b.boss) and s.unlocked[World.id .. "" .. b.zone] then
 			local d = (b.cf.Position - root.Position).Magnitude
 			if d < bd then best, bd = b, d end
 		end
@@ -695,10 +725,11 @@ function On.Money(c: number, g: number, total: number)
 		refreshHud()
 	end
 end
-function On.Hit(i: number, hp: number, dmg: number, crit: boolean, who: Player)
+function On.Hit(i: number, hp: number, dmg: number, crit: boolean, who: Player, top: string?)
 	local b = World.breaks[i]
 	if not b then return end
 	b.hp = hp
+	if top then b.top1 = top end
 	if who ~= me then Pets.enemy[who] = { i = i, t = os.clock() } end
 	local cam = workspace.CurrentCamera.CFrame.Position
 	if (b.cf.Position - cam).Magnitude > 160 then return end
@@ -706,7 +737,6 @@ function On.Hit(i: number, hp: number, dmg: number, crit: boolean, who: Player)
 	local chip = if b.foe then Color3.fromHex(b.foe.chip) else CHIP[b.kind] or Color3.new(1, 1, 1)
 	if who == me then
 		Fx.number(b.cf.Position + Vector3.new(0, 6 * b.s, 0), L.fmt(dmg) .. (if crit then "!" else ""), if crit then Color3.fromRGB(255, 90, 60) else Color3.new(1, 1, 1), if crit then 1.2 else 0.8)
-		if crit then Fx.sound("crit", 0.95 + math.random() * 0.2, 0.7) end -- the sound of the blow itself comes when the pet lands it (Pets.blow)
 		Fx.chips(b.cf.Position + Vector3.new(0, 3 * b.s, 0), chip, if crit then 5 else 2, 22, 0.45)
 	end
 end
@@ -770,6 +800,14 @@ function On.Break(i: number)
 end
 function On.Back(i: number) World.breakable(i, true) end
 Boss.now = now
+local Acts = require(C.BossActs)
+Acts.free = function() return not locked and World.progress == 1 end
+Acts.report = function(full: boolean) task.spawn(function() Act:InvokeServer("Stun", full) end) end
+function On.BossAct(i: number, kind: string, who: Player?, seed: number)
+	local b = World.breaks[i]
+	if b and b.boss and not b.prize then Acts.play(b, kind, who, seed) end
+end
+function On.Stunned(p: Player, full: boolean) if p ~= me then Acts.stun(p, full) end end
 local function boss(i: number, z: number, spot: number, till: number, hp: number, quick: boolean)
 	local b = World.boss(i, z, spot, till, hp, quick)
 	Boss.arrive(b, quick)
@@ -796,11 +834,12 @@ function On.BossGone(i: number)
 	if Pets.target == b then setTarget(nil) end
 	note(b.foe.title .. " got bored and left", false)
 end
-function On.Reward(i: number, coins: number, gems: number, pet: string?, fresh: boolean?)
+function On.Reward(i: number, coins: number, gems: number, pet: string?, fresh: boolean?, mut: string?, size: string?)
 	local b = World.breaks[i]
 	if not b then return end
+	if b.foe then Tutorial.beat = true end
 	-- the coins wait until the thing really bursts
-	if b.boss then b.prize = { pet = pet, new = fresh == true }; Pets.keep = pet ~= nil end
+	if b.boss then b.prize = { pet = pet, new = fresh == true, mut = mut, size = size }; Pets.keep = pet ~= nil end
 	local delay = if b.boss then Boss.BOOM elseif b.foe then 0.62 elseif b.kind == "Chest" or b.kind == "ChestSecret" then Chest.LID else 0.2
 	Gain.rewarded(delay + 0.95)
 	task.wait(delay)
@@ -810,10 +849,7 @@ function On.Reward(i: number, coins: number, gems: number, pet: string?, fresh: 
 	-- coins jump out in the world, then fly over the screen into the balance
 	for k = 1, if Fx.low then 2 else 6 do
 		local gem = gems > 0 and k == 1
-		local p = Instance.new("Part")
-		p.Shape, p.Size, p.Color, p.Material = Enum.PartType.Cylinder, Vector3.new(0.3, 1.5, 1.5), if gem then Color3.fromRGB(80, 200, 255) else Color3.fromRGB(255, 200, 40), Enum.Material.SmoothPlastic
-		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
-		p.Parent = workspace.CurrentCamera
+		local p = Fx.loot(gem, 1.8, k * 3)
 		local out = at + Vector3.new(math.random() * 12 - 6, 0, math.random() * 12 - 6)
 		task.spawn(function()
 			Fx.run(0.38, function(q) p.CFrame = CFrame.new(at:Lerp(out, q) + Vector3.new(0, 5 * q * (1 - q) * 4 - 2 * q, 0)) * CFrame.Angles(0, q * 9, q * 5) end)
@@ -826,6 +862,16 @@ function On.Reward(i: number, coins: number, gems: number, pet: string?, fresh: 
 end
 function On.Locked(w: number, z: number) note("Unlock " .. L.zone(w, z).name .. " first", false); setTarget(nil) end
 function On.Event(t: number) eventEnd = t; note("BRAINROT HOUR! 2x coins for a minute", true); Fx.sound("rare"); refreshHud() end
+function On.Bought(key: string) -- Robux: only after Roblox has confirmed it
+	for _, list in { Config.Passes, Config.Products } :: { any } do
+		for _, p in list do
+			if p.key == key then
+				Gain.quiet = true
+				reward("THANK YOU!", p.icon, p.name .. " is yours!", Theme.Purple)
+			end
+		end
+	end
+end
 function On.Note(t: string, good: boolean) note(t, good) end
 local function drawBoards()
 	for id, g in World.boards do
@@ -1205,6 +1251,9 @@ local function tutorial(t: number, root: BasePart)
 				local b = Pets.target or nearest(1000)
 				if b then goalAt = b.cf.Position + Vector3.new(0, 6, 0) end
 			end
+		elseif def.goal == "foe" then
+			local b = if Pets.target and Pets.target.foe then Pets.target else nearest(1000, true)
+			if b then goalAt = b.cf.Position + Vector3.new(0, (if b.foe then 12 else 8.5) * b.s + (if b == Pets.target then 3.5 else 0), 0) end
 		elseif def.goal == "gate" then
 			local g = World.gates[2]
 			if g then goalAt = g.cf.Position + Vector3.new(0, 14, 0) end
@@ -1219,7 +1268,7 @@ local function tutorial(t: number, root: BasePart)
 		Fx.sound("reveal", 1.3)
 		Tutorial.step += 1
 		task.spawn(function() Act:InvokeServer("Tutorial", step) end)
-		if not Tutorial.Steps[Tutorial.step] then note("Great! Tap the coins - your pet will attack them", true) end
+		if not Tutorial.Steps[Tutorial.step] then note("You are ready! Beat enemies, get coins, open more eggs", true) end
 	end
 end
 
@@ -1231,12 +1280,20 @@ RunS.RenderStepped:Connect(function(dt: number)
 	dt = math.min(dt, 0.1)
 	local t = os.clock()
 	count(dt)
+	for _, o in Shop.live do -- the best offers shine: the rays turn, the picture breathes
+		if o.rays.Parent and win then
+			o.rays.Rotation = t * 16 % 360
+			o.pic.Rotation = math.sin(t * 1.7) * 4
+			o.pic.Position = o.at + px(0, math.sin(t * 2.3) * 4)
+		end
+	end
 	Tutorial.finger(t)
 	local _, root, hum = character()
 	if World.id == 0 or not World.data then return end
 	table.clear(parts)
 	table.clear(frames)
 	local eye = workspace.CurrentCamera.CFrame.Position
+	Kit.stepShine(os.clock())
 	Pets.step(dt, t, parts, frames)
 	Pets.stepStands(dt, t, eye, parts, frames)
 	Mob.step(dt, t, eye, parts, frames)
@@ -1306,44 +1363,8 @@ task.spawn(function()
 		task.wait(0.05)
 	end
 end)
--- while the world is being built, pets run over the screen and catch coins
-local Stage = require(C.Stage)
 cinema(true, true) -- nothing of the game is seen before PLAY
 locked = true
-do
-	local zones, ids = {}, {}
-	for i, z in Data.worlds[w0].zones do zones[i] = Color3.fromHex(z.color):Lerp(Color3.fromRGB(70, 180, 60), if w0 == 1 and i == 1 then 0.5 else 0) end
-	for _, q in string.split((me:GetAttribute("Pets") :: string?) or "", ",") do
-		local id = string.match(q, "^(.-):%d$")
-		if id and #ids < 3 then table.insert(ids, id) end
-	end
-	for z = 4, 1, -1 do -- a new player sees what can be won
-		local e = Data.eggs[(w0 - 1) * 4 + z]
-		if #ids < 3 then table.insert(ids, e.pets[#e.pets].id) end
-	end
-	Stage.onCatch = function(all, row)
-		loading.score.N.Text = tostring(all)
-		local z = loading.score.UIScale
-		z.Scale = 1.12
-		Fx.tween(z, 0.2, { Scale = 1 })
-		loading.combo.Text = if row >= 3 then "COMBO x" .. row else ""
-		if row == 1 or row % 10 == 0 then Fx.sound("pop", 1.2, 0.5) end
-	end
-	Stage.start(w0, zones, ids)
-	task.spawn(function()
-		while not Stage.ready and World.progress < 1 do task.wait(0.1) end
-		if not Stage.ready then return end
-		task.wait(0.4)
-		if World.progress >= 1 then return end
-		Fx.tween(load, 0.7, { BackgroundTransparency = 1 })
-		Fx.tween(loading.studs, 0.7, { ImageTransparency = 1 })
-		task.delay(0.72, function() if World.progress < 1 then loading.studs.Visible = false end end)
-		Fx.tween(loading.score.UIScale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
-		Fx.tween(loading.hint.UIScale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
-		while Stage.caught < 3 and loading.hint.Parent do task.wait(0.2) end
-		if loading.hint.Parent then Fx.tween(loading.hint.UIScale, 0.3, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In) end
-	end)
-end
 World.build(w0, (select(3, Act:InvokeServer("World"))) :: any, nil)
 ambience()
 Air.set(w0)
@@ -1355,28 +1376,22 @@ bossHere(w0)
 Fx.zoneMusic(w0, 0)
 Fx.sound("reveal", 1.1, 0.7)
 loading.title.Text = "READY!"
-Fx.tween(load, 0.35, { BackgroundTransparency = 0 }) -- the sky closes over the run, then the whole picture slides up like a curtain
-loading.studs.Visible = true
-Fx.tween(loading.studs, 0.35, { ImageTransparency = 0.35 })
-task.wait(0.4)
-if Stage.caught > 0 then
-	local n = Stage.caught
-	task.spawn(function()
-		local ok, got = Act:InvokeServer("Catch", n)
-		if ok and got then task.delay(1.2, function() note("The coins you caught: +" .. tostring(got), true) end) end
-	end)
-end
-Stage.stop()
-Fx.tween(load, 0.7, { Position = UDim2.fromScale(0.5, -2.6) }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+task.wait(0.4) -- then the whole picture slides up like a curtain
+Fx.tween(load, 0.7, { Position = UDim2.fromScale(0.5, -0.8) }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
 Fx.tween(loading.view, 0.7, { Position = UDim2.fromScale(0, -1.3) }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
 task.delay(0.75, function() load:Destroy(); loading.view:Destroy() end)
 local fresh = (s.tutorial or 0) == 0 and s.total == 0
-Tutorial.welcome(fresh, me.DisplayName, info.offline or 0, { index = s.index, music = function() act("Setting", "music", not s.settings.music) end })
-refreshHud()
-cinema(false)
+Tutorial.welcome(function()
+	refreshHud()
+	cinema(false)
+	note(if fresh then "Welcome, " .. me.DisplayName .. "!" else "Welcome back, " .. me.DisplayName .. "!", true)
+	if (info.offline or 0) > 0 then note("Your pets earned " .. L.fmt(info.offline) .. " coins", true) end
+end)
 locked = false
 refreshHud()
-Tutorial.step = if (s.tutorial or 0) >= #Tutorial.Steps then 0 else (s.tutorial or 0) + 1
+local old = s.tutorial == 1 and (s.total > 3000 or s.rebirths > 0) -- played before the second step existed
+if old then task.spawn(function() Act:InvokeServer("Tutorial", #Tutorial.Steps) end) end
+Tutorial.step = if old or (s.tutorial or 0) >= #Tutorial.Steps then 0 else (s.tutorial or 0) + 1
 local seen = World.folder
 while true do -- new world: find the shops again
 	task.wait(0.5)

@@ -26,7 +26,7 @@ function M.fountain(at: Vector3, ground: number, n: number, gems: number, s: num
 			local gem = i <= gems
 			local a = i * 2.4 + math.random()
 			local out = (5 + math.random() * 9) * s
-			local p = shape(if gem then V(1, 1, 1) * s else V(0.28, 1.35, 1.35) * s, if gem then (if i % 2 == 0 then Color3.fromRGB(255, 84, 190) else Color3.fromRGB(80, 214, 255)) else (if i % 3 == 0 then Color3.fromRGB(255, 228, 110) else Color3.fromRGB(255, 196, 36)), if gem then nil else Enum.PartType.Cylinder)
+			local p = Fx.loot(gem, (if gem then 1.25 else 1.55) * s, i)
 			p.Transparency = 1
 			table.insert(list, { p = p, full = p.Size, wait = i / n * 0.55, at = at, v = V(math.cos(a) * out, (30 + math.random() * 16) * math.sqrt(s), math.sin(a) * out), spin = V(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 22, rot = CFrame.identity })
 		end

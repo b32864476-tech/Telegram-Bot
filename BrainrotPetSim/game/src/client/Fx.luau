@@ -37,7 +37,7 @@ local BASE: { [string]: { number } } = {
 	click = { 15675059323, 1, 0.45 }, tab = { 15675032796, 1, 1.8 }, hover = { 15675032796, 1.25, 0.7 }, open = { 15675024286, 1.1, 0.4, 0.16, 0.7 }, close = { 15675012262, 1, 0.4, 0.025, 0.35 },
 	buy = { 9113728049, 1, 1.5, 0.51, 1.5 }, error = { 17208372272, 1, 0.32, 0, 0.9 }, notice = { 17208361335, 1, 0.24, 0, 0.8 }, tick = { 15675032796, 0.85, 1.8 }, pop = { 15675055424, 1, 0.35, 0, 0.3 },
 	-- the world
-	coin = { 127645268874265, 1, 0.55, 0.045, 0.6 }, hit = { 9120728815, 1.15, 0.35, 0.1, 0.4 }, crit = { 9114753510, 1.1, 0.4, 0.26, 0.8 }, smash = { 9120801590, 1, 0.35, 0, 0.9 },
+	coin = { 127645268874265, 1, 0.55, 0.045, 0.6 }, hit = { 9113568426, 1, 0.55 }, hit2 = { 15675055424, 1.24, 0.3, 0, 0.3 }, thump = { 9120728815, 1.15, 0.35, 0.1, 0.4 }, crit = { 9114753510, 1.1, 0.4, 0.26, 0.8 }, smash = { 9120801590, 1, 0.35, 0, 0.9 },
 	crack = { 9113959343, 1, 2.4, 0.18, 0.65 }, reveal = { 15675043410, 1, 0.7 }, rare = { 1839997962, 1, 0.75, 0.06, 2.2 }, chime = { 9126073001, 1, 1.7, 0.105, 0.85 },
 	whoosh = { 9120718279, 1.1, 0.5, 0.44, 1.3 }, boom = { 9114224721, 1.1, 0.5, 0, 3 }, cannon = { 3149249837, 1, 0.5, 0, 1.8 }, splash = { 9120585252, 1.1, 0.9, 0.145, 2 }, jump = { 12222124, 1, 0.5, 0.095, 0.6 }, ice = { 9114858583, 1.1, 0.5, 0.19, 1.8 },
 	-- the trips: gathering power, lightning, smoke, stones, the sound barrier, the body that cuts the air
@@ -45,6 +45,9 @@ local BASE: { [string]: { number } } = {
 	steam = { 9125579324, 1, 3, 0.05, 2.25 }, stones = { 9118693443, 1, 0.4, 0.62, 3 }, thunder = { 9120016021, 1, 1.3, 0.2, 6.5 }, sonic = { 9119382258, 1, 0.5, 0.06, 4.4 }, pass = { 9114377713, 1, 1.4, 0.95, 4.2 },
 	hum = { 9125636146, 1, 4, 1, 41 }, tear = { 9120742158, 1, 2.6, 3, 12 },
 	wind = { 9113287001, 1, 2.6, 2, 26.5 }, rumble = { 9112824733, 1.6, 0.8 },
+	-- bosses: a voice for everyone, falling rocks, stars around the head
+	roar1 = { 9113985604, 0.72, 2.4, 0, 3 }, roar2 = { 9113985604, 1.35, 2.2, 0, 3 }, howl = { 9120790529, 0.8, 0.9, 0.2, 2.6 }, roar3 = { 9113987603, 0.85, 1.3, 1, 3.6 }, roar4 = { 9113980507, 1.2, 1.5, 5.4, 8.2 },
+	rock = { 9118588165, 0.8, 4 }, dizzy = { 9126073001, 0.7, 1.2, 0.105, 0.85 },
 }
 local group = Instance.new("SoundGroup")
 group.Name, group.Parent = "Sfx", SS
@@ -64,7 +67,7 @@ end
 function Fx.preload()
 	local list = {}
 	for n in BASE do
-		for _ = 1, if n == "hit" or n == "coin" or n == "tick" or n == "hover" then 4 else 2 do table.insert(list, voice(n)) end
+		for _ = 1, if n == "hit" or n == "hit2" or n == "coin" or n == "tick" or n == "hover" then 4 else 2 do table.insert(list, voice(n)) end
 	end
 	Spark.warm()
 	pcall(function() game:GetService("ContentProvider"):PreloadAsync(list) end)
@@ -97,6 +100,11 @@ function Fx.sound(name: string, pitch: number?, volume: number?, at: BasePart?):
 	s.Parent = at or SS
 	s:Play()
 	return s
+end
+-- THE blow of the game: every pet, every enemy and every boss, always exactly the same sound (a fat punch with a short pop on it)
+function Fx.hit(volume: number)
+	Fx.sound("hit", 1, volume)
+	Fx.sound("hit2", 1, volume)
 end
 -- a long sound that changes smoothly: returns set(volume, pitch) and stop(time)
 function Fx.loop(name: string, at: Instance?): ((number, number) -> (), (number) -> ())
@@ -192,15 +200,33 @@ function Fx.burst(at: Vector3, color: Color3, n: number, speed: number, size: nu
 	Debris:AddItem(a, 1.6)
 end
 -- flat studs that fly out and fall: breaking things, confetti
+Fx.coin, Fx.gem, Fx.star = nil :: BasePart?, nil :: BasePart?, nil :: BasePart? -- models with studs, see Main
+-- a coin or a gem that flies out of something; size = its height
+function Fx.loot(gem: boolean, size: number, n: number): BasePart
+	local from = if gem then Fx.gem else Fx.coin
+	local p = if from then from:Clone() else Instance.new("Part") :: any
+	if not from and not gem then p.Shape = Enum.PartType.Cylinder end
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Material = Enum.Material.SmoothPlastic
+	p.Color = if gem then (if n % 2 == 0 then Color3.fromRGB(255, 84, 190) else Color3.fromRGB(80, 214, 255)) else (if n % 3 == 0 then Color3.fromRGB(255, 228, 110) else Color3.fromRGB(255, 196, 36))
+	p.Size = if gem then Vector3.new(size, size * 0.84, size) else Vector3.new(size * 0.24, size, size)
+	p.Parent = workspace.CurrentCamera
+	return p
+end
 Fx.cube = nil :: BasePart? -- a cube with a square stud on every side, comes from the models
-function Fx.chips(at: Vector3, color: Color3, n: number, speed: number, size: number, exact: boolean?)
+function Fx.chips(at: Vector3, color: Color3, n: number, speed: number, size: number, exact: any?) -- exact: nothing is mixed into the colour; a look of Soil = pieces of this very ground or water
 	if Fx.low then n = math.ceil(n / 2) end
 	for _ = 1, n do
-		local p = if Fx.cube then Fx.cube:Clone() else Instance.new("Part") :: BasePart
+		local wet = type(exact) == "table" and exact.kind == "water"
+		local p = if Fx.cube and not wet then Fx.cube:Clone() else Instance.new("Part") :: BasePart
 		p.Anchored, p.CastShadow = false, false
 		p.Size = Vector3.one * size * (0.5 + math.random() * 0.8)
 		p.Color = if exact then color else color:Lerp(Color3.new(1, 1, 1), math.random() * 0.25)
 		p.Material, p.CanCollide, p.CanQuery, p.CanTouch, p.Massless = Enum.Material.SmoothPlastic, false, false, false, true
+		if type(exact) == "table" then
+			if wet then (p :: any).Shape, p.Transparency = Enum.PartType.Ball, exact.clear end
+			if exact.neon then p.Material = Enum.Material.Neon end
+		end
 		p.CFrame = CFrame.new(at) * CFrame.Angles(math.random() * 6, math.random() * 6, 0)
 		p.AssemblyLinearVelocity = Vector3.new(math.random() - 0.5, 0.5 + math.random() * 0.6, math.random() - 0.5) * speed
 		p.AssemblyAngularVelocity = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 30
