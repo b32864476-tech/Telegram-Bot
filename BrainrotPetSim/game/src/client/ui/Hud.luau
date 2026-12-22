@@ -14,7 +14,7 @@ function Hud.build(ctx: any): any
 	local s = ctx.s
 	local root = new("Frame", { Name = "Hud", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
 	local h: any = { root = root }
-	local menu = new("Frame", { Name = "Menu", BackgroundTransparency = 1, Size = px(196, 420), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 26), Parent = root }, { Kit.grid(92, 98, 10) })
+	local menu = new("Frame", { Name = "Menu", BackgroundTransparency = 1, Size = px(196, 430), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 26), Parent = root }, { Kit.grid(92, 98, 10) })
 	for i, m in Hud.Menu do
 		local b = block(m[3], { Class = "TextButton", Text = "", AutoButtonColor = false, Name = m[4], LayoutOrder = i, Radius = 18, Stroke = 4, Parent = menu }, {
 			new("Frame", { BackgroundColor3 = Kit.shade(m[3], 0.72), Size = UDim2.new(1, 0, 0, 34), Position = UDim2.new(0, 0, 1, -34) }, { Kit.corner(18) }), new("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.8, Size = UDim2.new(1, -20, 0, 6), Position = px(10, 6) }, { Kit.corner(4) }),

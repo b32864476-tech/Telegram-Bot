@@ -88,6 +88,7 @@ local function note(text: string, good: boolean?)
 	local s = Kit.new("UIScale", { Scale = 0.2, Parent = l })
 	Fx.tween(s, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
 	task.delay(2.4, function()
+		if not wrap.Parent then return end -- pushed out by newer messages
 		Fx.tween(l, 0.3, { TextTransparency = 1 })
 		Fx.tween(l:FindFirstChildOfClass("UIStroke") :: UIStroke, 0.3, { Transparency = 1 })
 		task.wait(0.32)
@@ -112,7 +113,7 @@ local act: (string, ...any) -> (boolean, any)
 
 local function goal(): (string, number, string)
 	local w = World.id
-	local name = if zone == 0 then Data.worlds[w].name else Data.worlds[w].zones[zone].name
+	local name = if zone <= 0 then Data.worlds[w].name else Data.worlds[w].zones[zone].name
 	for z = 1, 4 do
 		if not s.unlocked[w .. "" .. z] then
 			local p = L.zonePrice(w, z)
@@ -316,13 +317,21 @@ local function travel(w: number, z: number)
 	hudGui.Enabled = false
 	Pets.hidden = true
 	local old = World.id
-	local good = Travel.play(w, function()
+	local fine, good = pcall(Travel.play, w, function()
 		local ok = Act:InvokeServer("Travel", w, z)
 		if not ok then w = old end
 		enter(w)
 		return landing(w, z)
 	end)
-	if not good then note("The trip was cancelled", false) end
+	if not fine then
+		warn(good)
+		Travel.busy = false
+		workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
+		local _, root = character()
+		if root then root.Anchored = false end
+	elseif not good then
+		note("The trip was cancelled", false)
+	end
 	Pets.hidden = false
 	hudGui.Enabled = true
 	locked = false
@@ -657,7 +666,7 @@ local function cannon(x: any, root: BasePart)
 	local to = goal or a.Position
 	Fx.run(1.7, function(k)
 		local p = mouth.Position:Lerp(to, k) + Vector3.new(0, 55 * k * (1 - k) * 4 * 0.6, 0)
-		root.CFrame = CFrame.new(p, p + dir) * CFrame.Angles(-k * 12.56, 0, 0)
+		root.CFrame = CFrame.lookAt(p, p + dir) * CFrame.Angles(-k * 12.56, 0, 0)
 	end)
 	root.CFrame = CFrame.lookAt(to, to + dir)
 	root.Anchored = false
@@ -705,7 +714,13 @@ local function toys(dt: number, t: number, root: BasePart, hum: Humanoid)
 		elseif x.kind == "Cannon" then
 			if flat < 7.5 and math.abs(rel.Y) < 9 and t > (toyWait[x] or 0) then
 				toyWait[x] = t + 8
-				task.spawn(cannon, x, root)
+				task.spawn(function()
+					local fine, err = pcall(cannon, x, root)
+					if not fine then warn(err) end
+					root.Anchored = false -- whatever happens, the player can move again
+					workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
+					flying, locked = false, false
+				end)
 				return
 			end
 		elseif x.kind == "Treadmill" then

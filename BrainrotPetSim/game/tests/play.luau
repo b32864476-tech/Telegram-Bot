@@ -1,0 +1,215 @@
+-- lune run tests/play : starts the real server and client scripts in the fake engine and plays the game like a person
+-- lune run tests/play 2 3 : only these worlds (parts can run at the same time)
+local process, roblox = require("@lune/process"), require("@lune/roblox")
+local E = require("./engine")
+local V, CF = roblox.Vector3.new, roblox.CFrame.new
+local real = os.clock()
+local function say(...) print(string.format("[%5.1fs | game %6.1f]", os.clock() - real, E.now), ...) end
+local function problems()
+	local n = 0
+	for e, c in E.errors do n += 1; if n < 12 then print("ERROR x" .. c .. ": " .. e) end end
+	for i, w in E.warns do if i < 8 then print("WARN: " .. w) end end
+	return n
+end
+E.project()
+local root, S = E.root, E.S
+local me = E.join(101, "Tester")
+E.me = me
+E.set(S("Players"), "LocalPlayer", me)
+local srv, cli
+for _, s in E.scripts do if s:IsA("LocalScript") then cli = s elseif s.Name == "Main" then srv = s end end
+E.ray = function(from, dir) -- ground: exact floors of the world data, by triangles
+	return nil
+end
+local Places = E.run(S("ServerScriptService").Game.Shared.Places, "src/shared/Places.luau")
+local floors: { [number]: any } = {}
+local function floorsOf(w)
+	if floors[w] then return floors[w] end
+	local d = require("@lune/serde").decode("json", require("@lune/fs").readFile("data/World" .. w .. ".json"))
+	local g = {}
+	for _, f in d.floors do
+		local v = f[4]
+		for t = 1, #v, 6 do
+			local tri = { f[2], v[t], v[t + 1], v[t + 2], v[t + 3], v[t + 4], v[t + 5] }
+			for x = math.min(tri[2], tri[4], tri[6]) // 40, math.max(tri[2], tri[4], tri[6]) // 40 do
+				for z = math.min(tri[3], tri[5], tri[7]) // 40, math.max(tri[3], tri[5], tri[7]) // 40 do
+					local k = x * 1000 + z; g[k] = g[k] or {}; table.insert(g[k], tri)
+				end
+			end
+		end
+	end
+	floors[w] = g
+	return g
+end
+E.ray = function(from, dir)
+	for w = 1, 5 do
+		local p = from - Places.Offset[w]
+		if math.abs(p.X) < 2500 and math.abs(p.Z) < 2500 then
+			local best
+			for _, t in floorsOf(w)[(p.X // 40) * 1000 + p.Z // 40] or {} do
+				if t[1] <= p.Y and t[1] >= p.Y + dir.Y and (not best or t[1] > best) then
+					local function s(ax, az, bx, bz) return (bx - ax) * (p.Z - az) - (bz - az) * (p.X - ax) end
+					local a, b, c = s(t[2], t[3], t[4], t[5]), s(t[4], t[5], t[6], t[7]), s(t[6], t[7], t[2], t[3])
+					if (a >= 0 and b >= 0 and c >= 0) or (a <= 0 and b <= 0 and c <= 0) then best = t[1] end
+				end
+			end
+			return if best then { Position = V(from.X, best + Places.Offset[w].Y, from.Z) } else nil
+		end
+	end
+	return nil
+end
+E.task.spawn(function() E.run(srv, "src/server/Main.server.luau") end)
+E.go(2)
+if problems() > 0 then process.exit(1) end
+say("server started, character:", me.Character ~= nil)
+E.task.spawn(function() E.run(cli, "src/client/Main.client.luau") end)
+local gui = me.PlayerGui
+local function find(text, where) -- a visible button with this text
+	for _, d in (where or gui):GetDescendants() do
+		if d:IsA("TextLabel") and d.Text == text then
+			local b = d
+			while b and not b:IsA("GuiButton") do b = b.Parent end
+			if b then return b end
+		end
+	end
+	return nil
+end
+local function press(b, what) if not b then E.errors["TEST: no button " .. what] = 1 say("no button", what) return false end E.fire(E.sig(b, "Activated")); return true end
+for w = 1, 5 do floorsOf(w) end
+local ok = E.go(200, 1 / 15, function() return find("PLAY") ~= nil end)
+say("world built and welcome screen:", ok, "meshes", E.meshes)
+if problems() > 0 or not ok then process.exit(1) end
+E.go(3)
+press(find("PLAY"), "PLAY")
+E.go(4)
+local folder = root.StarterPlayer.StarterPlayerScripts.Game.Client
+local M = {}
+-- the same module objects the client uses
+M.World, M.Pets = E.module(folder.World), E.module(folder.Pets)
+local L, Config, Data = E.module(root.StarterPlayer.StarterPlayerScripts.Game.Shared.Logic), E.module(root.StarterPlayer.StarterPlayerScripts.Game.Shared.Config), E.module(S("ReplicatedStorage").Data.Data)
+local hrp = me.Character.HumanoidRootPart
+local function server(name, ...) local a = { ... }; local out; E.task.spawn(function() out = table.pack(S("ReplicatedStorage").Net.Act:InvokeServer(name, table.unpack(a))) end); E.go(0.3); return out end
+local state: any
+S("ReplicatedStorage").Net.Push.OnClientEvent:Connect(function(n, a) if n == "State" then state = a end end)
+local function go(p, t) hrp = me.Character.HumanoidRootPart; me.Character:PivotTo(CF(p)); E.go(t or 0.8) end
+local function win() local w = gui.Windows for _, c in w:GetChildren() do if c:IsA("Frame") or c:IsA("CanvasGroup") then return c end end return nil end
+local function near(b) return b.cf.Position + V(9, 3, 0) end
+-- the test looks over the shoulder of the server (to give coins) and of the UI (to open windows)
+local saved: any, ctx: any
+local Core = E.module(S("ServerScriptService").Game.Server.Core)
+local realAct = Core.act
+Core.act = function(env, s, ...) saved = s; return realAct(env, s, ...) end
+local Win = E.module(folder.ui.Windows)
+local realInv = Win.Inventory
+Win.Inventory = function(c) ctx = c; return realInv(c) end
+E.fire(E.sig(S("UserInputService"), "InputBegan"), { UserInputType = E.Enum.UserInputType.Keyboard, KeyCode = E.Enum.KeyCode.E }, false)
+E.go(0.6)
+assert(ctx, "inventory key does not work")
+function E.ctxOpen(n) ctx.open(n) end
+function E.ctxAct(...) local a = { ... }; E.task.spawn(function() ctx.act(table.unpack(a)) end) end
+function E.ctxClose() E.fire(E.sig(S("UserInputService"), "InputBegan"), { UserInputType = E.Enum.UserInputType.Keyboard, KeyCode = E.Enum.KeyCode.E }, false); E.go(0.4) end
+function E.give(c, g) saved.coins, saved.gems = c, g; server("Setting", "sfx", true) end
+E.ctxClose()
+-- 1. break the first pile by tapping it
+local cam = E.workspace.CurrentCamera
+local function fight(b, t)
+	go(near(b), 0.2)
+	E.aim = (b.cf.Position + V(0, 2.5 * b.s, 0) - cam.CFrame.Position).Unit
+	E.fire(E.sig(S("UserInputService"), "InputBegan"), { UserInputType = E.Enum.UserInputType.MouseButton1, KeyCode = E.Enum.KeyCode.Space }, false)
+	return E.go(t or 12, 1 / 30, function() return not b.alive end)
+end
+local function piles(kind, zone) local out = {}; for _, x in M.World.breaks do if x.kind == kind and x.zone == zone and x.alive then table.insert(out, x) end end return out end
+server("Setting", "sfx", true)
+cam.CFrame = CF(piles("Coins", 1)[1].cf.Position + V(20, 20, 20))
+say("tap breaks a pile:", fight(piles("Coins", 1)[1]))
+E.go(1.5)
+server("Hello")
+say("coins", state.coins, "tutorial step", state.tutorial)
+assert(state.coins > 0, "no coins")
+-- 2. every code, then the egg through the window
+for _, c in { "RELEASE", "BRAINROT", "LUCKY", "STUDS" } do server("Code", c) end
+say("coins after codes", state.coins, "gems", state.gems)
+local egg = M.Pets.eggs[1]
+assert(egg, "egg is not on its pedestal")
+go(egg.pos + V(0, 3, 14), 1)
+local w = win()
+assert(w, "egg window did not open")
+press(find("100", w), "egg price")
+E.go(9)
+say("pets after one egg", #state.pets, "best", state.pets[1] and state.pets[1].id)
+assert(#state.pets == 1, "egg gave no pet")
+go(V(0, 14, 60), 2)
+say("moved parts per frame", E.moved)
+-- 3. every window opens and draws
+local menu = gui.Hud:GetDescendants()
+local opened = {}
+local Windows = E.module(folder.ui.Windows)
+for name in Windows do if name ~= "petCard" then opened[name] = false end end
+for name in opened do
+	local ok2, err = pcall(function() E.ctxOpen(name) end)
+	if not ok2 then E.errors["window " .. name .. ": " .. tostring(err)] = 1 end
+	E.go(0.6)
+	opened[name] = win() ~= nil
+end
+local list = {}
+for k, v in opened do table.insert(list, k .. (if v then "" else " (NOT OPEN)")) end
+say("windows:", table.concat(list, ", "))
+-- 4. rich player: unlock everything, then try all toys
+E.give(1e24, 1e6)
+for wd = 1, 5 do
+	for z = 1, 4 do if wd + z > 2 then server("Unlock", wd, z) end end
+end
+say("unlocked", (function() local n = 0 for _ in state.unlocked do n += 1 end return n end)())
+local h = me.Character.Humanoid
+E.set(h, "MoveDirection", V(0, 0, 1))
+local paid = {}
+local act0 = Core.act
+Core.act = function(env, s, n, ...) local a, b, c = act0(env, s, n, ...); if n == "Toy" and a then local k = ...; paid[k] = (paid[k] or 0) + 1 end return a, b, c end
+E.ctxClose()
+E.go(0.5)
+for _, t in M.World.toys do
+	if t.kind == "Windmill" then continue end
+	local at = t.cf.Position + V(0, if t.kind == "Hoop" then 0 elseif t.kind == "Trampoline" then 6 else 4, 0)
+	go(at, 0.3)
+	E.go(if t.kind == "Cannon" then 6 else 0.9)
+end
+for i, c in M.World.data.pens do go(Places.Offset[1] + V(c[1], c[2] + 3, c[3]), 0.5) end
+local t = {}
+for _, k in { "Trampoline", "Cannon", "Treadmill", "Hoop", "JumpPad", "Pen", "Cave" } do table.insert(t, k .. "=" .. (paid[k] or 0)); if not paid[k] then E.errors["TEST: toy never paid: " .. k] = 1 end end
+say("toys paid:", table.concat(t, " "))
+-- 5. all worlds
+local todo = {}
+for _, a in process.args do table.insert(todo, tonumber(a)) end
+if #todo == 0 then todo = { 2, 3, 4, 5 } end
+for _, wd in todo do
+	E.ctxAct("Travel", wd, 1)
+	local done = E.go(40, 1 / 15, function() return M.World.id == wd and M.World.progress >= 1 and gui.Hud.Enabled end)
+	E.go(3)
+	say("world", wd, done, "meshes", E.meshes, "on ground", M.Pets.ground(me.Character.HumanoidRootPart.Position) ~= nil)
+	if not done then E.errors["TEST: world " .. wd .. " did not finish"] = 1 end
+	for z = 1, 4 do
+		E.ctxAct("Travel", wd, z)
+		E.go(2.5)
+		local e = M.Pets.eggs[z]
+		if not e then E.errors["TEST: no egg " .. wd .. "/" .. z] = 1 continue end
+		local d = (e.pos - me.Character.HumanoidRootPart.Position).Magnitude
+		if d > 90 then E.errors[string.format("TEST: arrival far from egg %d/%d: %.0f", wd, z, d)] = 1 end
+		local n = #state.pets
+		go(e.pos + V(0, 3, 12), 0.4)
+		E.ctxAct("Hatch", Data.eggs[(wd - 1) * 4 + z].id, 1)
+		E.go(8)
+		if #state.pets <= n then E.errors[string.format("TEST: egg %d/%d gave nothing", wd, z)] = 1 end
+	end
+	server("Best")
+end
+-- 6. leaving saves the game
+local pets = #state.pets
+local n = problems() -- after this the player's screen is gone, only the save matters
+E.errors = {}
+E.quit(me)
+E.go(5)
+local save = E.stores["Brainrot_v1"].u101
+say("saved pets", save and #save.data.pets, "of", pets, "lock released", save and save.lock == nil)
+if not save or #save.data.pets ~= pets or save.lock then n += 1; print("ERROR: the save is wrong") end
+say(n, "problems, sounds played", E.sounds)
+process.exit(if n > 0 then 1 else 0)

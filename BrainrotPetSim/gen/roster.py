@@ -130,7 +130,7 @@ def build():
                 p=L[(z-1)*5+i]; ids.append((p[0],RAR[i][1])); pets.append(mk(p,w,z,RAR[i][0],base*MUL[i],i,len(pets)))
             eggs.append(dict(id=egg,name=f'{zn} Egg',world=w,zone=z,price=price,pets=[dict(id=a,chance=c) for a,c in ids],color=zc)); k+=1
         for j,p in enumerate(L[20:]): pets.append(mk(p,w,4,('Secret','Mythic')[j],5*6.5**(k-1)*(60,200)[j],5+j,len(pets)))
-        worlds.append(dict(id=w,name=name,tag=tag,color=col,zones=zs,price=int((0,5e8,5e12,5e16,5e20)[w-1])))
+        worlds.append(dict(id=w,name=name,tag=tag,color=col,zones=zs,price=int((0,7.5e+07,7.5e+11,1.5e+16,7.5e+19)[w-1])))
     return dict(worlds=worlds,eggs=eggs,pets=pets,rarities=[r for r,_ in RAR]+['Secret','Mythic'])
 def mk(p,w,z,r,power,ri,n):
     zone=W[w-1][3][z-1][0]; kind=KIND[(n*7+w)%10]; scope=('everywhere',f'in {zone}',f'in {W[w-1][0]}')[0 if ri>=4 else 1 if ri<2 else 2]
