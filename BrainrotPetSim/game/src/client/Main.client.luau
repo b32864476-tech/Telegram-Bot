@@ -44,11 +44,16 @@ fit()
 Hatch.gui, Travel.gui, Tutorial.gui = topGui, topGui, topGui
 
 -- loading picture
-local load = Kit.new("Frame", { BackgroundColor3 = Color3.fromRGB(20, 24, 40), Size = UDim2.fromScale(1, 1), ZIndex = 60, Parent = topGui })
-local letters = Tutorial.logo(Kit.new("Frame", { BackgroundTransparency = 1, Size = px(1100, 260), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), ZIndex = 61, Parent = load }), { { "BRAINROT", 120, Color3.fromRGB(255, 226, 60), 0 }, { "PET SIMULATOR", 76, Color3.new(1, 1, 1), 140 } })
-for _, x in letters do x.l.ZIndex = 62; task.delay(x.d * 0.6, function() Fx.tween(x.l, 0.4, { Position = UDim2.fromScale(0, 0) }, Enum.EasingStyle.Back) end) end
-local loadBar = Kit.bar(0.03, Theme.Green, "Building the world", { Size = px(560, 40), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.68), ZIndex = 61, Parent = load })
-for _, d in loadBar:GetDescendants() do if d:IsA("GuiObject") then d.ZIndex = 62 end end
+local loading = require(C.ui.Loading).build()
+local load, loadBar = loading.root, loading.bar
+load.Parent = topGui
+local letters = Tutorial.logo(loading.logo, { { "BRAINROT", 120, Color3.fromRGB(255, 226, 60), 0 }, { "PET SIMULATOR", 76, Color3.new(1, 1, 1), 140 } })
+for _, x in letters do task.delay(x.d * 0.6, function() Fx.tween(x.l, 0.4, { Position = UDim2.fromScale(0, 0) }, Enum.EasingStyle.Back) end) end
+do
+	local boot = me.PlayerGui:FindFirstChild("Boot")
+	if boot then boot:Destroy() end
+end
+task.spawn(Fx.preload)
 pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false); StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false); StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) end)
 
 -- ---------- icons, buttons ----------
@@ -74,9 +79,9 @@ end
 Kit.press = function(b: GuiButton)
 	local s = Instance.new("UIScale")
 	s.Parent = b
-	b.MouseEnter:Connect(function() Fx.tween(s, 0.12, { Scale = 1.05 }) end)
+	b.MouseEnter:Connect(function() Fx.tween(s, 0.12, { Scale = 1.05 }); Fx.sound("hover") end)
 	b.MouseLeave:Connect(function() Fx.tween(s, 0.16, { Scale = 1 }) end)
-	b.MouseButton1Down:Connect(function() Fx.tween(s, 0.07, { Scale = 0.92 }); Fx.sound("click") end)
+	b.MouseButton1Down:Connect(function() Fx.tween(s, 0.07, { Scale = 0.92 }); Fx.sound(b:GetAttribute("Sound") or "click") end)
 	b.MouseButton1Up:Connect(function() Fx.tween(s, 0.25, { Scale = 1.03 }, Enum.EasingStyle.Back) end)
 end
 local Hud, Windows = require(C.ui.Hud), require(C.ui.Windows) :: { [string]: (any) -> any }
@@ -86,6 +91,7 @@ local toastList = Kit.new("Frame", { BackgroundTransparency = 1, Size = px(620, 
 local toastN = 0
 local function note(text: string, good: boolean?, alone: boolean?) -- alone: takes the place of all earlier messages (3, 2, 1)
 	toastN += 1
+	if not alone then Fx.sound("pop", if good == false then 0.7 else 1, 0.8) end
 	if alone then
 		for _, c in toastList:GetChildren() do if c:IsA("Frame") then c:Destroy() end end
 	end
@@ -188,6 +194,7 @@ local function close()
 	if not w then return end
 	win = nil
 	ctx.ui.auto = false
+	Fx.sound("close")
 	Fx.tween(dim, 0.2, { BackgroundTransparency = 1 })
 	Fx.tween(w.scale, 0.18, { Scale = 0.6 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
 	task.delay(0.17, function()
@@ -214,7 +221,7 @@ local function build(name: string, animate: boolean)
 	end
 	dim.Visible = true
 	if animate then
-		Fx.sound("click", 0.8)
+		Fx.sound("open")
 		Fx.tween(dim, 0.25, { BackgroundTransparency = 0.55 })
 		Fx.tween(scale, 0.32, { Scale = 1 }, Enum.EasingStyle.Back)
 	end
@@ -281,14 +288,15 @@ local function enter(w: number): boolean -- builds a world and waits until its c
 	while not ready do task.wait() end
 	return true
 end
+local FEET = 3 * Config.BodyScale -- from the middle of the player down to the ground
 local function landing(w: number, z: number): CFrame
 	local d = World.data
 	local O = Places.Offset[w]
-	if z == 0 or not d.zones[z] then return CFrame.lookAt(Places.spawn(d, w), O + Vector3.new(0, d.spawn[2], 0)) end
+	if z == 0 or not d.zones[z] then return CFrame.lookAt(Places.spawn(d, w) + Vector3.new(0, FEET - 3, 0), O + Vector3.new(0, d.spawn[2] + FEET - 3, 0)) end
 	local p, e = d.zones[z], d.eggs[z]
 	local at = O + Vector3.new(p[1], p[2], p[3])
 	local g = Pets.ground(at + Vector3.new(0, 4, 0))
-	at = Vector3.new(at.X, (g or at.Y - 3) + 3, at.Z)
+	at = Vector3.new(at.X, (g or at.Y - 3) + FEET, at.Z)
 	return CFrame.lookAt(at, Vector3.new(O.X + e[2], at.Y, O.Z + e[4]))
 end
 local function travel(w: number, z: number)
@@ -556,6 +564,7 @@ function On.Break(i: number)
 	if not b then return end
 	if (b.cf.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < 200 then
 		Fx.chips(b.cf.Position + Vector3.new(0, 3 * b.s, 0), CHIP[b.kind] or Color3.new(1, 1, 1), 10, 34, 0.8)
+		Fx.sound("smash", 0.9 + math.random() * 0.2, math.clamp(1.2 - (b.cf.Position - workspace.CurrentCamera.CFrame.Position).Magnitude / 170, 0.05, 1))
 		Fx.burst(b.cf.Position + Vector3.new(0, 3, 0), CHIP[b.kind] or Color3.new(1, 1, 1), 16, 22, 1.4)
 	end
 	World.breakable(i, false)
@@ -663,7 +672,7 @@ local function cannon(x: any, root: BasePart)
 	Fx.sound("whoosh", 1.5)
 	Fx.run(0.45, function(k) root.CFrame = a:Lerp(mouth, Fx.smooth(k)) + Vector3.new(0, 6 * k * (1 - k) * 4, 0) end)
 	for i = 3, 1, -1 do note(tostring(i), nil, true); Fx.sound("tick", 0.6, 1.5); task.wait(0.4) end
-	Fx.sound("boom", 1, 1)
+	Fx.sound("cannon")
 	Fx.shake(1)
 	Fx.burst(mouth.Position, Color3.fromRGB(255, 170, 60), 60, 45, 3)
 	-- lands on the ground in front of the cannon, never in the sea
@@ -671,7 +680,7 @@ local function cannon(x: any, root: BasePart)
 	for d = 190, 40, -10 do
 		local p = mouth.Position + dir * d
 		local g = Pets.ground(Vector3.new(p.X, x.cf.Position.Y + 40, p.Z)) or Pets.ground(Vector3.new(p.X, x.cf.Position.Y + 16, p.Z)) or Pets.ground(Vector3.new(p.X, x.cf.Position.Y, p.Z))
-		if g and g > World.data.seaY + 2 then goal = Vector3.new(p.X, g + 3.2, p.Z) break end
+		if g and g > World.data.seaY + 2 then goal = Vector3.new(p.X, g + FEET + 0.2, p.Z) break end
 	end
 	local to = goal or a.Position
 	Fx.run(1.7, function(k)
@@ -680,7 +689,7 @@ local function cannon(x: any, root: BasePart)
 	end)
 	root.CFrame = CFrame.lookAt(to, to + dir)
 	root.Anchored = false
-	Fx.burst(to - Vector3.new(0, 3, 0), Color3.fromRGB(230, 230, 230), 30, 24, 3, true)
+	Fx.burst(to - Vector3.new(0, FEET, 0), Color3.fromRGB(230, 230, 230), 30, 24, 3, true)
 	Fx.sound("boom", 1.7, 0.6)
 	Fx.shake(0.6)
 	cam.CameraType = Enum.CameraType.Custom
@@ -699,7 +708,7 @@ local function squash(x: any)
 end
 local function toys(dt: number, t: number, root: BasePart, hum: Humanoid)
 	if flying or locked then return end
-	local p = root.Position
+	local p = root.Position - Vector3.new(0, FEET - 3, 0)
 	for _, x in World.toys do
 		local rel = x.cf:PointToObjectSpace(p)
 		local flat = Vector3.new(rel.X, 0, rel.Z).Magnitude
@@ -849,7 +858,7 @@ local function tutorial(t: number, root: BasePart)
 			Tutorial.point = hud.root.Menu:FindFirstChild("Inventory")
 		end
 	end
-	Tutorial.guide(t, root.Position - Vector3.new(0, 3, 0), goalAt)
+	Tutorial.guide(t, root.Position - Vector3.new(0, FEET, 0), goalAt)
 	if def.done(s) or (def.soft and t - (Tutorial.since or t) > def.soft) then
 		Fx.sound("reveal", 1.3)
 		Tutorial.step += 1
@@ -920,10 +929,17 @@ until ok and s
 boards, eventEnd = info.boards or {}, info.event or 0
 local w0 = s.world
 Fx.mood(w0, 0.1)
+local tipAt, tipN = os.clock(), math.random(6)
 task.spawn(function()
 	while load.Parent do
 		loadBar.Fill.Size = UDim2.new(math.clamp(World.progress, 0.03, 1), 0, 1, 0)
-		loadBar.Label.Text = "Building the world  " .. math.floor(World.progress * 100) .. "%"
+		loadBar.Label.Text = math.floor(World.progress * 100) .. "%"
+		if os.clock() - tipAt > 4 then
+			tipAt = os.clock()
+			local tips = require(C.ui.Loading).Tips
+			tipN = tipN % #tips + 1
+			loading.tip.Text = tips[tipN]
+		end
 		task.wait(0.05)
 	end
 end)
@@ -935,9 +951,8 @@ task.spawn(function() Pets.fill(Data) end)
 hudGui.Enabled = false
 locked = true
 Fx.zoneMusic(w0, 0)
-for _, x in letters do Fx.tween(x.l, 0.4, { TextTransparency = 1 }); Fx.tween(x.l:FindFirstChildOfClass("UIStroke") :: UIStroke, 0.4, { Transparency = 1 }) end
-loadBar.Visible = false
-Fx.tween(load, 0.7, { BackgroundTransparency = 1 })
+Fx.sound("reveal", 1.1, 0.7)
+Fx.tween(load, 0.7, { Position = UDim2.fromScale(0.5, -2.6) }, Enum.EasingStyle.Quint, Enum.EasingDirection.In) -- the whole picture slides up like a curtain
 task.delay(0.75, function() load:Destroy() end)
 local fresh = (s.tutorial or 0) == 0 and s.total == 0
 Tutorial.welcome(fresh, me.DisplayName, info.offline or 0)

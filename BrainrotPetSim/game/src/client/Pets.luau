@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local Shared = script.Parent.Parent.Shared
 local Puppet, Fx, World = require(script.Parent.Puppet), require(script.Parent.Fx), require(script.Parent.World)
 local L, Places, Theme, Anim = require(Shared.Logic), require(Shared.Places), require(Shared.Theme), require(Shared.Anim)
+local Config = require(Shared.Config)
 local M = {}
 M.others = true
 M.target = nil :: any -- breakable my pets are attacking
@@ -117,7 +118,7 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 			else
 				local row, col = (i - 1) // COLS, (i - 1) % COLS
 				local inRow = math.min(COLS, n - row * COLS)
-				goal = r.Position - look * (6.5 + row * 5.4) + side * ((col - (inRow - 1) / 2) * 5.6) - Vector3.new(0, 3, 0)
+				goal = r.Position - look * (6.5 + row * 5.4) + side * ((col - (inRow - 1) / 2) * 5.6) - Vector3.new(0, 3 * Config.BodyScale, 0)
 			end
 			local to = goal - x.pos
 			local flat = Vector3.new(to.X, 0, to.Z)

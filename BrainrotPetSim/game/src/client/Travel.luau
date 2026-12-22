@@ -7,6 +7,8 @@ local Fx = require(script.Parent.Fx)
 local Kit = require(script.Parent.ui.Kit)
 local Body = require(script.Parent.Body)
 local Theme = require(Shared.Theme)
+local BODY = require(Shared.Config).BodyScale
+local FEET = 3 * BODY -- from the middle of the player down to the ground
 local T = {}
 T.busy = false
 T.gui = nil :: ScreenGui?
@@ -44,7 +46,7 @@ end
 local function around(c: Ctx, yaw: number, up: number, d: number, look: Vector3): CFrame
 	local base = c.at.Position
 	local dir = (c.at * CFrame.Angles(0, yaw, 0)).LookVector
-	return CFrame.lookAt(base + dir * d + Vector3.new(0, up, 0), look)
+	return CFrame.lookAt(base + dir * d * (0.5 + 0.5 * BODY) + Vector3.new(0, up, 0), look)
 end
 -- 1: studs from the ground spin into a tornado
 Leave[1] = function(c)
@@ -57,7 +59,7 @@ Leave[1] = function(c)
 		for i, s in studs do
 			local h = (i / #studs * 14 + os.clock() * 9) % 14
 			local grow = smooth(k * 3 - i / #studs)
-			s.CFrame = CFrame.new(ringAt(c.at.Position + Vector3.new(0, h - 3 + lift * 0.9, 0), i * 7, #studs, (3 + h * 0.45) * grow, os.clock() * (6 + 6 * k))) * CFrame.Angles(os.clock() * 4 + i, i, 0)
+			s.CFrame = CFrame.new(ringAt(c.at.Position + Vector3.new(0, h - FEET + lift * 0.9, 0), i * 7, #studs, (3 + h * 0.45) * grow, os.clock() * (6 + 6 * k))) * CFrame.Angles(os.clock() * 4 + i, i, 0)
 			s.Transparency = 1 - grow
 		end
 		return CFrame.new(p) * c.at.Rotation * CFrame.Angles(0, 22 * k * k, 0), around(c, 0.5 + k * 1.6, 3 + 6 * k, 15 + 3 * k, p), 70 + 14 * k
@@ -77,7 +79,7 @@ Leave[2] = function(c)
 		local p = c.at.Position + Vector3.new(math.sin(k * 6) * 0.6, float + 62 * pull * pull, 0)
 		for i, r in rocks do
 			local d = 5 + (i * 37 % 11)
-			r.CFrame = CFrame.new(ringAt(c.at.Position, i * 5, 22, d * (1 - 0.7 * pull), k * 1.5) + Vector3.new(0, -2.5 + float * (0.6 + i % 3 * 0.4) + 70 * pull * pull, 0)) * CFrame.Angles(k * 3 + i, i, k * 2)
+			r.CFrame = CFrame.new(ringAt(c.at.Position, i * 5, 22, d * (1 - 0.7 * pull), k * 1.5) + Vector3.new(0, 0.5 - FEET + float * (0.6 + i % 3 * 0.4) + 70 * pull * pull, 0)) * CFrame.Angles(k * 3 + i, i, k * 2)
 			r.Transparency = 1 - smooth(k * 6)
 		end
 		local up = c.at.Position + Vector3.new(0, 95, 0)
@@ -106,13 +108,13 @@ Leave[3] = function(c)
 		if Body.fly then Body.fly.wave = 0.09 * (1 - g) end
 		local lift = 34 * smooth((k - 0.68) / 0.32) ^ 2
 		local p = c.at.Position + Vector3.new(math.sin(os.clock() * 60) * 0.06 * (1 - g), lift, 0)
-		ice.Size = Vector3.new(6.4, 7.4 * math.max(g, 0.02), 5)
-		ice.CFrame = CFrame.new(p + Vector3.new(0, -3.4 + 3.7 * g, 0)) * c.at.Rotation
+		ice.Size = Vector3.new(6.4, 7.4 * math.max(g, 0.02), 5) * BODY
+		ice.CFrame = CFrame.new(p + Vector3.new(0, (-3.4 + 3.7 * g) * BODY, 0)) * c.at.Rotation
 		for i, s in spikes do
 			local a = smooth(k * 3.2 - i / 26 * 1.6)
-			local at = ringAt(c.at.Position, i, 26, 5.5 + i % 4 * 1.6, 0)
+			local at = ringAt(c.at.Position, i, 26, 5.5 * BODY + i % 4 * 1.6, 0)
 			s.Size = Vector3.new(1.1, (3 + i % 5) * math.max(a, 0.02), 1.1)
-			s.CFrame = CFrame.new(at + Vector3.new(0, -3 + s.Size.Y / 2, 0)) * CFrame.Angles(math.sin(i) * 0.35, i, math.cos(i * 2) * 0.35)
+			s.CFrame = CFrame.new(at + Vector3.new(0, s.Size.Y / 2 - FEET, 0)) * CFrame.Angles(math.sin(i) * 0.35, i, math.cos(i * 2) * 0.35)
 			s.Transparency = 1 - a * 0.9
 		end
 		return CFrame.new(p) * c.at.Rotation * CFrame.Angles(0, 3 * smooth((k - 0.66) / 0.34), 0), around(c, -0.5 + k * 0.9, 1.5 + 3 * k, 15 - 4 * g, p), 70 - 14 * g + 22 * smooth((k - 0.7) / 0.3)
@@ -121,7 +123,7 @@ end
 -- 4: the floor cracks, glows and falls away under the player
 Leave[4] = function(c)
 	local tiles, glow = {}, part(Vector3.new(27, 0.3, 27), C(255, 90, 10), true)
-	local y = c.at.Position.Y - 3
+	local y = c.at.Position.Y - FEET
 	local pit = part(Vector3.new(60, 27, 27), C(22, 4, 2), false, Enum.PartType.Cylinder)
 	pit.CFrame = CFrame.new(c.at.Position.X, y - 30.2, c.at.Position.Z) * CFrame.Angles(0, 0, math.pi / 2)
 	for x = -4, 4 do

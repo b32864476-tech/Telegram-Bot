@@ -6,6 +6,7 @@
       "Data": { "$path": "data" },
       "Assets": { "$path": "assets" }
     },
+    "ReplicatedFirst": { "First": { "$path": "src/first" } },
     "ServerScriptService": { "Game": { "$className": "Folder", "Shared": { "$path": "src/shared" }, "Server": { "$path": "src/server" } } },
     "StarterPlayer": {
       "$properties": { "CameraMaxZoomDistance": 60, "CharacterWalkSpeed": 26 },

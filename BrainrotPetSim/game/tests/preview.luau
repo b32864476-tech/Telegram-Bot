@@ -50,6 +50,12 @@ for name in Windows do
 		end
 	end
 end
+do
+	local x = E.load("src/client/ui/Loading").build()
+	x.bar.Fill.Size = roblox.UDim2.fromScale(0.64, 1); x.bar.Label.Text = "64%"
+	x.logo:SetAttribute("Logo", true)
+	out.Loading = dump(x.root)
+end
 -- the wheel pictures as raw dots for tests/shot.js
 local Disc = E.load("src/shared/Disc")
 for name in Disc.Size do fs.writeFile(process.args[1] .. "." .. name, Disc.draw(name, E.load("src/shared/Theme").Wheel)) end

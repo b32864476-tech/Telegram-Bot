@@ -307,6 +307,19 @@ function Methods.CreateHumanoidModelFromDescriptionAsync(_, d, rig)
 	local h = new("Humanoid"); raw[h].p.FloorMaterial = Enum.Material.Grass; h.Parent = m
 	return m
 end
+-- animations: the tracks only remember what is played; joints swing like in the default walk
+function Methods.LoadAnimation(a, x) local t = new("AnimationTrack", true); raw[t].p.IsPlaying = false; raw[t].p.Speed = 1; raw[t].id = raw[x].p.AnimationId; raw[t].anim = a; return t end
+function Methods.Play(o) if raw[o].class ~= "AnimationTrack" then return end raw[o].p.IsPlaying = true; M.tracks[o] = true end
+function Methods.Stop(o) if raw[o].class ~= "AnimationTrack" then return end raw[o].p.IsPlaying = false; M.tracks[o] = nil end
+function Methods.AdjustSpeed(o, v) raw[o].p.Speed = v end
+M.tracks = {} :: any
+function Methods.GetState(h) return if h.FloorMaterial == Enum.Material.Air then Enum.HumanoidStateType.Freefall else Enum.HumanoidStateType.Running end
+function Methods.GetScale(o) return raw[o].scale or 1 end
+function Methods.ScaleTo(o, k)
+	local q = k / (raw[o].scale or 1); raw[o].scale = k
+	local c = Methods.GetPivot(o)
+	for _, p in raw[o].kids do if raw[p].c.supers.BasePart then local r = c:Inverse() * p.CFrame; p.Size *= q; p.CFrame = c * (roblox.CFrame.new(r.Position * q) * r.Rotation) end end
+end
 function M.join(id: number, name: string): any
 	local p = new("Player", true)
 	raw[p].p.UserId, raw[p].p.Name, raw[p].p.DisplayName = id, name, name
@@ -410,6 +423,20 @@ function M.step(dt: number)
 	table.sort(due, function(a, b) return if a[1] == b[1] then a[2] < b[2] else a[1] < b[1] end)
 	for _, q in due do resume(q[3], table.unpack(q[4], 1, q[4].n)) end
 	local R = S("RunService")
+	fire(sig(R, "PreAnimation"), dt)
+	for t in M.tracks do
+		local r = raw[t]
+		r.time = (r.time or 0) + dt * r.p.Speed
+		local char = raw[raw[r.anim].parent].parent
+		local torso = char and child(char, "Torso")
+		if torso then
+			local id, a = r.id, r.time * 2 * math.pi / 0.8
+			local function j(n, z) local m = child(torso, n); if m then m.Transform = roblox.CFrame.Angles(0, 0, z) end end
+			if string.find(id, "180426354") then j("Right Shoulder", math.sin(a) * 0.8); j("Left Shoulder", math.sin(a) * 0.8); j("Right Hip", -math.sin(a) * 0.8); j("Left Hip", -math.sin(a) * 0.8)
+			elseif string.find(id, "180436148") or string.find(id, "125750702") then j("Right Shoulder", 2.6); j("Left Shoulder", -2.6); j("Right Hip", 0); j("Left Hip", 0)
+			else for _, n in { "Right Shoulder", "Left Shoulder", "Right Hip", "Left Hip" } do j(n, 0) end end
+		end
+	end
 	fire(sig(R, "PreSimulation"), dt)
 	for _, f in M.bound or {} do task.spawn(f, dt) end
 	fire(sig(R, "RenderStepped"), dt)

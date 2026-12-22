@@ -108,9 +108,12 @@ local function character(p: Player)
 		return Players:CreateHumanoidModelFromDescriptionAsync(desc or Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
 	end)
 	if not p.Parent then return end
-	local at = CFrame.new(Places.spawn(Worlds[d.s.world], d.s.world)) * CFrame.Angles(0, math.rad(rng:NextInteger(-25, 25)), 0)
+	local at = CFrame.new(Places.spawn(Worlds[d.s.world], d.s.world) + Vector3.new(0, 3 * (Config.BodyScale - 1), 0)) * CFrame.Angles(0, math.rad(rng:NextInteger(-25, 25)), 0)
 	if ok and model and model:FindFirstChild("Torso") then
 		model.Name = p.Name
+		model:ScaleTo(Config.BodyScale)
+		local hum = model:FindFirstChildOfClass("Humanoid")
+		if hum and not hum:FindFirstChildOfClass("Animator") then Instance.new("Animator").Parent = hum end
 		local old = p.Character
 		p.Character = model
 		model:PivotTo(at)
@@ -124,7 +127,8 @@ local function character(p: Player)
 	if not c then return end
 	local h = c:WaitForChild("Humanoid", 10) :: Humanoid?
 	if h then
-		h.JumpPower, h.UseJumpPower = 58, true
+		h.JumpPower, h.UseJumpPower = 66, true
+		h.CameraOffset = Vector3.new(0, 1.5 * (Config.BodyScale - 1) + 0.6, 0)
 		h.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
 		h.Died:Once(function()
 			task.wait(2)

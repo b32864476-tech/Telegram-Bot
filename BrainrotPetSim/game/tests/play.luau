@@ -17,7 +17,7 @@ local me = E.join(101, "Tester")
 E.me = me
 E.set(S("Players"), "LocalPlayer", me)
 local srv, cli
-for _, s in E.scripts do if s:IsA("LocalScript") then cli = s elseif s.Name == "Main" then srv = s end end
+for _, s in E.scripts do if s:IsA("LocalScript") and s.Name ~= "Boot" then cli = s elseif s.Name == "Main" then srv = s end end
 E.ray = function(from, dir) -- ground: exact floors of the world data, by triangles
 	return nil
 end

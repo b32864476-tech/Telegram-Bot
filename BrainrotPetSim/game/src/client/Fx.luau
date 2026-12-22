@@ -28,25 +28,42 @@ function Fx.smooth(k: number): number
 end
 
 -- ---------- sound ----------
--- Built-in Roblox sounds shaped by pitch, so the game is not silent before you upload your own files (Config.Sounds)
-local A = "rbxasset://sounds/"
-local BASE: { [string]: { any } } = {
-	click = { A .. "clickfast.wav", 1.5, 0.35 }, coin = { A .. "electronicpingshort.wav", 1.9, 0.22 }, hit = { A .. "swordslash.wav", 1.5, 0.12 }, crit = { A .. "swordlunge.wav", 1.2, 0.25 },
-	crack = { A .. "snap.mp3", 0.8, 0.7 }, reveal = { A .. "victory.wav", 1.15, 0.5 }, rare = { A .. "victory.wav", 0.8, 0.7 }, buy = { A .. "electronicpingshort.wav", 1.25, 0.5 }, error = { A .. "clickfast.wav", 0.5, 0.6 },
-	whoosh = { A .. "action_falling.mp3", 1.3, 0.6 }, rumble = { A .. "action_falling.mp3", 0.35, 0.9 }, boom = { A .. "collide.wav", 0.35, 1 }, splash = { A .. "impact_water.mp3", 1, 0.6 }, jump = { A .. "action_jump.mp3", 1.1, 0.5 },
-	chime = { A .. "electronicpingshort.wav", 0.75, 0.5 }, wind = { A .. "action_falling.mp3", 0.75, 0.45 }, tick = { A .. "clickfast.wav", 2.1, 0.3 }, ice = { A .. "snap.mp3", 1.9, 0.6 },
+-- Sounds of the official Roblox library (Roblox UI set, Pro Sound Effects, APM): free to use in every game.
+-- id, speed, volume (evens out the loudness of the recordings), from, to (seconds: silence is cut off)
+local BASE: { [string]: { number } } = {
+	-- interface
+	click = { 15675059323, 1, 0.45 }, tab = { 15675032796, 1, 1.8 }, hover = { 15675032796, 1.25, 0.7 }, open = { 15675024286, 1.1, 0.4, 0.06, 0.6 }, close = { 15675012262, 1, 0.4 },
+	buy = { 9113728049, 1, 1.5, 0.05, 1 }, error = { 17208372272, 1, 0.32, 0, 0.9 }, notice = { 17208361335, 1, 0.24, 0, 0.8 }, tick = { 15675032796, 0.85, 1.8 }, pop = { 15675055424, 1, 0.35, 0, 0.3 },
+	-- the world
+	coin = { 127645268874265, 1, 0.55, 0, 0.6 }, hit = { 9120728815, 1.15, 0.35, 0.07, 0.4 }, crit = { 9114753510, 1.1, 0.4, 0.22, 0.75 }, smash = { 9120801590, 1, 0.35, 0, 0.9 },
+	crack = { 9113959343, 1, 2.4, 0.14, 0.6 }, reveal = { 15675043410, 1, 0.7 }, rare = { 1839997962, 1, 0.75, 0.03, 2.2 }, chime = { 9126073001, 1, 1.7, 0.08, 0.8 },
+	whoosh = { 9120718279, 1.1, 0.5, 0.35, 1.2 }, boom = { 9114224721, 1.1, 0.5, 0, 3 }, cannon = { 3149249837, 1, 0.5, 0, 1.8 }, splash = { 9120585252, 1.1, 0.9, 0.12, 2 }, jump = { 12222124, 1, 0.5, 0.07, 0.5 }, ice = { 9114858583, 1.1, 0.5, 0.15, 1.8 },
+	-- long ones for the trips
+	wind = { 9113287001, 1, 2.6, 2, 26.5 }, rumble = { 9112824733, 1.6, 0.8 },
 }
 local group = Instance.new("SoundGroup")
 group.Name, group.Parent = "Sfx", SS
+-- all effects are fetched while the loading screen is shown, so the first click is not silent
+function Fx.preload()
+	local list = {}
+	for n, b in BASE do
+		local s = Instance.new("Sound")
+		s.SoundId = "rbxassetid://" .. (if (Config.Sounds[n] or 0) ~= 0 then Config.Sounds[n] else b[1])
+		table.insert(list, s)
+	end
+	pcall(function() game:GetService("ContentProvider"):PreloadAsync(list) end)
+end
 function Fx.sound(name: string, pitch: number?, volume: number?, at: BasePart?): Sound?
 	if not Fx.sfx then return nil end
 	local b = BASE[name]
 	if not b then return nil end
 	local s = Instance.new("Sound")
 	local own = Config.Sounds[name]
-	s.SoundId = if own and own ~= 0 then "rbxassetid://" .. own else b[1]
-	s.PlaybackSpeed = (if own and own ~= 0 then 1 else b[2]) * (pitch or 1)
-	s.Volume = b[3] * (volume or 1)
+	local mine = own ~= nil and own ~= 0
+	s.SoundId = "rbxassetid://" .. (if mine then own else b[1])
+	s.PlaybackSpeed = (if mine then 1 else b[2]) * (pitch or 1)
+	if b[4] and not mine then s.PlaybackRegionsEnabled, s.PlaybackRegion = true, NumberRange.new(b[4], b[5]) end
+	s.Volume = (if mine then 0.5 else b[3]) * (volume or 1)
 	s.SoundGroup = group
 	s.RollOffMaxDistance = 160
 	s.Parent = at or SS
@@ -59,9 +76,10 @@ end
 function Fx.loop(name: string): ((number, number) -> (), (number) -> ())
 	local b = BASE[name]
 	local s = Instance.new("Sound")
-	s.SoundId, s.Looped, s.Volume, s.SoundGroup, s.Parent = b[1], true, 0, group, SS
+	s.SoundId, s.Looped, s.Volume, s.SoundGroup, s.Parent = "rbxassetid://" .. b[1], true, 0, group, SS
+	if b[4] then s.PlaybackRegionsEnabled, s.LoopRegion = true, NumberRange.new(b[4], b[5]) end
 	if Fx.sfx then s:Play() end
-	return function(v, p) s.Volume, s.PlaybackSpeed = v, math.max(p, 0.05) end, function(t)
+	return function(v, p) s.Volume, s.PlaybackSpeed = v * b[3], math.max(p * b[2], 0.05) end, function(t)
 		Fx.tween(s, t, { Volume = 0 })
 		Debris:AddItem(s, t + 0.1)
 	end
@@ -90,7 +108,7 @@ function Fx.zoneMusic(world: number, zone: number)
 end
 function Fx.refreshMusic(duck: number?)
 	for k, s in tracks do
-		Fx.tween(s, 2.5, { Volume = if k == current and Fx.music then 0.32 * (duck or 1) else 0 }, Enum.EasingStyle.Sine)
+		Fx.tween(s, 2.5, { Volume = if k == current and Fx.music then (Config.MusicVolume[k] or 0.3) * (duck or 1) else 0 }, Enum.EasingStyle.Sine)
 	end
 end
 

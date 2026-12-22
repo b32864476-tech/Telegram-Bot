@@ -234,9 +234,10 @@ end
 function Kit.tabs(names: { string }, active: string, _color: Color3, pick: (string) -> ()): any
 	local row = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 46) }, { Kit.list(10, true, Enum.HorizontalAlignment.Center) })
 	for i, n in names do
-		Kit.button(n, if n == active then T.Yellow else T.Grey, { Size = UDim2.new(1 / #names, -10, 0, 44), TextSize = if #names > 4 then 15 else 21, LayoutOrder = i, Parent = row }, function()
+		local b = Kit.button(n, if n == active then T.Yellow else T.Grey, { Size = UDim2.new(1 / #names, -10, 0, 44), TextSize = if #names > 4 then 15 else 21, LayoutOrder = i, Parent = row }, function()
 			pick(n)
 		end)
+		b:SetAttribute("Sound", "tab")
 	end
 	return row
 end

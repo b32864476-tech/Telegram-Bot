@@ -12,7 +12,7 @@ local me = E.join(101, "You")
 E.me = me
 E.set(S("Players"), "LocalPlayer", me)
 local srv, cli
-for _, s in E.scripts do if s:IsA("LocalScript") then cli = s elseif s.Name == "Main" then srv = s end end
+for _, s in E.scripts do if s:IsA("LocalScript") and s.Name ~= "Boot" then cli = s elseif s.Name == "Main" then srv = s end end
 local Places = E.run(S("ServerScriptService").Game.Shared.Places, "")
 local floors: { [number]: any } = {}
 for w = 1, 5 do
