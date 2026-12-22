@@ -80,4 +80,19 @@ function M.push(p: Vector3, r: number, height: number, goal: Vector3, side: numb
 	end
 	return out, nil, side
 end
+-- how many solid things stand between two points (for cameras)
+function M.between(a: Vector3, b: Vector3, skip: any?): number
+	local n, last = 0, nil :: Item?
+	local steps = math.ceil((b - a).Magnitude / 3)
+	for i = 1, steps do
+		local p = a:Lerp(b, i / steps)
+		for _, q in grid[key(p.X, p.Z)] or {} do
+			if q ~= last and q.owner ~= skip and p.Y > q.lo and p.Y < q.hi + 6 then
+				local dx, dz = p.X - q.x, p.Z - q.z
+				if math.abs(dx * q.u.X + dz * q.u.Y) < q.hx + 2 and math.abs(-dx * q.u.Y + dz * q.u.X) < q.hz + 2 then n += 1; last = q end
+			end
+		end
+	end
+	return n
+end
 return M

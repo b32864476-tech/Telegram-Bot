@@ -4,6 +4,7 @@ local RS = game:GetService("ReplicatedStorage")
 local Shared = script.Parent.Parent.Shared
 local Sign = require(script.Parent.ui.Sign)
 local Mesh, Fx = require(script.Parent.Mesh), require(script.Parent.Fx)
+local Foes = require(Shared.Foes)
 local Config, L, Places, Theme = require(Shared.Config), require(Shared.Logic), require(Shared.Places), require(Shared.Theme)
 local W = {}
 W.id = 0
@@ -139,7 +140,7 @@ function W.breakable(i: number, alive: boolean, quick: boolean?)
 	if b.wall then b.wall.CanCollide = alive end
 	if alive then
 		b.hp = 1
-		local m = Mesh.get("Props", b.kind)
+		local m = Mesh.get("Props", b.model or b.kind)
 		if not m or b.parts then return end
 		b.parts, b.items = Mesh.place(m, b.cf, Vector3.one * b.s, W.folder), m.items
 		if not b.wall then -- nobody walks through it while it stands there
@@ -163,6 +164,21 @@ function W.breakable(i: number, alive: boolean, quick: boolean?)
 		for _, p in b.parts do p:Destroy() end
 		b.parts = nil
 	end
+end
+
+-- the boss of this world comes to one of its places. Every visit is a new entry
+function W.boss(i: number, zone: number, spot: number, till: number, hp: number, quick: boolean?): any
+	local at = Foes.Spots[W.id][zone][spot]
+	local name = Foes.Bosses[W.id]
+	local pos = Places.Offset[W.id] + Vector3.new(at[1], at[2], at[3])
+	local old = W.breaks[i]
+	if old and old.alive then W.breakable(i, false) end
+	local sp = W.data.spawn
+	local b = { kind = "Boss", boss = true, model = name, foe = Foes.Kinds[name], cf = CFrame.new(pos) * CFrame.Angles(0, math.atan2(sp[1] - at[1], sp[3] - at[3]), 0), zone = zone, s = Config.Boss.size, alive = true, hp = hp, i = i, till = till } :: any
+	W.breaks[i] = b
+	W.breakable(i, true, true)
+	b.hp = hp
+	return b
 end
 
 local token = 0
@@ -190,7 +206,8 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 	-- models of the other worlds are thrown away
 	local used = { Player = true }
 	for _, k in data.kinds do used[k] = true end
-	for _, b in data.br do used[b[1]] = true end
+	for i, b in data.br do used[if b[1] == "PiggyBank" then Foes.of(id, b[6], i) else b[1]] = true end
+	used[Foes.Bosses[id]] = true
 	used[W.river.fall] = true
 	Mesh.sweep(function(folder, name)
 		if name == "Crack" or name == "Cube1" or name == "Cube2" then return true end
@@ -287,6 +304,7 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 	-- things that can be broken
 	for i, b in data.br do
 		W.breaks[i] = { kind = b[1], cf = CFrame.new(O + Vector3.new(b[2], b[3], b[4])) * CFrame.Angles(0, math.rad(b[5]), 0), zone = b[6], s = b[7], alive = true, hp = 1, i = i }
+		if b[1] == "PiggyBank" then W.breaks[i].model = Foes.of(id, b[6], i); W.breaks[i].foe = Foes.Kinds[W.breaks[i].model] end
 	end
 	-- props, from the spawn outwards
 	local order = {}

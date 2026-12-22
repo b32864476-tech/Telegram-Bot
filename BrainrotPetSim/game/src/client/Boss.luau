@@ -1,0 +1,270 @@
+--!strict
+-- Bosses: they fall out of the sky, carry their name and the time that is left, and end in a film: a last roar, power bursts out of them,
+-- everything flies apart in slow motion, treasure rains down and, with luck, their pet climbs out of the crater.
+local Players = game:GetService("Players")
+local Shared = script.Parent.Parent.Shared
+local L, Theme = require(Shared.Logic), require(Shared.Theme)
+local Fx, Vfx, Mob, Chest = require(script.Parent.Fx), require(script.Parent.Vfx), require(script.Parent.Mob), require(script.Parent.Chest)
+local Travel, Hatch, Puppet, Mesh, Block = require(script.Parent.Travel), require(script.Parent.Hatch), require(script.Parent.Puppet), require(script.Parent.Mesh), require(script.Parent.Block)
+local Kit = require(script.Parent.ui.Kit)
+local M = {}
+M.gui = nil :: Frame?
+M.now = os.time :: () -> number -- the clock of the server
+M.BOOM = 2.9 -- seconds until it bursts: the reward waits for it
+local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
+local sin, cos, pi, smooth, clamp = math.sin, math.cos, math.pi, Fx.smooth, math.clamp
+local WHITE = Color3.new(1, 1, 1)
+
+local function loud(at: Vector3): number return clamp(1.25 - (workspace.CurrentCamera.CFrame.Position - at).Magnitude / 260, 0, 1) end
+-- name and clock above the boss
+local function plate(b: any, at: Vector3)
+	local g = Instance.new("BillboardGui")
+	g.Name, g.Size, g.AlwaysOnTop, g.LightInfluence, g.MaxDistance, g.StudsOffsetWorldSpace = "BossName", UDim2.fromScale(34, 9), true, 0, 900, Vector3.zero
+	local a = Instance.new("Attachment")
+	a.Name = "BossName"
+	a.Parent = workspace.Terrain
+	a.WorldPosition = at + V(0, 19 * b.s, 0)
+	g.Adornee, g.Parent = a, Players.LocalPlayer:WaitForChild("PlayerGui")
+	local function line(text: string, y: number, h: number, color: Color3): TextLabel
+		local l = Kit.new("TextLabel", { BackgroundTransparency = 1, FontFace = Theme.Face, TextScaled = true, Text = text, TextColor3 = color, Size = UDim2.fromScale(1, h), Position = UDim2.fromScale(0, y), Parent = g }, { Kit.stroke(3, nil, true) })
+		pcall(function() l.UIStroke.StrokeSizingMode = (Enum :: any).StrokeSizingMode.ScaledSize; l.UIStroke.Thickness = 0.1 end)
+		return l
+	end
+	line(string.upper(b.foe.title), 0, 0.56, Color3.fromHex(b.foe.light):Lerp(WHITE, 0.25))
+	local clock = line("BOSS", 0.58, 0.36, WHITE)
+	b.sign = { g = g, a = a }
+	task.spawn(function()
+		while b.alive and b.parts and g.Parent do
+			local left = b.till - M.now()
+			clock.Text = if left > 0 then "BOSS   " .. L.clock(left) else "BOSS   ENRAGED"
+			task.wait(0.5)
+		end
+		g:Destroy()
+		a:Destroy()
+	end)
+end
+
+-- quick: it was already here when the player came
+function M.arrive(b: any, quick: boolean)
+	local foot = b.cf.Position
+	if quick or not b.parts then plate(b, foot) return end
+	b.held = true
+	local color = Color3.fromHex(b.foe.light)
+	local root, limb = Mob.pose(b, 0, os.clock())
+	local parts, items = b.parts, b.items
+	local function put(up: number, k: any, turn: number)
+		if b.parts ~= parts then return end
+		Mob.put(b, items, b.cf * CF(0, up, 0) * A(0, turn, 0), limb, k, function(i, cf) parts[i].CFrame = cf end)
+	end
+	put(400, 1, 0)
+	task.spawn(function()
+		local v = loud(foot)
+		Fx.sound("rumble", 0.8, 0.8 * v)
+		for i = 1, 3 do -- a warning on the ground
+			Mob.ring(foot + V(0, 0.4, 0), Color3.fromRGB(255, 60, 50), 26 * b.s)
+			Fx.sound("notice", 0.6, 0.6 * v)
+			task.wait(0.45)
+		end
+		Fx.sound("pass", 1.2, v)
+		Fx.run(0.55, function(k) put(260 * (1 - k * k), 1, (1 - k) * 2) end)
+		put(0, 1, 0)
+		Vfx.blast(foot, color, 1.1, false)
+		Fx.sound("boom", 0.7, 1.2 * v); Fx.sound("stones", 0.85, v); Fx.sound("thunder", 1, 0.8 * v)
+		Fx.shake(1.2 * v)
+		local c = Travel.broken(foot, color, 3)
+		c.set(1, 1)
+		Travel.heal(c, {}, foot, color, 1)
+		b.held = false
+		plate(b, foot)
+	end)
+end
+function M.gone(b: any) -- time is over: it jumps away
+	local d = Mob.take(b)
+	if not d then return end
+	task.spawn(function()
+		Fx.sound("jump", 0.6, loud(d.c))
+		Fx.run(0.9, function(k) Mob.draw(d, d.root * CF(0, 300 * k * k, 0), d.limb, V(1 - 0.2 * k, 1 + 0.3 * k, 1 - 0.2 * k)) end)
+		d.box:Destroy()
+	end)
+end
+
+-- mine: with the camera. prize: { pet: string?, new: boolean }
+function M.death(b: any, mine: boolean, prize: any?)
+	local d = Mob.take(b)
+	if not d then return end
+	local s, foot, color = b.s, b.cf.Position, Color3.fromHex(b.foe.light)
+	local cam = workspace.CurrentCamera
+	local gui = M.gui :: Frame
+	local v = loud(foot)
+	local back, fov0 = cam.CFrame, cam.FieldOfView
+	-- the side with the freest view
+	local yaw0 = math.atan2(d.root.LookVector.X, d.root.LookVector.Z) + pi
+	local best, hits = yaw0, math.huge
+	for i = 0, 11 do
+		local a = yaw0 + (if i % 2 == 0 then 1 else -1) * (i + 1) // 2 * pi / 6
+		local n = i * 0.2
+		for j = -1, 2 do n += Block.between(foot + V(0, 4 * s, 0), foot + V(sin(a + j * 0.45) * 13 * s, 4 * s, cos(a + j * 0.45) * 13 * s), b) end
+		if n < hits then best, hits = a, n end
+	end
+	local function eye(a: number, far: number, up: number): Vector3 return foot + V(sin(a) * far, up, cos(a) * far) * s end
+	local bars, title, flash = {}, nil :: any, nil :: any
+	local function film(from: CFrame, to: CFrame, k: number)
+		if mine then cam.CFrame = from:Lerp(to, k) * Fx.shaken() end
+	end
+	if mine then
+		cam.CameraType = Enum.CameraType.Scriptable
+		Fx.refreshMusic(0.3)
+		for i = 0, 1 do
+			local q = Kit.new("Frame", { BackgroundColor3 = Theme.Ink, Size = UDim2.new(1, 0, 0.11, 0), AnchorPoint = Vector2.new(0, i), Position = UDim2.fromScale(0, if i == 0 then -0.12 else 1.12), ZIndex = 20, Parent = gui })
+			Fx.tween(q, 0.5, { Position = UDim2.fromScale(0, i) }, Enum.EasingStyle.Quint)
+			bars[i + 1] = q
+		end
+		flash = Kit.new("Frame", { BackgroundColor3 = WHITE, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 19, Parent = gui })
+	end
+	local power, calm = Vfx.charge(foot, color, s * 1.1)
+	local c = Travel.broken(foot, color, 5)
+	local hum, stopHum = Fx.loop("hum")
+	Fx.sound("thunder", 0.8, 0.8 * v)
+	Fx.sound("rumble", 0.7, v)
+	-- 1. the last roar, 2. light bursts out of it and lifts it up
+	local start, bolt = os.clock(), 0
+	local wild: { [string]: CFrame } = {}
+	Fx.run(M.BOOM, function()
+		local t = os.clock() - start
+		local one, two = clamp(t / 0.95, 0, 1), clamp((t - 0.95) / (M.BOOM - 0.95), 0, 1)
+		local rear = smooth(one * 1.5) * (1 - smooth(two * 2))
+		local w = sin(t * 46) * (0.25 + two)
+		wild.Head = A(-0.7 * rear - 0.55 * two + 0.1 * w, 0.18 * sin(t * 31), 0.12 * w)
+		wild.Tail = A(-0.5 * two, 0.5 * sin(t * 24), 0)
+		wild.FL, wild.FR = A(-0.55 * rear - 0.7 * two + 0.12 * w, 0.35 * two, 0), A(-0.55 * rear - 0.7 * two - 0.12 * w, -0.35 * two, 0)
+		wild.BL, wild.BR = A(0.3 * rear + 0.7 * two + 0.1 * w, 0, 0), A(0.3 * rear + 0.7 * two - 0.1 * w, 0, 0)
+		local wing = 0.5 * rear + 0.9 * two + 0.15 * w
+		wild.WL, wild.WR = A(0, 0, wing), A(0, 0, -wing)
+		local mid = CF(0, 4.4 * s, 0)
+		local up = 3.4 * s * smooth(two) + 0.3 * s * rear
+		Mob.draw(d, d.root * CF(0, up, 0) * mid * A(-0.24 * rear - 0.2 * two, 0, 0.03 * w) * mid:Inverse(), wild, 1 + 0.12 * two * two + 0.012 * w)
+		d.flash.FillColor, d.flash.FillTransparency = color:Lerp(WHITE, two), 1 - 0.9 * two ^ 2.2
+		power.set(math.max(one * 0.5, two), two)
+		c.set(smooth((t - 0.6) / 1.9), two)
+		hum(0.5 * v * math.max(two, 0.2), 0.7 + 0.7 * two)
+		if t > 0.9 and t > bolt then
+			bolt = t + 0.26 - 0.17 * two
+			power.bolt(1 + 2 * two)
+			Fx.sound(if math.random() < 0.5 then "zap" else "zap2", 0.8 + 0.5 * two, 0.6 * v)
+			Fx.shake((0.2 + 0.5 * two) * v)
+			local p = d.at[math.random(#d.at)]
+			if p then Fx.burst(p.Position, color, 8, 26, 1.6) end
+		end
+		if mine then
+			local head = foot + V(0, 7.6 * s + up, 0)
+			local a = best - 0.35 + 0.9 * smooth(two)
+			local close = CFrame.lookAt(eye(best - 0.35, 9.5, 5.2), head)
+			local low = CFrame.lookAt(eye(a, 12.5 + 1.5 * two, 1.4 + 0.8 * two), foot + V(0, 5.2 * s + up * 0.8, 0))
+			local want = close:Lerp(low, smooth((t - 0.8) / 0.9))
+			film(back, want, smooth(t / 0.6))
+			cam.FieldOfView = fov0 + (52 - fov0) * smooth(t / 0.6) - 8 * two
+		end
+	end)
+	-- 3. it bursts
+	stopHum(0.2)
+	calm()
+	d.c = foot + V(0, 7.6 * s, 0)
+	Vfx.blast(foot + V(0, 1, 0), color, 1.5, true)
+	Vfx.ring(d.c, color, 60)
+	Fx.burst(d.c, color, 60, 60, 2.4); Fx.burst(d.c, Color3.fromRGB(255, 226, 120), 40, 44, 2, "star")
+	Fx.sound("boom", 0.6, 1.4 * v); Fx.sound("sonic", 0.9, v); Fx.sound("smash", 0.7, v); Fx.sound("thunder", 1.2, 0.8 * v)
+	Fx.shake(1.8 * v)
+	Fx.tween(d.flash, 0.5, { FillTransparency = 1 })
+	if mine then
+		flash.BackgroundTransparency = 0
+		Fx.tween(flash, 0.7, { BackgroundTransparency = 1 })
+		title = Kit.new("Frame", { Name = "Title", BackgroundTransparency = 1, Size = UDim2.fromOffset(1100, 170), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.26), ZIndex = 22, Parent = gui })
+		local name = string.upper(b.foe.title)
+		Kit.text(name, Kit.fit(name, 74, 1060), { Size = UDim2.new(1, 0, 0, 92), TextColor3 = color:Lerp(WHITE, 0.2), Outline = 4, ZIndex = 22, Parent = title })
+		Kit.text("DEFEATED!", 50, { Size = UDim2.new(1, 0, 0, 64), Position = UDim2.fromOffset(0, 92), Outline = 3, ZIndex = 22, Parent = title })
+		local grow = Kit.new("UIScale", { Scale = 0, Parent = title })
+		task.delay(0.35, function() Fx.tween(grow, 0.5, { Scale = 1 }, Enum.EasingStyle.Back); Fx.sound("rare") end)
+	end
+	Chest.fountain(foot + V(0, 5 * s, 0), foot.Y, 44, 12, s * 0.8)
+	task.delay(0.5, function() Chest.fountain(foot + V(0, 3 * s, 0), foot.Y, 34, 10, s * 0.7) end)
+	Travel.heal(c, {}, foot, color, 2.5)
+	task.spawn(function() -- the pieces hang in the air for a moment, then time runs again
+		Mob.scatter(d, 40, 34, 2.8, function(k) return if k < 0.03 then 1 else 0.22 + 0.78 * smooth((k - 0.22) / 0.2) end)
+		d.box:Destroy()
+	end)
+	if not mine then return end
+	local from, fov = cam.CFrame, cam.FieldOfView
+	local a = best + 0.55
+	Fx.run(2.5, function(k)
+		local far = CFrame.lookAt(eye(a + 0.3 * k, 19 + 2 * k, 6 + 2.5 * k), foot + V(0, 5 * s, 0))
+		film(from, far, 1 - (1 - math.min(k * 2.2, 1)) ^ 3)
+		cam.FieldOfView = fov + (62 - fov) * smooth(k * 2)
+	end)
+	Fx.tween(title, 0.35, { Position = UDim2.fromScale(0.5, -0.2) }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+	-- 4. the pet climbs out of the crater
+	if prize and prize.pet then M.pet(foot, eye(a + 0.3, 1, 0) - foot, prize, fov0) end
+	from, fov = cam.CFrame, cam.FieldOfView
+	for i, q in bars do Fx.tween(q, 0.5, { Position = UDim2.fromScale(0, if i == 1 then -0.12 else 1.12) }, Enum.EasingStyle.Quint) end
+	Fx.run(0.8, function(k)
+		film(from, back, smooth(k))
+		cam.FieldOfView = fov + (fov0 - fov) * smooth(k)
+	end)
+	cam.CameraType, cam.FieldOfView = Enum.CameraType.Custom, fov0
+	for _, q in bars do q:Destroy() end
+	flash:Destroy()
+	title:Destroy()
+	Fx.refreshMusic()
+end
+function M.pet(foot: Vector3, side: Vector3, prize: any, fov0: number)
+	local cam, gui = workspace.CurrentCamera, M.gui :: Frame
+	local def = L.pet(prize.pet)
+	local color = Theme.Rarity[def.rarity]
+	local folder = Instance.new("Folder")
+	folder.Name, folder.Parent = "Prize", workspace
+	local m = Mesh.get("Pets", prize.pet)
+	local fit = if m then math.min(1.7, 7 / m.size.Y, 11 / m.size.X) else 1.5
+	local rig = Puppet.new("Pets", prize.pet, fit, folder)
+	local dir = (side * V(1, 0, 1)).Unit
+	local face = math.atan2(-dir.X, -dir.Z)
+	local at = foot + V(0, 2.2, 0)
+	local shot = CFrame.lookAt(at + dir * 17 + V(0, 5, 0), at + V(0, 2.4, 0))
+	local from, fov = cam.CFrame, cam.FieldOfView
+	local rays = {}
+	for q = 1, 9 do
+		local p = Instance.new("Part")
+		p.Anchored, p.CanCollide, p.CanQuery, p.CastShadow, p.Material, p.Transparency = true, false, false, false, Enum.Material.Neon, 1
+		p.Color, p.Size, p.Parent = color, V(0.9, 26, 0.1), folder
+		rays[q] = p
+	end
+	Fx.sound("rise", 1, 0.8)
+	local card = nil :: any
+	local boom = false
+	local start = os.clock()
+	Fx.run(4.4, function(k)
+		local t = os.clock() - start
+		local e = smooth(t / 0.9)
+		cam.CFrame = from:Lerp(shot * CF(0, 0, -1.4 * smooth(t / 4.4)), e) * Fx.shaken()
+		cam.FieldOfView = fov + (46 - fov) * e
+		if t > 0.85 and not boom then
+			boom = true
+			Fx.sound("rare"); Fx.sound("boom", 1.5, 0.7)
+			Fx.shake(0.7)
+			Fx.burst(at + V(0, 2, 0), color, 60, 36, 2); Fx.burst(at + V(0, 2, 0), WHITE, 24, 26, 1.6, "star")
+			card = Hatch.card(gui, { id = prize.pet, new = prize.new }, 1, 1)
+		end
+		local j = clamp((t - 0.85) / 0.7, 0, 1)
+		local gone = smooth((t - 3.95) / 0.45)
+		local pop = 1 + 2.70158 * (j - 1) ^ 3 + 1.70158 * (j - 1) ^ 2
+		for q, p in rays do
+			p.CFrame = CFrame.lookAt(at + V(0, 2.4, 0) - dir * 5, shot.Position) * A(0, 0, q / 9 * pi * 2 + os.clock() * 0.5) * CF(0, 14, 0)
+			p.Transparency = 0.74 + 0.26 * (1 - smooth(j * 2) * (1 - gone))
+		end
+		local parts, frames = {}, {}
+		rig:pose(CF(at + V(0, 4 * j * (1 - j) * 4 - 6 * (1 - smooth(j * 3)) + 8 * gone, 0)) * A(0, face + (1 - smooth(j)) * 7 + 0.25 * sin(t * 1.5) + gone * 6, 0), { t = t, speed = 0, phase = 0, seed = 1, joy = if t > 1.6 and t < 2.6 then t - 1.6 else nil }, parts, frames, math.max(pop * (1 - gone), 0.03))
+		workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+		if t > 3.9 and card then Fx.tween(card, 0.3, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In); card = nil end
+	end)
+	folder:Destroy()
+	for _, x in gui:GetChildren() do if x.Name == "Card" then x:Destroy() end end
+end
+return M

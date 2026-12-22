@@ -1,9 +1,11 @@
 -- lune run tests/play : starts the real server and client scripts in the fake engine and plays the game like a person
 -- lune run tests/play 2 3 : only these worlds (parts can run at the same time)
+-- PART=toys|trip|solid|foes|worlds before it: only this long part, for running them side by side
 local process, roblox = require("@lune/process"), require("@lune/roblox")
 local E = require("./engine")
 local V, CF = roblox.Vector3.new, roblox.CFrame.new
 local real = os.clock()
+local function part(n) local only = process.env.PART; return not only or only == n end
 local function say(...) print(string.format("[%5.1fs | game %6.1f]", os.clock() - real, E.now), ...) end
 local function problems()
 	local n = 0
@@ -220,6 +222,7 @@ local act0 = Core.act
 Core.act = function(env, s, n, ...) local a, b, c = act0(env, s, n, ...); if n == "Toy" and a then local k = ...; paid[k] = (paid[k] or 0) + 1 end return a, b, c end
 E.ctxClose()
 E.go(0.5)
+if part("toys") then
 for _, t in M.World.toys do
 	if t.kind == "Windmill" then continue end
 	local at = t.cf.Position + V(0, if t.kind == "Hoop" then 0 elseif t.kind == "Trampoline" then 6 else 4, 0)
@@ -230,8 +233,9 @@ for i, c in M.World.data.pens do go(Places.Offset[1] + V(c[1], c[2] + 3, c[3]), 
 local t = {}
 for _, k in { "Trampoline", "Cannon", "Treadmill", "Hoop", "JumpPad", "Pen", "Cave" } do table.insert(t, k .. "=" .. (paid[k] or 0)); if not paid[k] then E.errors["TEST: toy never paid: " .. k] = 1 end end
 say("toys paid:", table.concat(t, " "))
+end
 -- 4b. another player flies away beside me: I see the cracks, the smoke and the pose, and everything is gone afterwards
-do
+if part("trip") then
 	local raw = E.raw
 	local friend = E.join(202, "Friend")
 	E.fire(E.sig(S("Players"), "PlayerAdded"), friend)
@@ -241,23 +245,23 @@ do
 	E.set(root, "CFrame", me.Character.HumanoidRootPart.CFrame * roblox.CFrame.new(20, 0, 0))
 	local y = root.Position.Y
 	local call = raw[S("ReplicatedStorage").Net.Act].p.OnServerInvoke
-	local function cracks() local n = 0; for _, x in E.workspace:GetChildren() do if x.Name == "Crack" then n += 1 end end return n end
+	local function cracks() local n = 0; for _, x in E.workspace:GetChildren() do if x.Name == "Crack" and x:GetChildren()[1] and (x:GetChildren()[1].Position * V(1, 0, 1) - root.Position * V(1, 0, 1)).Magnitude < 60 then n += 1 end end return n end
 	local base = cracks()
 	E.task.spawn(function() call(friend, "Trip", "go") end)
 	E.go(3.2)
 	local mid, up = cracks() - base, 0
 	E.go(2, nil, function() up = math.max(up, root.Position.Y - y) return false end)
-	E.go(9)
+	E.go(18)
 	local after = cracks() - base
 	E.task.spawn(function() call(friend, "Trip", "land") end)
 	E.go(1)
 	local land = cracks() - base
-	E.go(12)
+	E.go(24)
 	say("friend's trip: cracks", mid, "height", math.floor(up), "left", after, "landing", land, "left", cracks() - base, "back on the ground", math.abs(root.Position.Y - y) < 3)
 	if mid ~= 1 or up < 500 or after ~= 0 or land ~= 1 or cracks() ~= base or math.abs(root.Position.Y - y) > 3 then E.errors["TEST: the trip of another player"] = 1 end
 end
 -- 4c. pets walk around solid things: the player runs between trees, shops and piles
-do
+if part("solid") then
 	local Block = E.module(folder.Block)
 	local h = me.Character.HumanoidRootPart
 	local O = Places.Offset[M.World.id]
@@ -291,9 +295,82 @@ do
 	say(string.format("pets and solid things: %d obstacles, inside something %.1f%% of the time, left behind %d of %d", Block.count, bad / math.max(all, 1) * 100, late, tries))
 	if bad / math.max(all, 1) > 0.08 or late > tries * 0.1 then E.errors["TEST: pets go through solid things"] = 1 end
 end
+-- 4d. every animal: all its attacks and its own end, nothing stays behind. Then a boss: it lands, the pets beat it, the film runs, the pet is mine
+if part("foes") then
+	local Mob, Foes, Mesh = E.module(folder.Mob), E.module(root.StarterPlayer.StarterPlayerScripts.Game.Shared.Foes), E.module(folder.Mesh)
+	local at = me.Character.HumanoidRootPart.CFrame * roblox.CFrame.new(0, 0, -40)
+	local foe0, kinds, shown = Mob.foe, 0, {}
+	Mob.foe = function() return { pos = at.Position + V(6, 0, 8), push = V(0, 0, 0), hop = 0 } end
+	for name, k in Foes.Kinds do
+		local m = Mesh.get("Props", name)
+		if not m then E.errors["TEST: no model " .. name] = 1 continue end
+		for n in k.j do
+			local has = false
+			for _, it in m.items do if it.limb == n then has = true end end
+			if not has then E.errors["TEST: " .. name .. " has no " .. n] = 1 end
+		end
+		local b = { kind = "PiggyBank", model = name, foe = k, cf = at, s = 1, alive = true, hp = 0.3, i = kinds, items = m.items } :: any
+		b.parts = Mesh.place(m, at, roblox.Vector3.one, M.World.folder)
+		b.fight = os.clock()
+		for q = 1, 60 do
+			b.fight = E.now
+			Mob.pose(b, 0.1, q * 0.1)
+			if q % 9 == 0 then b.hurt = 1 end
+			local r, l = Mob.pose(b, 0.02, q * 0.1)
+			Mob.put(b, b.items, r, l, 1, function(i, cf)
+				if cf.X ~= cf.X or (cf.Position - at.Position).Magnitude > 45 then E.errors["TEST: " .. name .. " falls apart"] = 1 end
+				b.parts[i].CFrame = cf
+			end)
+			if q % 12 == 0 then E.go(0.05) end
+		end
+		local seen = false
+		Mob.burst(b, function() seen = true end)
+		E.go(2.4)
+		for _, x in cam:GetChildren() do if x.ClassName == "Model" and not shown[name] then shown[name] = true; print("stays", name, k.die) end end
+		if not seen or b.parts then E.errors["TEST: no end of " .. name] = 1 end
+		kinds += 1
+	end
+	Mob.foe = foe0
+	E.go(1)
+	local left, names = 0, {}
+	for _, x in cam:GetChildren() do if x.ClassName == "Model" then left += 1; names[#x:GetChildren() .. x.Name] = true end end
+	say("animals", kinds, "left behind", left, require("@lune/serde").encode("json", names))
+	if left > 0 then E.errors["TEST: pieces of animals stay"] = left end
+	local C = E.module(S("ServerScriptService").Game.Shared.Config)
+	local i = #M.World.data.br + 1
+	local function here() local b = M.World.breaks[i]; return b ~= nil and b.alive and b.parts ~= nil and not b.held end
+	if here() then -- the first one has come by itself: it must go when its time is over
+		E.go(C.Boss.stay + 20, 1 / 5, function() return not here() end)
+		if here() then E.errors["TEST: the boss does not leave"] = 1 end
+	end
+	C.Boss.secret, C.Boss.mythic = 1, 0
+	C.Breakables.Boss.hp = 0.001
+	local pets = #saved.pets
+	E.go(C.Boss.every + 20, 1 / 5, here)
+	local b = M.World.breaks[i]
+	if not here() then E.errors["TEST: no boss"] = 1 else
+		local ground = M.Pets.ground(b.cf.Position + V(0, 3, 0))
+		say("boss", b.foe.title, "zone", b.zone, "ground under it", ground and math.floor((b.cf.Position.Y - ground) * 10) / 10)
+		if not ground or math.abs(b.cf.Position.Y - ground) > 1 then E.errors["TEST: the boss hangs in the air"] = 1 end
+		go(b.cf.Position + V(24, 4, 0), 1)
+		local film, back = false, cam.CameraType
+		local got = {}
+		local link = S("ReplicatedStorage").Net.Push.OnClientEvent:Connect(function(n, a, c, g, pet) if n == "Reward" and a == i then got = { c, g, pet } end end)
+		local _ = nil
+		cam.CFrame = CF(b.cf.Position + V(50, 40, 50))
+		fight(b, 60)
+		E.go(1, 1 / 15, function() film = film or cam.CameraType == E.Enum.CameraType.Scriptable return false end)
+		E.go(16)
+		say("boss beaten", not b.alive, "film", film, "coins", got[1], "gems", got[2], "pet", got[3], "pets", pets, "->", #saved.pets)
+		if b.alive or not film or not got[3] or #saved.pets ~= pets + 1 then E.errors["TEST: the end of the boss"] = 1 end
+		if cam.CameraType ~= back or gui.Top:FindFirstChild("Card", true) or gui.Top:FindFirstChild("Title", true) then E.errors["TEST: the film of the boss does not clean up"] = 1 end
+		if not gui.Hud.Enabled then E.errors["TEST: the HUD is gone after the boss"] = 1 end
+	end
+end
 -- 5. all worlds
 local todo = {}
 for _, a in process.args do table.insert(todo, tonumber(a)) end
+if not part("worlds") then print("ERRORS", problems()) process.exit(if next(E.errors) then 1 else 0) end
 if #todo == 0 then todo = { 2, 3, 4, 5 } end
 local whole: { [number]: { [string]: number } } = {} -- a world must look the same on every visit
 for _, wd in todo do

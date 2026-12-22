@@ -380,7 +380,7 @@ G.Content = { fromObject = function(o) assert(isInst(o)); return { __type = "Con
 G.Font = { new = function(f, w) assert(type(f) == "string" and w.EnumType == "FontWeight"); return { __type = "Font", Family = f, Weight = w } end }
 G.Random = { new = function() return { NextNumber = function() return math.random() end, NextInteger = function(_, a, b) return math.random(a, b) end } end }
 G.os = { clock = function() return M.now end, time = function() return 1800000000 + math.floor(M.now) end, date = os.date }
-G.warn = function(...) table.insert(M.warns, table.concat({ ... }, " ")) end
+G.warn = function(...) local a = { ... }; for i, v in a do a[i] = tostring(v) end table.insert(M.warns, table.concat(a, " ")) end
 G.print = print
 for _, k in { "assert", "error", "getmetatable", "setmetatable", "ipairs", "pairs", "next", "pcall", "xpcall", "rawget", "rawset", "rawequal", "rawlen", "select", "tonumber", "tostring", "type", "unpack", "_VERSION" } do G[k] = (getfenv() :: any)[k] end
 G.math, G.string, G.table, G.coroutine, G.buffer, G.bit32, G.utf8, G.debug, G.vector = math, string, table, coroutine, buffer, bit32, utf8, debug, (getfenv() :: any).vector

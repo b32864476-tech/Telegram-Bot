@@ -27,6 +27,26 @@ local function moveHalf(rig: any, limb: string, cf: CFrame, scale: number)
 	end
 end
 
+-- plate with the name, rarity and boost of a new pet. returns its UIScale
+function H.card(gui: Frame, g: { id: string, new: boolean }, i: number, n: number): any
+	local d = L.pet(g.id)
+	local col = Theme.Rarity[d.rarity]
+	local many = n > 1
+	local card = Kit.new("Frame", { Name = "Card", BackgroundTransparency = 1, Size = UDim2.fromOffset(if many then 370 else 620, 176), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, (i - (n + 1) / 2) * -(if many then 400 else 0), 0.86, 0), ZIndex = 21, Parent = gui })
+	local scale = Kit.new("UIScale", { Scale = 0, Parent = card })
+	local plate = Kit.block(Kit.shade(col, 0.72), { Name = "Plate", Look = "plate", Studs = 28, Size = UDim2.fromScale(1, 1), Radius = 13, Stroke = 5, ZIndex = 21, Parent = card })
+	local wide = if many then 340 else 580
+	Kit.text(d.name, Kit.fit(d.name, if many then 30 else 44, wide), { Size = UDim2.new(1, 0, 0, 56), Position = UDim2.fromOffset(0, 26), ZIndex = 22, Parent = plate })
+	Kit.text(d.boost.text, Kit.fit(d.boost.text, if many then 18 else 25, wide), { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 82), TextColor3 = Color3.fromRGB(170, 255, 236), ZIndex = 22, Parent = plate })
+	local band = Kit.block(col, { Name = "Rarity", Look = "plate", Size = UDim2.fromOffset(190, 40), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -26), Radius = 10, Stroke = 4, ZIndex = 22, Parent = plate })
+	Kit.text(d.rarity, 23, { Size = UDim2.fromScale(1, 1), ZIndex = 23, Parent = band })
+	if g.new then
+		local tag = Kit.block(Theme.Yellow, { Name = "New", Look = "plate", Size = UDim2.fromOffset(120, 42), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 0), Radius = 10, Stroke = 4, ZIndex = 23, Parent = plate })
+		Kit.text("NEW!", 25, { Size = UDim2.fromScale(1, 1), ZIndex = 24, Parent = tag })
+	end
+	task.delay(0.45, function() Fx.tween(scale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back) end)
+	return scale
+end
 function H.play(eggId: string, got: { { id: string, new: boolean } }, quick: number)
 	if H.busy then return end
 	H.busy = true
@@ -124,23 +144,7 @@ function H.play(eggId: string, got: { { id: string, new: boolean } }, quick: num
 	-- cards with the name, rarity and boost
 	local cards = {}
 	for i, g in got do
-		local d = L.pet(g.id)
-		local col = Theme.Rarity[d.rarity]
-		local many = n > 1
-		local card = Kit.new("Frame", { Name = "Card", BackgroundTransparency = 1, Size = UDim2.fromOffset(if many then 370 else 620, 176), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, (i - (n + 1) / 2) * -(if many then 400 else 0), 0.86, 0), ZIndex = 21, Parent = gui })
-		local scale = Kit.new("UIScale", { Scale = 0, Parent = card })
-		local plate = Kit.block(Kit.shade(col, 0.72), { Name = "Plate", Look = "plate", Studs = 28, Size = UDim2.fromScale(1, 1), Radius = 13, Stroke = 5, ZIndex = 21, Parent = card })
-		local wide = if many then 340 else 580
-		Kit.text(d.name, Kit.fit(d.name, if many then 30 else 44, wide), { Size = UDim2.new(1, 0, 0, 56), Position = UDim2.fromOffset(0, 26), ZIndex = 22, Parent = plate })
-		Kit.text(d.boost.text, Kit.fit(d.boost.text, if many then 18 else 25, wide), { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 82), TextColor3 = Color3.fromRGB(170, 255, 236), ZIndex = 22, Parent = plate })
-		local band = Kit.block(col, { Name = "Rarity", Look = "plate", Size = UDim2.fromOffset(190, 40), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -26), Radius = 10, Stroke = 4, ZIndex = 22, Parent = plate })
-		Kit.text(d.rarity, 23, { Size = UDim2.fromScale(1, 1), ZIndex = 23, Parent = band })
-		if g.new then
-			local tag = Kit.block(Theme.Yellow, { Name = "New", Look = "plate", Size = UDim2.fromOffset(120, 42), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 0), Radius = 10, Stroke = 4, ZIndex = 23, Parent = plate })
-			Kit.text("NEW!", 25, { Size = UDim2.fromScale(1, 1), ZIndex = 24, Parent = tag })
-		end
-		task.delay(0.45, function() Fx.tween(scale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back) end)
-		cards[i] = scale
+		cards[i] = H.card(gui, g, i, n)
 	end
 	local rays = {}
 	if top >= 4 then -- light beams behind rare pets

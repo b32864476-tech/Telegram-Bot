@@ -43,6 +43,14 @@ for w, world in Worlds do
 		breaks[w][i] = { hp = hp, max = hp, kind = b[1], zone = b[6], pos = Places.Offset[w] + Vector3.new(b[2], b[3], b[4]), by = {}, back = 0 }
 	end
 end
+-- the last entry of every world is its boss: it sleeps (back = never) until the clock below calls it
+local Foes = require(script.Parent.Parent.Shared.Foes)
+type Boss = { i: number, next: number, till: number, spot: number }
+local bosses: { Boss } = {}
+for w in Worlds do
+	table.insert(breaks[w], { hp = 0, max = 1, kind = "Boss", zone = 1, pos = Places.Offset[w], by = {}, back = math.huge })
+	bosses[w] = { i = #breaks[w], next = 0, till = 0, spot = 1 }
+end
 local function root(p: Player): BasePart?
 	local c = p.Character
 	return c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -224,8 +232,12 @@ Act.OnServerInvoke = function(p: Player, name: any, ...: any): ...any
 	if name == "World" then -- health of everything in the current world
 		local out = {}
 		for i, b in breaks[d.s.world] do
+			if b.kind == "Boss" then continue end
 			if b.back > 0 then out[tostring(i)] = 0 elseif b.hp < b.max then out[tostring(i)] = b.hp / b.max end
 		end
+		local q = bosses[d.s.world]
+		local b = breaks[d.s.world][q.i]
+		if b.back == 0 then out.boss = { q.i, b.zone, q.spot, q.till, b.hp / b.max } end
 		return true, nil, out
 	end
 	local env: Core.Env = {
@@ -273,14 +285,31 @@ local function reward(w: number, i: number, b: B)
 				gems = math.ceil((if b.kind == "ChestSecret" then 25 elseif b.kind == "Chest" then 8 else 1) * L.boost(d.s, "gems", w, b.zone, now()))
 				d.s.gems += gems
 			end
+			local pet: string?, fresh = nil, false
+			if b.kind == "Boss" then
+				gems = math.ceil(Config.Boss.gems * (0.6 + share) * L.boost(d.s, "gems", w, b.zone, now()))
+				d.s.gems += gems
+				if x / sum >= Config.Boss.share then
+					local r = rng:NextNumber()
+					local rarity = if r < Config.Boss.mythic then "Mythic" elseif r < Config.Boss.mythic + Config.Boss.secret then "Secret" else nil
+					for _, q in Data.pets do
+						if q.world == w and q.rarity == rarity then
+							pet, fresh = q.id, not d.s.index[q.id]
+							L.give(d.s, q.id, string.sub(Http:GenerateGUID(false), 1, 13))
+						end
+					end
+				end
+				if pet then sync(p, d) end
+			end
 			d.dirty = true
-			Push:FireClient(p, "Reward", i, coins, gems)
+			Push:FireClient(p, "Reward", i, coins, gems, pet, fresh)
 		end
 		if d and d.target and d.target[1] == w and d.target[2] == i then d.target = nil end
 	end
 	b.by = {}
 	b.hp = 0
-	b.back = now() + Config.Breakables[b.kind].respawn
+	b.back = if b.kind == "Boss" then math.huge else now() + Config.Breakables[b.kind].respawn
+	if b.kind == "Boss" then bosses[w].next = now() + Config.Boss.every end
 	inWorld(w, "Break", i)
 end
 task.spawn(function()
@@ -332,6 +361,34 @@ task.spawn(function()
 				d.dirty = false
 				Push:FireClient(p, "Money", d.s.coins, d.s.gems, d.s.total)
 				look(p, d)
+			end
+		end
+		for w, q in bosses do
+			local b = breaks[w][q.i]
+			local here, open = 0, {}
+			for _, d in all do
+				if d.s.world == w then
+					here += 1
+					for z = 1, 4 do if d.s.unlocked[w .. "" .. z] then open[z] = true end end
+				end
+			end
+			if b.back == 0 then -- it leaves when its time is over and nobody hurts it
+				if here == 0 or (t >= q.till and (next(b.by) == nil or t >= q.till + 120)) then
+					b.back, b.by, q.next = math.huge, {}, t + Config.Boss.every
+					inWorld(w, "BossGone", q.i)
+				end
+			elseif here == 0 then q.next = 0
+			elseif q.next == 0 then q.next = t + Config.Boss.first
+			elseif t >= q.next then
+				local list = {}
+				for z in open do table.insert(list, z) end
+				b.zone = if #list > 0 then list[rng:NextInteger(1, #list)] else 1
+				q.spot = rng:NextInteger(1, #Foes.Spots[w][b.zone])
+				local at = Foes.Spots[w][b.zone][q.spot]
+				b.pos = Places.Offset[w] + Vector3.new(at[1], at[2], at[3])
+				b.max = L.zone(w, b.zone).hp * Config.Breakables.Boss.hp * (1 + 0.6 * (here - 1))
+				b.hp, b.by, b.back, q.till = b.max, {}, 0, t + Config.Boss.stay
+				inWorld(w, "Boss", q.i, b.zone, q.spot, q.till, 1)
 			end
 		end
 		if t >= nextEvent then

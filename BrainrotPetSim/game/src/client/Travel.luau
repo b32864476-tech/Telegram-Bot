@@ -524,4 +524,5 @@ function T.play(from: number, w: number, go: () -> CFrame?): boolean
 	heal(c2, stones, foot, st.b, 1)
 	return ok
 end
+T.broken, T.heal = crack, heal
 return T

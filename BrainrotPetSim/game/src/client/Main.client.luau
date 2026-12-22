@@ -57,7 +57,8 @@ local function fit()
 end
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 fit()
-Hatch.gui, Travel.gui, Tutorial.gui = topFull, topFull, topFull
+local Boss = require(script.Parent.Boss)
+Hatch.gui, Travel.gui, Tutorial.gui, Boss.gui = topFull, topFull, topFull, topFull
 
 -- loading picture
 local loading = require(C.ui.Loading).build()
@@ -381,6 +382,7 @@ local function ambience()
 		end
 	end
 end
+local bossHere: (any) -> ()
 local function enter(w: number): boolean -- builds a world and waits until its centre is ready
 	World.id = 0
 	Pets.clearStands()
@@ -394,6 +396,7 @@ local function enter(w: number): boolean -- builds a world and waits until its c
 			Water.set(w)
 			Pets.fill(Data)
 			refreshHud()
+			bossHere(w)
 		end
 	end)
 	while not ready do task.wait() end
@@ -628,7 +631,7 @@ UIS.TouchTapInWorld:Connect(function(p, used) if not used then tap(p) end end)
 local hpGui = Instance.new("BillboardGui")
 hpGui.Size, hpGui.StudsOffsetWorldSpace, hpGui.AlwaysOnTop, hpGui.LightInfluence, hpGui.Enabled = UDim2.fromScale(9, 1.5), Vector3.new(0, 0, 0), true, 0, false
 hpGui.Size = UDim2.fromScale(9, 2.9)
-local FOE = { PiggyBank = "Angry Piggy", Coins = "Coin Pile", Crate = "Wooden Crate", Chest = "Treasure Chest", ChestSecret = "Secret Chest" } :: { [string]: string }
+local FOE = { Coins = "Coin Pile", Crate = "Wooden Crate", Chest = "Treasure Chest", ChestSecret = "Secret Chest" } :: { [string]: string }
 local hpName = Kit.new("TextLabel", { BackgroundTransparency = 1, FontFace = Theme.Face, TextScaled = true, Text = "", TextColor3 = Color3.new(1, 1, 1), Size = UDim2.fromScale(1, 0.42), Parent = hpGui }, { Kit.stroke(3, nil, true) })
 pcall(function() hpName.UIStroke.StrokeSizingMode = (Enum :: any).StrokeSizingMode.ScaledSize; hpName.UIStroke.Thickness = 0.1 end)
 local hpAt = Instance.new("Attachment")
@@ -657,7 +660,7 @@ local function shakeBreak(b: any)
 		b.busy = false
 	end)
 end
-local CHIP = { Coins = Color3.fromRGB(255, 200, 40), Crate = Color3.fromRGB(170, 110, 50), PiggyBank = Color3.fromRGB(255, 130, 170), Chest = Color3.fromRGB(150, 60, 30), ChestSecret = Color3.fromRGB(150, 70, 255) } :: { [string]: Color3 }
+local CHIP = { Coins = Color3.fromRGB(255, 200, 40), Crate = Color3.fromRGB(170, 110, 50), Chest = Color3.fromRGB(150, 60, 30), ChestSecret = Color3.fromRGB(150, 70, 255) } :: { [string]: Color3 }
 local On: { [string]: (...any) -> () } = {}
 Push.OnClientEvent:Connect(function(name: string, ...: any)
 	if On[name] then On[name](...) end
@@ -698,19 +701,44 @@ function On.Hit(i: number, hp: number, dmg: number, crit: boolean, who: Player)
 	if who ~= me then Pets.enemy[who] = { i = i, t = os.clock() } end
 	local cam = workspace.CurrentCamera.CFrame.Position
 	if (b.cf.Position - cam).Magnitude > 160 then return end
-	if b.kind == "PiggyBank" then Mob.hit(b, crit) else shakeBreak(b) end
+	if b.foe then Mob.hit(b, crit) else shakeBreak(b) end
+	local chip = if b.foe then Color3.fromHex(b.foe.chip) else CHIP[b.kind] or Color3.new(1, 1, 1)
 	if who == me then
 		Fx.number(b.cf.Position + Vector3.new(0, 6 * b.s, 0), L.fmt(dmg) .. (if crit then "!" else ""), if crit then Color3.fromRGB(255, 90, 60) else Color3.new(1, 1, 1), if crit then 1.2 else 0.8)
-		Fx.sound(if crit then "crit" else "hit", 0.9 + math.random() * 0.25, 1)
-		Fx.chips(b.cf.Position + Vector3.new(0, 3 * b.s, 0), CHIP[b.kind] or Color3.new(1, 1, 1), if crit then 5 else 2, 22, 0.45)
+		if crit then Fx.sound("crit", 0.95 + math.random() * 0.2, 0.7) end -- the sound of the blow itself comes when the pet lands it (Pets.blow)
+		Fx.chips(b.cf.Position + Vector3.new(0, 3 * b.s, 0), chip, if crit then 5 else 2, 22, 0.45)
 	end
 end
 function On.Break(i: number)
 	local b = World.breaks[i]
 	if not b then return end
 	local far = (b.cf.Position - workspace.CurrentCamera.CFrame.Position).Magnitude
+	if b.boss then
+		b.alive = false
+		local film_ = b.prize ~= nil and not locked and far < 260
+		task.spawn(function()
+			if film_ then locked = true; cinema(true) end
+			local ok, err = pcall(Boss.death, b, film_, b.prize)
+			if not ok then
+				warn(err)
+				if film_ then workspace.CurrentCamera.CameraType = Enum.CameraType.Custom end
+			end
+			if film_ then
+				cinema(false)
+				locked = false
+				Pets.celebrate()
+			end
+			if b.prize and b.prize.pet then note("New pet: " .. L.pet(b.prize.pet).name .. "!", true) end
+			b.prize = nil
+		end)
+		World.breakable(i, false)
+		if Pets.target == b then Pets.target = nil end
+		return
+	end
 	if far < 200 then
-		local pig = b.kind == "PiggyBank"
+		local pig = b.foe ~= nil
+		local chip = if b.foe then Color3.fromHex(b.foe.chip) else CHIP[b.kind] or Color3.new(1, 1, 1)
+		local quiet = b.foe and b.foe.die ~= "burst" and b.foe.die ~= "splat"
 		local up = if pig then 9 * b.s else 3 * b.s
 		local mine = Pets.target == b
 		if (b.kind == "Chest" or b.kind == "ChestSecret") and b.parts then
@@ -725,10 +753,14 @@ function On.Break(i: number)
 		end
 		local end_ = if pig then Mob.burst else Mob.pop
 		end_(b, function()
-			Fx.chips(b.cf.Position + Vector3.new(0, up, 0), CHIP[b.kind] or Color3.new(1, 1, 1), 10, 34, 0.8)
+			if quiet then -- it has its own sounds and pieces
+				if mine then Fx.shake(0.25) end
+				return
+			end
+			Fx.chips(b.cf.Position + Vector3.new(0, up, 0), chip, 10, 34, 0.8)
 			Fx.sound(if pig then "boom" else "smash", if pig then 1.5 else 0.9 + math.random() * 0.2, math.clamp(1.2 - far / 170, 0.05, 1) * (if pig then 0.8 else 1))
 			if pig then Fx.sound("smash", 1, math.clamp(1.2 - far / 170, 0.05, 1)) end
-			Fx.burst(b.cf.Position + Vector3.new(0, up, 0), CHIP[b.kind] or Color3.new(1, 1, 1), 16, 22, 1.4)
+			Fx.burst(b.cf.Position + Vector3.new(0, up, 0), chip, 16, 22, 1.4)
 			if mine and pig then Fx.shake(0.35) end
 		end)
 	end
@@ -736,14 +768,42 @@ function On.Break(i: number)
 	if Pets.target == b then Pets.target = nil; Pets.celebrate() end
 end
 function On.Back(i: number) World.breakable(i, true) end
-function On.Reward(i: number, coins: number, gems: number)
+Boss.now = now
+local function boss(i: number, z: number, spot: number, till: number, hp: number, quick: boolean)
+	local b = World.boss(i, z, spot, till, hp, quick)
+	Boss.arrive(b, quick)
+	if not quick then
+		note(b.foe.title .. " has landed in " .. Data.worlds[World.id].zones[z].name .. "!", nil)
+		note("Beat the boss for a chance at its rare pet", true)
+	end
+end
+-- the boss may have come before the player, or while the world was still being built
+bossHere = function(w: number)
+	local ok, _, list = Act:InvokeServer("World")
+	local q = ok and list and list.boss
+	if q and World.id == w and World.progress == 1 then boss(q[1], q[2], q[3], q[4], q[5], true) end
+end
+function On.Boss(i: number, z: number, spot: number, till: number, hp: number)
+	if World.progress == 1 then boss(i, z, spot, till, hp, false) end
+end
+function On.BossGone(i: number)
+	local b = World.breaks[i]
+	if not b or not b.alive then return end
+	b.alive = false
+	Boss.gone(b)
+	World.breakable(i, false)
+	if Pets.target == b then setTarget(nil) end
+	note(b.foe.title .. " got bored and left", false)
+end
+function On.Reward(i: number, coins: number, gems: number, pet: string?, fresh: boolean?)
 	local b = World.breaks[i]
 	if not b then return end
 	-- the coins wait until the thing really bursts
-	local delay = if b.kind == "PiggyBank" then 0.62 elseif b.kind == "Chest" or b.kind == "ChestSecret" then Chest.LID else 0.2
+	if b.boss then b.prize = { pet = pet, new = fresh == true } end
+	local delay = if b.boss then Boss.BOOM elseif b.foe then 0.62 elseif b.kind == "Chest" or b.kind == "ChestSecret" then Chest.LID else 0.2
 	Gain.rewarded(delay + 0.95)
 	task.wait(delay)
-	local at = b.cf.Position + Vector3.new(0, if b.kind == "PiggyBank" then 9 * b.s else 5, 0)
+	local at = b.cf.Position + Vector3.new(0, if b.foe then 9 * b.s else 5, 0)
 	Fx.number(at + Vector3.new(0, 3, 0), "+" .. L.fmt(coins), Color3.fromRGB(255, 218, 84), 1.35)
 	if gems > 0 then Fx.number(at + Vector3.new(0, 6, 0), "+" .. gems .. " gems", Color3.fromRGB(128, 220, 255), 1.2) end
 	-- coins jump out in the world, then fly over the screen into the balance
@@ -1135,7 +1195,7 @@ local function tutorial(t: number, root: BasePart)
 	if win == nil then
 		if def.goal == "coins" then
 			local b = Pets.target or nearest(1000)
-			if b then goalAt = b.cf.Position + Vector3.new(0, (if b.kind == "PiggyBank" then 12 else 8.5) * b.s + (if b == Pets.target then 3.5 else 0), 0) end
+			if b then goalAt = b.cf.Position + Vector3.new(0, (if b.foe then 12 else 8.5) * b.s + (if b == Pets.target then 3.5 else 0), 0) end
 		elseif def.goal == "egg" then
 			local e = Pets.eggs[1]
 			if e and s.coins >= 100 then
@@ -1186,8 +1246,8 @@ RunS.RenderStepped:Connect(function(dt: number)
 	local b = Pets.target
 	if b and b.alive then
 		hpShown += (b.hp - hpShown) * (1 - math.exp(-dt * 14))
-		hpAt.WorldPosition = b.cf.Position + Vector3.new(0, (if b.kind == "PiggyBank" then 13.4 else 10.2) * b.s, 0)
-		hpName.Text = FOE[b.kind] or b.kind
+		hpAt.WorldPosition = b.cf.Position + Vector3.new(0, (if b.boss then 15.5 elseif b.foe then 13.4 else 10.2) * b.s, 0)
+		hpName.Text = if b.boss then "" elseif b.foe then b.foe.title else FOE[b.kind] or b.kind
 		hpFill.Size = UDim2.fromScale(math.clamp(hpShown, 0.02, 1), 1)
 		hpFill.BackgroundColor3 = Color3.fromRGB(230, 62, 72):Lerp(Theme.Green, hpShown)
 		hpGui.Enabled = not locked
@@ -1249,6 +1309,7 @@ Water.set(w0)
 findSpots()
 drawBoards()
 task.spawn(function() Pets.fill(Data) end)
+bossHere(w0)
 cinema(true, true)
 locked = true
 Fx.zoneMusic(w0, 0)

@@ -254,7 +254,8 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 					M.begun = true
 					if M.onStrike then M.onStrike(enemy) end
 				end
-				if struck and enemy and enemy == M.spar then M.thud(x.pos, 1, x.rig.height) end
+				if struck and enemy and enemy == M.spar then M.thud(x.pos, 1, x.rig.height)
+				elseif struck and enemy then M.blow(enemy, x.pos, x.rig.height, p == me) end
 				if struck and enemy and not Fx.low and (rc.Position - cam).Magnitude < 120 then
 					local at = x.pos + (enemy.cf.Position - x.pos) * 0.62
 					Fx.burst(Vector3.new(at.X, x.pos.Y + x.rig.height * 0.55, at.Z), Color3.fromRGB(255, 240, 190), 3, 12, 0.9)
@@ -396,6 +397,27 @@ function M.thud(at: Vector3, loud: number, size: number)
 	if v < 0.05 then return end
 	Fx.sound("hit", math.clamp(1.35 - size * 0.05, 0.7, 1.2) + math.random() * 0.22, v)
 	if math.random() < 0.3 then Fx.sound("crit", 0.8 + math.random() * 0.2, v * 0.7) end
+end
+-- the sound of a blow that lands on an enemy or a thing: exactly when the pet hits it, every kind sounds like what it is made of
+local MADE: { [string]: { any } } = { -- first sound, its speed, loudness, then a second one on top
+	burst = { "hit", 1.05, 1, "coin", 0.8, 0.35 }, splat = { "hit", 0.8, 1, "pop", 0.6, 0.7 }, glitch = { "hit", 1.4, 0.8, "zap2", 1.7, 0.3 }, burn = { "hit", 0.75, 1.1, "crack", 0.7, 0.4 },
+	freeze = { "hit", 1.25, 0.8, "ice", 1.6, 0.4 }, implode = { "hit", 0.65, 1.1, "zap", 1.4, 0.25 }, float = { "hit", 1.15, 0.9, "chime", 1.4, 0.2 }, heaven = { "hit", 1.2, 0.8, "chime", 1.7, 0.25 },
+	crumble = { "smash", 1.2, 0.6, "crack", 0.9, 0.6 }, collapse = { "hit", 0.9, 1, "crack", 1.25, 0.7 }, party = { "hit", 1.2, 0.9, "pop", 1.3, 0.8 }, boss = { "hit", 0.6, 1.3, "crit", 0.65, 0.7 },
+	Coins = { "coin", 1.1, 0.8, "hit", 1.5, 0.3 }, Crate = { "crack", 0.8, 0.8, "hit", 0.9, 0.6 }, Chest = { "crack", 0.65, 0.8, "hit", 0.8, 0.8 }, ChestSecret = { "crack", 0.6, 0.8, "chime", 1.2, 0.25 },
+}
+local lastBlow = 0
+function M.blow(b: any, at: Vector3, size: number, mine: boolean)
+	local now = os.clock()
+	if not mine and now - lastBlow < 0.09 then return end
+	lastBlow = now
+	local far = (at - workspace.CurrentCamera.CFrame.Position).Magnitude
+	local v = (if mine then 1 else 0.45) * math.clamp(1.2 - far / 130, 0, 1)
+	if v < 0.05 then return end
+	local q = MADE[if b.foe then b.foe.die else b.kind] or MADE.burst
+	local tone = math.clamp(1.3 - size * 0.04, 0.8, 1.15) * (0.94 + math.random() * 0.14)
+	Fx.sound(q[1], q[2] * tone, q[3] * v)
+	Fx.sound(q[4], q[5] * tone, q[6] * v)
+	b.struck = now
 end
 local function stepRings(dt: number, t: number, eye: Vector3)
 	for _, g in rings do
