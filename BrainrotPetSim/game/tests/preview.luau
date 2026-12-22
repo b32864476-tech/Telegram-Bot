@@ -50,6 +50,10 @@ for name in Windows do
 		end
 	end
 end
+for i, m in { "You got 2.4K coins!", "You got 250 gems!" } do
+	local w = E.load("src/shared/Config").Wheel[if i == 1 then 1 else 8]
+	out["Reward" .. i] = dump(E.load("src/client/ui/Reward").build("YOU WON!", w.icon, m, E.load("src/shared/Theme").Wheel[if i == 1 then 1 else 8], function() end).root)
+end
 do
 	local x = E.load("src/client/ui/Loading").build()
 	x.bar.Fill.Size = roblox.UDim2.fromScale(0.64, 1); x.bar.Label.Text = "64%"

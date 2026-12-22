@@ -22,31 +22,47 @@ local Act, Push, Target = Net:WaitForChild("Act") :: RemoteFunction, Net:WaitFor
 local px = UDim2.fromOffset
 
 -- ---------- screens ----------
-local function screen(name: string, order: number): (ScreenGui, UIScale)
+-- every picture lies in a frame which is made 1/k big and then scaled by k: it always covers the whole screen exactly
+local function screen(name: string, order: number): (ScreenGui, any)
 	local g = Instance.new("ScreenGui")
 	g.Name, g.ResetOnSpawn, g.IgnoreGuiInset, g.DisplayOrder, g.ZIndexBehavior = name, false, true, order, Enum.ZIndexBehavior.Sibling
 	local s = Instance.new("UIScale")
-	s.Parent = g
+	local full = Instance.new("Frame")
+	full.Name, full.BackgroundTransparency, full.Size = "Full", 1, UDim2.fromScale(1, 1)
+	s.Parent, full.Parent = full, g
+	-- outlines are measured in screen pixels, UIScale does not touch them: they follow the scale here
+	full.DescendantAdded:Connect(function(x)
+		if x:IsA("UIStroke") then
+			local base = x:GetAttribute("Base") or x.Thickness
+			x:SetAttribute("Base", base)
+			x.Thickness = base * s.Scale
+		end
+	end)
 	g.Parent = me:WaitForChild("PlayerGui")
-	return g, s
+	return g, full
 end
-local hudGui, hudScale = screen("Hud", 1)
-local winGui, winScale = screen("Windows", 2)
-local topGui, topScale = screen("Top", 5)
+local hudGui, hudFull = screen("Hud", 1)
+local _, winFull = screen("Windows", 2)
+local _, topFull = screen("Top", 5)
 local function fit()
 	local v = workspace.CurrentCamera.ViewportSize
 	local k = math.clamp(math.min(v.X / 1280, v.Y / 720), 0.36, 2)
 	Art.scale = k
-	hudScale.Scale, winScale.Scale, topScale.Scale = k, k, k
+	for f, q in { [hudFull] = 0.68, [winFull] = 0.8, [topFull] = 0.8 } do
+		f.UIScale.Scale, f.Size = k * q, UDim2.fromScale(1 / (k * q), 1 / (k * q))
+		for _, x in f:GetDescendants() do
+			if x:IsA("UIStroke") then x.Thickness = (x:GetAttribute("Base") or x.Thickness) * k * q end
+		end
+	end
 end
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 fit()
-Hatch.gui, Travel.gui, Tutorial.gui = topGui, topGui, topGui
+Hatch.gui, Travel.gui, Tutorial.gui = topFull, topFull, topFull
 
 -- loading picture
 local loading = require(C.ui.Loading).build()
 local load, loadBar = loading.root, loading.bar
-load.Parent = topGui
+load.Parent = topFull
 local letters = Tutorial.logo(loading.logo, { { "BRAINROT", 120, Color3.fromRGB(255, 226, 60), 0 }, { "PET SIMULATOR", 76, Color3.new(1, 1, 1), 140 } })
 for _, x in letters do task.delay(x.d * 0.6, function() Fx.tween(x.l, 0.4, { Position = UDim2.fromScale(0, 0) }, Enum.EasingStyle.Back) end) end
 do
@@ -87,7 +103,7 @@ end
 local Hud, Windows = require(C.ui.Hud), require(C.ui.Windows) :: { [string]: (any) -> any }
 
 -- ---------- messages ----------
-local toastList = Kit.new("Frame", { BackgroundTransparency = 1, Size = px(620, 240), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 156), ZIndex = 30, Parent = topGui }, { Kit.list(8) })
+local toastList = Kit.new("Frame", { BackgroundTransparency = 1, Size = px(620, 240), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.21, 0), ZIndex = 30, Parent = topFull }, { Kit.list(8) })
 local toastN = 0
 local function note(text: string, good: boolean?, alone: boolean?) -- alone: takes the place of all earlier messages (3, 2, 1)
 	toastN += 1
@@ -96,23 +112,57 @@ local function note(text: string, good: boolean?, alone: boolean?) -- alone: tak
 		for _, c in toastList:GetChildren() do if c:IsA("Frame") then c:Destroy() end end
 	end
 	local size = Kit.fit(text, 27, 580)
-	local wrap = Kit.new("Frame", { BackgroundTransparency = 1, Size = px(600, 46), LayoutOrder = toastN, ZIndex = 30, Parent = toastList })
-	-- dark plate: a message never mixes with the text under it
-	local pill = Kit.new("Frame", { BackgroundColor3 = Theme.Ink, BackgroundTransparency = 0.12, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = px(math.clamp(#text * size * 0.62 + 46, 60, 600), 46), ZIndex = 30, Parent = wrap }, { Kit.corner(14) })
-	local l = Kit.text(text, size, { Size = UDim2.fromScale(1, 1), TextColor3 = if good == false then Color3.fromRGB(255, 120, 120) elseif good then Color3.fromRGB(140, 255, 150) else Theme.Text, ZIndex = 31, Parent = pill })
+	local wrap = Kit.new("Frame", { BackgroundTransparency = 1, Size = px(600, 54), LayoutOrder = toastN, ZIndex = 30, Parent = toastList })
+	-- a glossy plate with studs like all buttons: green = good, red = not possible, blue = news
+	local pill = Kit.block(if good == false then Theme.Red elseif good then Theme.Green else Theme.Blue, { Look = "plate", Studs = 23, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = px(math.clamp(#text * size * 0.62 + 46, 60, 600), 50), Radius = 13, Stroke = 4, ZIndex = 30, Parent = wrap })
+	Kit.text(text, size, { Size = UDim2.fromScale(1, 1), ZIndex = 31, Parent = pill })
 	local s = Kit.new("UIScale", { Scale = 0.2, Parent = pill })
 	Fx.tween(s, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
 	task.delay(if alone then 0.5 else 2.4, function()
 		if not wrap.Parent then return end -- pushed out by newer messages
-		Fx.tween(l, 0.3, { TextTransparency = 1 })
-		Fx.tween(pill, 0.3, { BackgroundTransparency = 1 })
-		Fx.tween(l:FindFirstChildOfClass("UIStroke") :: UIStroke, 0.3, { Transparency = 1 })
-		task.wait(0.32)
+		Fx.tween(s, 0.22, { Scale = 0.01 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+		task.wait(0.24)
 		wrap:Destroy()
 	end)
 	for _, c in toastList:GetChildren() do
 		if c:IsA("Frame") and c.LayoutOrder < toastN - 3 then c:Destroy() end
 	end
+end
+
+-- a prize: card in the middle, the picture jumps, square confetti flies out of it
+local prizeCard: any = nil
+local function reward(title: string, icon: string, msg: string, color: Color3)
+	if prizeCard then prizeCard.root:Destroy() end
+	local r: any
+	local function shut()
+		if prizeCard ~= r then return end
+		prizeCard = nil
+		Fx.sound("coin")
+		Fx.tween(r.root, 0.2, { BackgroundTransparency = 1 })
+		Fx.tween(r.scale, 0.2, { Scale = 0.01 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+		task.delay(0.22, function() r.root:Destroy() end)
+	end
+	r = require(C.ui.Reward).build(title, icon, msg, color, shut)
+	prizeCard = r
+	r.scale = Kit.new("UIScale", { Scale = 0.1, Parent = r.card })
+	r.root.Parent = topFull
+	r.root.Activated:Connect(shut)
+	Fx.sound("rare")
+	Fx.tween(r.scale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+	local COL = { Theme.Yellow, Theme.Red, Theme.Blue, Theme.Green, Theme.Pink, Theme.Purple }
+	for i = 1, 36 do
+		local a, d, z = i / 36 * math.pi * 2 + math.random() * 0.3, 280 + math.random() * 330, math.random(14, 26)
+		local bit = Kit.new("Frame", { BackgroundColor3 = COL[i % #COL + 1], Size = px(z, z), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Rotation = math.random(0, 90), ZIndex = 21, Parent = r.root }, { Kit.corner(4), Kit.stroke(3) })
+		Fx.tween(bit, 0.7, { Position = UDim2.new(0.5, math.cos(a) * d, 0.5, math.sin(a) * d * 0.75), Rotation = math.random(-300, 300) }, Enum.EasingStyle.Quart)
+		task.delay(0.6, function() if bit.Parent then Fx.tween(bit, 0.7, { Position = bit.Position + px(0, 260), Size = px(0, 0) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In) end end)
+	end
+	task.spawn(function()
+		while r.pic.Parent do
+			r.pic.Rotation = math.sin(os.clock() * 3) * 7
+			task.wait()
+		end
+	end)
+	task.delay(7, shut) -- nobody has to click
 end
 
 -- ---------- state ----------
@@ -155,7 +205,7 @@ local function refreshHud()
 	refreshCtx()
 	if not hud then
 		hud = Hud.build(ctx)
-		hud.root.Parent = hudGui
+		hud.root.Parent = hudFull
 	end
 	hud.zone.Text = ctx.zoneName
 	local bar = hud.goal
@@ -188,7 +238,7 @@ local function count(dt: number) -- numbers roll up instead of jumping
 end
 
 -- ---------- windows ----------
-local dim = Kit.new("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = Theme.Ink, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false, Parent = winGui })
+local dim = Kit.new("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = Theme.Ink, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false, Parent = winFull })
 local function close()
 	local w = win
 	if not w then return end
@@ -213,7 +263,7 @@ local function build(name: string, animate: boolean)
 	end
 	local w = Windows[name](ctx)
 	local scale = Kit.new("UIScale", { Scale = if animate then 0.55 else 1, Parent = w.root })
-	w.root.Parent = winGui
+	w.root.Parent = winFull
 	w.close.Activated:Connect(close)
 	win = { name = name, root = w.root, scale = scale }
 	for _, d in w.root:GetDescendants() do
@@ -310,7 +360,7 @@ local function travel(w: number, z: number)
 		local _, root = character()
 		if not root then return end
 		locked = true
-		local cover = Kit.new("Frame", { BackgroundColor3 = Color3.fromHex(Data.worlds[w].zones[math.max(z, 1)].color), BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 30, Parent = topGui })
+		local cover = Kit.new("Frame", { BackgroundColor3 = Color3.fromHex(Data.worlds[w].zones[math.max(z, 1)].color), BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 30, Parent = topFull })
 		root.Anchored = true
 		Fx.sound("whoosh", 1.3)
 		local a = root.CFrame
@@ -411,12 +461,13 @@ act = function(name: string, ...: any): (boolean, any)
 			ctx.ui.wheel = stop % 360
 		end
 		spinning = false
-		Fx.sound("reveal")
-		note(msg, true)
+		reward("YOU WON!", Config.Wheel[extra].icon, msg, Theme.Wheel[extra])
 		ctx.redraw()
 		return ok, extra
 	end
-	if msg and name ~= "Code" then note(msg, ok) end
+	if ok and (name == "Gift" or name == "Daily") then
+		reward(if name == "Gift" then "FREE GIFT!" else "DAILY REWARD!", "Gift", msg, Theme.Purple)
+	elseif msg and name ~= "Code" then note(msg, ok) end
 	if ok then
 		if name == "Rebirth" then
 			local _, root = character()
@@ -428,7 +479,7 @@ act = function(name: string, ...: any): (boolean, any)
 			Fx.sound("rare")
 		elseif name == "Fuse" or name == "Unlock" then
 			Fx.sound("rare")
-		elseif name ~= "Setting" and name ~= "Equip" and name ~= "Lock" then
+		elseif name ~= "Gift" and name ~= "Daily" and name ~= "Setting" and name ~= "Equip" and name ~= "Lock" then
 			Fx.sound("buy")
 		end
 		if name == "Unlock" then
@@ -825,7 +876,7 @@ local function tutorial(t: number, root: BasePart)
 		return
 	end
 	if not tutBox then
-		tutBox = Kit.block(Theme.Panel, { Size = px(620, 66), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -132), Radius = 18, Stroke = 4, ZIndex = 8, Parent = hudGui }, { Kit.text("", 26, { Name = "Label", Size = UDim2.new(1, -20, 1, 0), Position = px(10, 0), ZIndex = 9 }) })
+		tutBox = Kit.block(Theme.Panel, { Size = px(620, 66), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -132), Radius = 18, Stroke = 4, ZIndex = 8, Parent = hudFull }, { Kit.text("", 26, { Name = "Label", Size = UDim2.new(1, -20, 1, 0), Position = px(10, 0), ZIndex = 9 }) })
 	end
 	tutBox.Visible = win == nil
 	if tutBox.Label.Text ~= def.text then

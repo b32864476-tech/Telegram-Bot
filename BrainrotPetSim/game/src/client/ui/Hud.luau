@@ -15,7 +15,8 @@ function Hud.build(ctx: any): any
 	local s = ctx.s
 	local root = new("Frame", { Name = "Hud", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
 	local h: any = { root = root }
-	local menu = new("Frame", { Name = "Menu", BackgroundTransparency = 1, Size = px(230, 498), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 40), Parent = root }, { Kit.grid(108, 112, 14) })
+	-- one column in the middle of the left side: coins, gems, menu. The corner above belongs to the Roblox buttons and the chat
+	local menu = new("Frame", { Name = "Menu", BackgroundTransparency = 1, Size = px(230, 498), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 16, 0.5, 114), Parent = root }, { Kit.grid(108, 112, 14) })
 	for i, m in Hud.Menu do
 		local b = block(m[3], { Class = "TextButton", Text = "", AutoButtonColor = false, Name = m[4], LayoutOrder = i, Studs = 27, Look = if m[1] == "Shop" then "rainbow" else "tile", Radius = 12, Stroke = 5, Parent = menu }, {
 			icon(m[2], { Size = px(82, 82), Position = px(13, 3), ZIndex = 2 }), text(m[1], Kit.fit(m[1], 27, 108), { Size = UDim2.new(1, 0, 0, 32), Position = UDim2.new(0, 0, 1, -37), ZIndex = 3 }),
@@ -23,17 +24,17 @@ function Hud.build(ctx: any): any
 		if Kit.press then Kit.press(b); b.Activated:Connect(function() ctx.open(m[4]) end) end
 	end
 	local function pill(name: string, ic: string, value: string, col: Color3, y: number, click: string)
-		local p = block(col, { Name = name, Studs = 24, Size = px(262, 60), Position = px(14, y), Radius = 20, Stroke = 4, Parent = root }, { icon(ic, { Size = px(64, 64), Position = px(-4, -3), ZIndex = 3 }) })
+		local p = block(col, { Name = name, Studs = 24, Size = px(230, 60), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 16, 0.5, y), Radius = 20, Stroke = 4, Parent = root }, { icon(ic, { Size = px(64, 64), Position = px(-4, -3), ZIndex = 3 }) })
 		h[name] = text(value, 33, { Size = UDim2.new(1, -118, 1, 0), Position = px(64, 0), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3, Parent = p })
 		Kit.button("+", T.Green, { Size = px(44, 44), Position = UDim2.new(1, -52, 0, 8), TextSize = 28, Radius = 12, Parent = p }, function() ctx.ui.shop = click; ctx.open("Shop") end)
 	end
-	pill("coins", "Coin", L.fmt(s.coins), T.Yellow, 14, "Boosts")
-	pill("gems", "Gem", L.fmt(s.gems), Color3.fromRGB(20, 178, 255), 86, "Gems")
+	pill("coins", "Coin", L.fmt(s.coins), T.Yellow, -244, "Boosts")
+	pill("gems", "Gem", L.fmt(s.gems), Color3.fromRGB(20, 178, 255), -174, "Gems")
 	-- zone name and progress to the next one
-	local goal = block(T.Purple, { Name = "Goal", Studs = 25, Size = px(400, 84), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Radius = 18, Stroke = 4, Parent = root })
+	local goal = block(T.Purple, { Name = "Goal", Studs = 25, Size = px(400, 84), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 22), Radius = 18, Stroke = 4, Parent = root })
 	h.zone = text(ctx.zoneName, 25, { Size = UDim2.new(1, 0, 0, 34), Position = px(0, 5), Parent = goal })
 	h.goal = Kit.bar(ctx.goal, T.Yellow, ctx.goalText, { Size = UDim2.new(1, -28, 0, 28), Position = px(14, 43), Parent = goal })
-	h.event = block(T.Orange, { Name = "Event", Studs = 20, Visible = ctx.event == true, Size = px(400, 40), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 108), Radius = 14, Stroke = 4, Parent = root }, { text("BRAINROT HOUR   2x COINS   " .. (ctx.eventLeft or ""), 20, { Name = "Label", Size = UDim2.fromScale(1, 1) }) })
+	h.event = block(T.Orange, { Name = "Event", Studs = 20, Visible = ctx.event == true, Size = px(400, 40), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 116), Radius = 14, Stroke = 4, Parent = root }, { text("BRAINROT HOUR   2x COINS   " .. (ctx.eventLeft or ""), 20, { Name = "Label", Size = UDim2.fromScale(1, 1) }) })
 	-- team
 	local team = new("Frame", { Name = "Team", BackgroundTransparency = 1, Size = px(820, 104), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Parent = root }, { Kit.list(9, true, Enum.HorizontalAlignment.Center) })
 	h.team = team

@@ -8,7 +8,7 @@ local Kit = require(script.Parent.ui.Kit)
 local L, Theme, Config = require(Shared.Logic), require(Shared.Theme), require(Shared.Config)
 local H = {}
 H.busy = false
-H.gui = nil :: ScreenGui?
+H.gui = nil :: Frame?
 local smooth = Fx.smooth
 local RANK = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Secret = 6, Mythic = 7 } :: { [string]: number }
 local function sin(x: number): number return math.sin(x) end
@@ -33,7 +33,7 @@ function H.play(eggId: string, got: { { id: string, new: boolean } }, quick: num
 	local e = L.egg(eggId)
 	local stand = Pets.eggs[e.zone]
 	local cam = workspace.CurrentCamera
-	local gui = H.gui :: ScreenGui
+	local gui = H.gui :: Frame
 	local n = #got
 	local back, backFov = cam.CFrame, cam.FieldOfView
 	local folder = Instance.new("Folder")

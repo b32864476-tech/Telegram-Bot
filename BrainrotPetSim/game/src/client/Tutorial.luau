@@ -6,7 +6,7 @@ local Fx, World, Pets = require(script.Parent.Fx), require(script.Parent.World),
 local Kit = require(script.Parent.ui.Kit)
 local L, Places, Theme = require(Shared.Logic), require(Shared.Places), require(Shared.Theme)
 local T = {}
-T.gui = nil :: ScreenGui?
+T.gui = nil :: Frame?
 T.step = 0
 T.point = nil :: GuiObject? -- button the 2D arrow shows
 local smooth = Fx.smooth
@@ -28,7 +28,7 @@ function T.logo(parent: GuiObject, words: { { any } }): { any }
 	return all
 end
 function T.welcome(first: boolean, name: string, offline: number)
-	local gui = T.gui :: ScreenGui
+	local gui = T.gui :: Frame
 	local cam = workspace.CurrentCamera
 	local me = Players.LocalPlayer
 	local O = Places.Offset[World.id]

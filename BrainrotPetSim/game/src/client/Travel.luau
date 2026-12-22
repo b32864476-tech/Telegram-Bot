@@ -11,7 +11,7 @@ local BODY = require(Shared.Config).BodyScale
 local FEET = 3 * BODY -- from the middle of the player down to the ground
 local T = {}
 T.busy = false
-T.gui = nil :: ScreenGui?
+T.gui = nil :: Frame?
 local smooth = Fx.smooth
 local C = Color3.fromRGB
 local STYLE = {
@@ -237,7 +237,7 @@ function T.play(w: number, go: () -> CFrame?): boolean
 	if not char or not root then return false end
 	T.busy = true
 	local cam = workspace.CurrentCamera
-	local gui = T.gui :: ScreenGui
+	local gui = T.gui :: Frame
 	local st = STYLE[w]
 	folder = Instance.new("Folder")
 	folder.Name, folder.Parent = "Travel", workspace

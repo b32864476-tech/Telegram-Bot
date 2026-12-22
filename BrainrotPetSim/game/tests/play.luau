@@ -163,6 +163,21 @@ say("unlocked", (function() local n = 0 for _ in state.unlocked do n += 1 end re
 local h = me.Character.Humanoid
 E.set(h, "MoveDirection", V(0, 0, 1))
 local paid = {}
+-- the wheel: spin, prize card, claim; the card goes away by itself too
+for k = 1, 2 do
+	E.ctxClose()
+	E.ctxOpen("Wheel"); E.go(0.5)
+	E.ctxAct("Spin", k == 2)
+	E.go(5)
+	local card = gui.Top:FindFirstChild("Reward", true)
+	if not card then E.errors["TEST: no prize card after spin " .. k] = 1 else
+		local what = card:FindFirstChild("What", true)
+		say("wheel prize", what.Text)
+		if k == 1 then press(find("Claim", card), "claim"); E.go(1) else E.go(8) end
+		if gui.Top:FindFirstChild("Reward", true) then E.errors["TEST: prize card stays " .. k] = 1 end
+	end
+end
+E.ctxClose()
 local act0 = Core.act
 Core.act = function(env, s, n, ...) local a, b, c = act0(env, s, n, ...); if n == "Toy" and a then local k = ...; paid[k] = (paid[k] or 0) + 1 end return a, b, c end
 E.ctxClose()
