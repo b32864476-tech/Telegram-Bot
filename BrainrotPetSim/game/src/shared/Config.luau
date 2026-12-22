@@ -54,6 +54,8 @@ return {
 	WheelCost = 25, WheelWait = 86400,
 	Settings = { { id = "music", name = "Music" }, { id = "musicVol", name = "Music Volume" }, { id = "sfx", name = "Sounds" }, { id = "fast", name = "Low Graphics" }, { id = "others", name = "Show Other Pets" }, { id = "auto", name = "Auto Farm" }, { id = "skip", name = "Short Egg Animation" } },
 	Boards = { { id = "Coins", name = "MOST COINS" }, { id = "Power", name = "STRONGEST TEAM" }, { id = "Rebirths", name = "MOST REBIRTHS" }, { id = "Donated", name = "TOP SUPPORTERS" } },
+	-- black outline around pets and things of the map: true = back again
+	Outline = false,
 	-- light of all worlds: 1 = normal, 0.9 = darker, 1.1 = brighter
 	WorldLight = 1,
 	-- how big the players are (1 = the usual Roblox size)

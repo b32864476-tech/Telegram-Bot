@@ -79,7 +79,6 @@ local EXACT = { Bridge = true, RopeBridge = true, Pen = true, Dock = true, Cave 
 local LEAN = { Oak = 0.02, Pine = 0.016, Palm = 0.035, CubeTree = 0.018, PinkTree = 0.024, GoldTree = 0.02, FlowerBlue = 0.09, FlowerPink = 0.09, FlowerYellow = 0.09, FlowerWhite = 0.09, FlowerGlow = 0.09, Bush = 0.03, SnowPine = 0.012, FireTree = 0.03, Banner = 0.05, BannerBlue = 0.05 } :: { [string]: number }
 local TOY = { Trampoline = true, Cannon = true, Treadmill = true, Hoop = true, JumpPad = true, Windmill = true }
 local function starts(s: string, p: string): boolean return string.sub(s, 1, #p) == p end
-local function mountain(n: string): boolean return starts(n, "Mount") end
 
 local step = 0
 local function breathe(n: number)
@@ -263,7 +262,7 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 		local kind = data.kinds[p[1]]
 		local cf = CFrame.new(O + Vector3.new(p[2], p[3], p[4])) * CFrame.Angles(0, math.rad(p[5]), 0)
 		local sc = Vector3.new(p[6], p[7], p[8])
-		local exact = EXACT[kind] or mountain(kind)
+		local exact = EXACT[kind]
 		local m = Mesh.get("Props", kind, if exact then Enum.CollisionFidelity.PreciseConvexDecomposition else nil)
 		if not live() then return end
 		if m then

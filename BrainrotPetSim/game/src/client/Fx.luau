@@ -247,11 +247,11 @@ end
 local C = Color3.fromRGB
 -- measured on screenshots of the real Studio: the sun, the ambient light and the sky add up there, more than this burns out white floors
 Fx.Sky = {
-	{ amb = C(112, 118, 132), out = C(122, 128, 142), top = C(255, 246, 224), fog = C(168, 210, 255), fogs = C(214, 235, 255), density = 0.27, clock = 14.2, bright = 2, tint = C(255, 253, 248), sat = -0.06, rays = 0.09, cover = 0.52, dens = 0.62, cloud = C(255, 255, 255), star = 0 },
-	{ amb = C(112, 106, 146), out = C(120, 114, 154), top = C(214, 206, 255), fog = C(38, 24, 78), fogs = C(96, 60, 170), density = 0.25, clock = 0, bright = 1.8, tint = C(240, 237, 255), sat = -0.03, rays = 0, cover = 0.42, dens = 0.35, cloud = C(150, 110, 230), star = 5000 },
-	{ amb = C(108, 118, 132), out = C(116, 126, 142), top = C(232, 246, 255), fog = C(196, 224, 246), fogs = C(238, 248, 255), density = 0.31, clock = 10.5, bright = 1.7, tint = C(244, 251, 255), sat = -0.05, rays = 0.06, cover = 0.7, dens = 0.75, cloud = C(240, 248, 255), star = 0 },
-	{ amb = C(134, 98, 90), out = C(140, 100, 90), top = C(255, 176, 128), fog = C(74, 18, 12), fogs = C(214, 72, 26), density = 0.32, clock = 17.6, bright = 1.8, tint = C(255, 238, 228), sat = -0.05, rays = 0.1, cover = 0.78, dens = 0.85, cloud = C(120, 44, 34), star = 600 },
-	{ amb = C(118, 112, 114), out = C(128, 120, 120), top = C(255, 240, 206), fog = C(255, 226, 206), fogs = C(255, 246, 230), density = 0.27, clock = 9.2, bright = 1.85, tint = C(255, 250, 244), sat = -0.05, rays = 0.12, cover = 0.6, dens = 0.5, cloud = C(255, 244, 226), star = 0 },
+	{ amb = C(112, 118, 132), out = C(122, 128, 142), top = C(255, 246, 224), fog = C(120, 190, 255), fogs = C(170, 218, 255), density = 0.24, clock = 14.2, bright = 2, tint = C(255, 253, 248), sat = 0.04, rays = 0.09, cover = 0.52, dens = 0.62, cloud = C(255, 255, 255), star = 0 },
+	{ amb = C(112, 106, 146), out = C(120, 114, 154), top = C(214, 206, 255), fog = C(38, 24, 78), fogs = C(96, 60, 170), density = 0.25, clock = 0, bright = 1.8, tint = C(240, 237, 255), sat = 0.02, rays = 0, cover = 0.42, dens = 0.35, cloud = C(150, 110, 230), star = 5000 },
+	{ amb = C(108, 118, 132), out = C(116, 126, 142), top = C(232, 246, 255), fog = C(196, 224, 246), fogs = C(238, 248, 255), density = 0.31, clock = 10.5, bright = 1.7, tint = C(244, 251, 255), sat = 0.02, rays = 0.06, cover = 0.7, dens = 0.75, cloud = C(240, 248, 255), star = 0 },
+	{ amb = C(134, 98, 90), out = C(140, 100, 90), top = C(255, 176, 128), fog = C(74, 18, 12), fogs = C(214, 72, 26), density = 0.32, clock = 17.6, bright = 1.8, tint = C(255, 238, 228), sat = 0.02, rays = 0.1, cover = 0.78, dens = 0.85, cloud = C(120, 44, 34), star = 600 },
+	{ amb = C(118, 112, 114), out = C(128, 120, 120), top = C(255, 240, 206), fog = C(255, 226, 206), fogs = C(255, 246, 230), density = 0.27, clock = 9.2, bright = 1.85, tint = C(255, 250, 244), sat = 0.02, rays = 0.12, cover = 0.6, dens = 0.5, cloud = C(255, 244, 226), star = 0 },
 } :: { any }
 function Fx.mood(w: number, t: number)
 	local m = Fx.Sky[w]

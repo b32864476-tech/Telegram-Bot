@@ -45,7 +45,7 @@ if __name__=='__main__':
                 except AssertionError: pass
             os.environ.get('BLEND') and bpy.ops.wm.save_as_mainfile(filepath=os.path.join(os.environ['BLEND'],n+'.blend')); print(n,*res,dens,round(time.time()-t0,1),'s',flush=True)
     if what in('props','icons'):
-        import world as w; tot=0
+        import world as w,themes; tot=0
         if what=='icons': import icons; D={k:f for k,f in icons.I.items()}
         else: D=w.PROPS
         for k,f in D.items():

@@ -2,6 +2,7 @@
 -- Packed text -> real MeshParts, built on the player's device. Every model is built once and then cloned.
 local AssetService, Http, RS = game:GetService("AssetService"), game:GetService("HttpService"), game:GetService("ReplicatedStorage")
 local Pack = require(script.Parent.Parent.Shared.Pack)
+local Config = require(script.Parent.Parent.Shared.Config)
 local M = {}
 export type Item = { part: BasePart, offset: Vector3, limb: string?, neon: boolean }
 export type Model = { items: { Item }, rig: { any }?, kind: string?, size: Vector3, center: Vector3, view: Vector3?, depth: number?, span: number? }
@@ -13,6 +14,38 @@ M.built = 0
 
 -- one square stud with a soft shade, drawn once
 M.Yaw, M.Tilt = { Pets = math.rad(32), Eggs = 0.3 } :: { [string]: number }, 0.15
+-- brightness of one plate with a square stud, x and y 0..1: a light upper edge, a short shade below it
+local function plate(x: number, y: number): number
+	local d = math.max(math.abs(x - 0.48), math.abs(y - 0.48))
+	if d <= 0.25 then return if d > 0.225 and x + y < 0.96 then 1 else 0.965 end
+	local s = math.max(math.abs(x - 0.52), math.abs(y - 0.53))
+	return if s <= 0.255 then 0.77 + 0.13 * math.clamp((s - 0.225) / 0.03, 0, 1) else 0.915
+end
+-- the floor: a chessboard of two shades, every field has 6 x 6 studs
+local field: any = nil
+M.Field = 18 -- studs per picture, so one field is 9 studs wide
+local function fieldImage(): any
+	if field ~= nil then return field end
+	field = false
+	local ok, res = pcall(function()
+		local n = 1024
+		local b = buffer.create(n * n * 4)
+		for y = 0, n - 1 do
+			for x = 0, n - 1 do
+				local v = plate(x * 12 / n % 1, y * 12 / n % 1) * (if (x < n / 2) == (y < n / 2) then 1.03 else 0.9)
+				buffer.writeu32(b, (y * n + x) * 4, 0xFF000000 + math.min(255, math.floor(v * 255)) * 65793)
+			end
+			if y % 128 == 0 then task.wait() end
+		end
+		local img = AssetService:CreateEditableImage({ Size = Vector2.new(n, n) })
+		img:WritePixelsBuffer(Vector2.zero, Vector2.new(n, n), b)
+		local c = Content.fromObject(img)
+		local ok2, q, light = pcall(function() return AssetService:CreateDataModelContentAsync(c) end)
+		return if ok2 and q == Enum.CreateContentResult.Success then light else c
+	end)
+	if ok then field = res end
+	return field
+end
 local stud: any = nil
 local function studImage(): any
 	if stud ~= nil then return stud end
@@ -21,14 +54,7 @@ local function studImage(): any
 		local img = AssetService:CreateEditableImage({ Size = Vector2.new(n, n) })
 		local b = buffer.create(n * n * 4)
 		for y = 0, n - 1 do
-			for x = 0, n - 1 do
-				local d = math.max(math.abs(x - 248), math.abs(y - 248))
-				local s = math.max(math.abs(x - 266), math.abs(y - 266))
-				-- plate, light rim, stud; the shade under it is soft on the outside
-				local v = if d <= 138 then 250 elseif d <= 150 then 250 + 5 * math.min((d - 138) / 3, 1) elseif s <= 150 then 172 + 50 * math.clamp((s - 138) / 12, 0, 1) ^ 2 else 230
-				v = math.floor(v)
-				buffer.writeu32(b, (y * n + x) * 4, 0xFF000000 + v * 65793)
-			end
+			for x = 0, n - 1 do buffer.writeu32(b, (y * n + x) * 4, 0xFF000000 + math.floor(plate(x / n, y / n) * 255) * 65793) end
 		end
 		img:WritePixelsBuffer(Vector2.zero, Vector2.new(n, n), b)
 		return Content.fromObject(img)
@@ -80,16 +106,25 @@ function M.waves(): any
 	return wave
 end
 
+-- trees, stones and mountains of blocks have small studs; shops and toys keep the big ones
+local NATURE: { [string]: boolean } = {}
+for n in string.gmatch("Rock SnowPine GoldTree MountA MountMoon", "%a+") do NATURE[n] = true end
 -- the world is painted in deep colours; on the map they are lifted: brighter and juicier, black outlines stay black
 local function vivid(c: Color3): Color3
 	local h, s, v = c:ToHSV()
 	if v < 0.1 then return c end
 	if h > 0.29 and h < 0.43 then h -= 0.05 * math.min(1, (0.43 - h) / 0.04) end -- fresh grass instead of cold green
-	return Color3.fromHSV(h, if s > 0.1 then s * 0.78 else s, v ^ 0.72)
+	return Color3.fromHSV(h, if s > 0.1 then math.min(1, s * 0.95) else s, v ^ 0.66)
 end
 -- pets and eggs are lifted too, so that they are as bright as the world around them; black noses, claws and tyres stay black
 local LIFT = { Pets = { 0.24, 1.35, 0.12 }, Eggs = { 0.45, 1.12, 0.06 } } :: { [string]: { number } }
+local function ground(c: Color3): Color3 -- the floor is the brightest thing of the map
+	local h, s, v = c:ToHSV()
+	if h > 0.29 and h < 0.43 then h -= 0.035 * math.min(1, (0.43 - h) / 0.04) end
+	return Color3.fromHSV(h, if s > 0.1 then math.min(1, s * 1.06) else s, v ^ 0.46)
+end
 local function lift(folder: string): (Color3) -> Color3
+	if folder == "Ground" then return ground end
 	local q = LIFT[folder]
 	if not q then return vivid end
 	return function(c)
@@ -141,6 +176,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 	-- body, spikes and outline of one limb become one mesh; every glow colour is its own Neon part
 	local groups: { any }, by: { [string]: any } = {}, {}
 	for _, L in layers do
+		if (L.name == "Outline" or L.name == "Line") and not Config.Outline then continue end
 		local neon = L.name == "Neon"
 		local id = (L.limb or "") .. (if neon then "#" .. L.colors[1]:ToHex() elseif L.name == "Water" or L.name == "Glass" then "#" .. L.name else "")
 		if not by[id] then
@@ -155,7 +191,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 	local yaw = M.Yaw[folder]
 	local a, b = Vector3.one * 1e6, Vector3.one * -1e6
 	for _, g in groups do
-		local shape = Pack.shape(g.layers, if folder == "Pets" or folder == "Eggs" then Pack.STUD elseif folder == "Ground" then 4 elseif name == "PiggyBank" then 1 else 2)
+		local shape = Pack.shape(g.layers, if folder == "Pets" or folder == "Eggs" then Pack.STUD elseif folder == "Ground" then M.Field elseif name == "PiggyBank" then 1 elseif NATURE[name] then 1.05 else 2)
 		lo, hi = lo:Min(shape.center - shape.size / 2), hi:Max(shape.center + shape.size / 2)
 		if yaw then
 			local turn, tilt = CFrame.Angles(0, yaw, 0), CFrame.Angles(-M.Tilt, 0, 0)
@@ -169,7 +205,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 			local ok, res = pcall(build, shape, if g.neon then Enum.CollisionFidelity.Box else collide or Enum.CollisionFidelity.Box, lift(folder), folder == "Eggs" or folder == "Pets")
 			if ok then
 				part = res
-				local img = studImage()
+				local img = if folder == "Ground" then fieldImage() else studImage()
 				if img and not g.neon then pcall(function() (part :: any).TextureContent = img end) end
 			else
 				M.broken = tostring(res)

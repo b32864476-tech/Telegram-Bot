@@ -6,7 +6,7 @@ from shapely.ops import unary_union
 import shapely
 from props import *
 R=random.Random(7); SEA=.5; LAND=4
-ZC={'Meadow':dict(f='#1d8a30',f2='#27a03c',c='#7a4a22',p='#c79a55'),'Beach':dict(f='#d9a93c',f2='#e8bd55',c='#a8743a',p='#8a5226'),'Arcade':dict(f='#3a2a86',f2='#4a38a4',c='#221a4e',p='#1f8fd0'),'Lava':dict(f='#4a2226',f2='#5e2b2c',c='#231417',p='#b8481c'),'Hub':dict(f='#2a9a45',f2='#8d94a6',c='#59606f',p='#b9bfcc'),'Island':dict(f='#d9a93c',f2='#1d8a30',c='#a8743a',p='#8a5226')}
+ZC={'Meadow':dict(f='#22b531',f2='#2cc83c',c='#6e4630',p='#c79a55'),'Beach':dict(f='#d9a93c',f2='#e8bd55',c='#a8743a',p='#8a5226'),'Arcade':dict(f='#3a2a86',f2='#4a38a4',c='#221a4e',p='#1f8fd0'),'Lava':dict(f='#4a2226',f2='#5e2b2c',c='#4e2c28',p='#b8481c'),'Hub':dict(f='#28bb38',f2='#8d94a6',c='#59606f',p='#b9bfcc'),'Island':dict(f='#d9a93c',f2='#22b531',c='#8a5c3a',p='#8a5226')}
 def blob(cx,cy,rx,ry,n=15,j=.12,seed=1): q=random.Random(seed); return Polygon([(cx+C(360*i/n)*rx*q.uniform(1-j,1+j),cy+S(360*i/n)*ry*q.uniform(1-j,1+j)) for i in range(n)]).buffer(0)
 def wavy(pts,w,n=9,amp=7,seed=1):
     q=random.Random(seed); L=LineString(pts); return LineString([(p.x+q.uniform(-amp,amp)*(0<i<n),p.y+q.uniform(-amp,amp)*(0<i<n)) for i in range(n+1) for p in [L.interpolate(i/n,normalized=True)]]).buffer(w,join_style=2,cap_style=2)
@@ -144,36 +144,42 @@ def tris(p):
         r=[np.array(g.exterior.coords)[:-1]]+[np.array(i.coords)[:-1] for i in g.interiors]; V=np.concatenate(r); T=E.triangulate_float64(V,np.cumsum([len(a) for a in r]).astype('u4')).reshape(-1,3); t=V[T]; f=((t[:,1]-t[:,0])[:,0]*(t[:,2]-t[:,0])[:,1]-(t[:,1]-t[:,0])[:,1]*(t[:,2]-t[:,0])[:,0])<0; t[f]=t[f][:,::-1]; out.append(t)
     return np.concatenate(out) if out else np.zeros((0,3,2))
 def flat(p,z): t=tris(p); return np.concatenate([t,np.full((*t.shape[:2],1),z)],2)
+def dirt(z): return z
 def cliff(m,p,top,bot,col,lip,seed=1):
-    """faceted rock wall under a floor edge + coloured lip + black edge line"""
-    q=random.Random(seed)
+    """straight wall of earth; the grass hangs over its edge in steps, like in block games"""
+    q=random.Random(seed); lc,wc=hexc(lip),hexc(col)
     for g in polys(p):
         for r in [g.exterior]+list(g.interiors):
-            c=np.array(r.coords)[:-1]; A=[]
-            for a,b in zip(c,np.roll(c,-1,0)): n=max(1,round(np.linalg.norm(b-a)/13)); A+=[a+(b-a)*i/n for i in range(n)]
-            A=np.array(A); n=len(A); s=1 if r.is_ccw else -1; t=np.roll(A,-1,0)-np.roll(A,1,0); N=np.stack([t[:,1],-t[:,0]],1)*s*(1 if r is g.exterior else 1); N/=np.linalg.norm(N,axis=1,keepdims=True)+1e-9
-            if not g.buffer(.01).contains(Point(A[0]-N[0]*.5)): N=-N
-            h=top-bot; J=np.array([q.uniform(0,1) for _ in A]); K=np.array([q.uniform(-.12,.12) for _ in A]); v=lambda o,z: np.column_stack([A+N*np.asarray(o).reshape(-1,1),np.broadcast_to(z,n)]); L=[v(np.full(n,1.),top-0),v(np.full(n,1.),top-1.7),v(np.full(n,.0),top-1.7),v(.4+J*2.2,top-1.7-(h-1.7)*(.45+K)),v(1.2+J[::-1]*2.4,bot)]
-            for i,(u,w) in enumerate(zip(L,L[1:])):
-                for k in range(n):
-                    j=(k+1)%n; T=[[u[k],w[k],w[j]],[u[k],w[j],u[j]]] if (k+i)%2 else [[u[k],w[k],u[j]],[u[j],w[k],w[j]]]
-                    for t_ in T: t_=np.array(t_); cr=np.cross(t_[1]-t_[0],t_[2]-t_[0]); o=np.append(N[k]+N[j],0) if i!=1 else np.array((0,0,-1)); t_=t_ if cr@o>0 else t_[::-1]; m.tri('Body',t_,(hexc(lip)*.8 if i<2 else hexc(col)*q.uniform(.8,1.15)))
-            top_=np.array([[A[k],A[(k+1)%n],(A+N)[(k+1)%n],(A+N)[k]] for k in range(n)]); T=np.concatenate([top_[:,[0,1,2]],top_[:,[0,2,3]]]); T=np.concatenate([T,np.full((*T.shape[:2],1),top)],2); f=np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0])[:,2]<0; T[f]=T[f][:,::-1]; m.tri('Body',T,hexc(lip)*.8)
-            E1=v(np.full(n,1.25),top+.05); E2=v(np.full(n,1.25),top-.14); E0=v(np.full(n,1.08),top+.05); E3=v(np.full(n,1.3),top-1.56); E4=v(np.full(n,1.3),top-1.76); E5=v(np.full(n,.2),top-1.76)
-            for u,w in((E0,E1),(E1,E2),(E3,E4),(E4,E5)):
-                for k in range(n):
-                    j=(k+1)%n
-                    for t_ in([u[k],w[k],w[j]],[u[k],w[j],u[j]]): t_=np.array(t_); o=np.append((N[k]+N[j])*.5,.6 if u is E0 else -.6 if u is E4 else 0); m.tri('Line',t_ if np.cross(t_[1]-t_[0],t_[2]-t_[0])@o>0 else t_[::-1],np.zeros(3))
+            c=np.array(r.coords)[:-1]; h=top-bot
+            for a,b in zip(c,np.roll(c,-1,0)):
+                l=np.linalg.norm(b-a)
+                if l<.05: continue
+                t=(b-a)/l; N=np.array((t[1],-t[0])); N=-N if g.contains(Point((a+b)/2+N*.02)) else N
+                def quad(P,c):
+                    P=[np.array(v,float) for v in P]; n=np.cross(P[1]-P[0],P[2]-P[0]); P=P if n@np.array((*N,0))>=-1e-9 and (abs(n@np.array((*N,0)))>1e-6 or n[2]<0) else P[::-1]; m.tri('Body',np.array([[P[0],P[1],P[2]],[P[0],P[2],P[3]]]),c)
+                w=lambda s,o,z:(*(a+t*s+N*o),z)
+                for z0,z1,k in ((bot,bot+h*.45,.82),(bot+h*.45,top,1.)): quad([w(0,.15,z0),w(l,.15,z0),w(l,.15,z1),w(0,.15,z1)],wc*k)
+                n=max(1,round(l/4.5)); D=[]
+                for i in range(n):
+                    d=min(h*.72,(2.25,4.5,4.5,6.75,9.)[q.randrange(5)] if h>14 else (1.5,2.25,3.)[q.randrange(3)])
+                    if D and D[-1][2]==d: D[-1][1]=(i+1)*l/n
+                    else: D.append([i*l/n,(i+1)*l/n,d])
+                for u,v,d in D:
+                    e=.55; quad([w(u,e,top-d),w(v,e,top-d),w(v,e,top),w(u,e,top)],lc*.94); m.tri('Body',np.array([[w(u,0,top),w(u,e,top),w(v,e,top)],[w(u,0,top),w(v,e,top),w(v,0,top)]])[:,::(1 if N[0]*t[1]-N[1]*t[0]>0 else -1)],lc)
+                    B=np.array([[w(u,0,top-d),w(v,e,top-d),w(u,e,top-d)],[w(u,0,top-d),w(v,0,top-d),w(v,e,top-d)]]); nz=np.cross(B[0][1]-B[0][0],B[0][2]-B[0][0])[2]; m.tri('Body',B if nz<0 else B[:,::-1],lc*.6)
+                    for s_,sg in((u,-1),(v,1)):
+                        F=np.array([[w(s_,0,top-d),w(s_,e,top-d),w(s_,e,top)],[w(s_,0,top-d),w(s_,e,top),w(s_,0,top)]]); nn=np.cross(F[0][1]-F[0][0],F[0][2]-F[0][0])[:2]@t*sg; m.tri('Body',F if nn>0 else F[:,::-1],lc*.8)
+
 def ground():
     m=M(); m.L['Line']=[]; F=M(); F.L={'Floor':[],'Water':[],'Lava':[]}
     for i,(z,p,t,b,k) in enumerate(FL): F.tri('Floor',flat(p,t),hexc(ZC[z][k])); cliff(m,p,t,b,ZC[z]['c'],ZC[z][k],i+1)
     for i,(z,p,t) in enumerate(DECO): 
-        own=[q for zz,q,tt,_,_ in FL if tt==t]; hi=[q for _,q,tt,bb,_ in FL if tt>t]; p=p.intersection(unary_union(own).buffer(-1.2)).difference(unary_union(hi).buffer(1)); F.tri('Floor',flat(p,t+.12),hexc(ZC[z]['p'])); F.tri('Floor',flat(p.buffer(.2,join_style=2),t+.06),hexc('#0a0a10'))
+        own=[q for zz,q,tt,_,_ in FL if tt==t]; hi=[q for _,q,tt,bb,_ in FL if tt>t]; p=p.intersection(unary_union(own).buffer(-1.2)).difference(unary_union(hi).buffer(1)); F.tri('Floor',flat(p,t+.12),hexc(ZC[z]['p'])); None
     F.tri('Water',flat(rect(-14000,-7000,14000,16000),SEA),hexc('#1484d8')); allp=unary_union([p for _,p,t,b,_ in FL if b<0]); W=0; near=[(20,'#2aa4ea',.08),(8,'#63c8f5',.16),(4,'#e8f8ff',.24)]
     for r,c,d in near: F.tri('Water',flat(allp.buffer(r+2,join_style=2).difference(allp),SEA+d),hexc(c))
     for p,h in LAVA: F.tri('Lava',flat(p,h+.3),hexc('#ff5a0a')); F.tri('Lava',flat(p.buffer(-5),h+.36),hexc('#ffa01e')); r=p.buffer(2.2,join_style=2).difference(p); F.tri('Floor',flat(r,h+.5),hexc('#1a0e10'))
     for p,h in RING: F.tri('Floor',flat(p,h+.2),hexc('#5a6275'))
-    for p,h in POOLS: F.tri('Water',flat(p,h+.3),hexc('#1f9be6')); F.tri('Water',flat(p.difference(p.buffer(-2.4)),h+.36),hexc('#a9e4fb')); F.tri('Floor',flat(p.buffer(2.4,join_style=2).difference(p),h+.55),hexc('#59606f')); F.tri('Floor',flat(p.buffer(3,join_style=2).difference(p.buffer(2.3)),h+.5),hexc('#0a0a10'))
+    for p,h in POOLS: F.tri('Water',flat(p,h+.3),hexc('#1f9be6')); F.tri('Water',flat(p.difference(p.buffer(-2.4)),h+.36),hexc('#a9e4fb')); F.tri('Floor',flat(p.buffer(2.4,join_style=2).difference(p),h+.55),hexc('#59606f')); None
     q=random.Random(9)   # drifting foam strokes on rivers
     for w in(RN,RS,RW,RE,MOAT):
         for _ in range(60): x0,y0,x1,y1=w.bounds; x,y=q.uniform(x0,x1),q.uniform(y0,y1); e=LineString([(x-8,y),(x+8,y+1)]) if w in(RW,RE) else LineString([(x,y-8),(x+1,y+8)]); (WATER.buffer(-7).contains(e) or 0) and F.tri('Water',flat(e.buffer(.7,cap_style=2),SEA+.1),hexc('#a9e4fb'))
