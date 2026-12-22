@@ -22,7 +22,10 @@ function Fx.run(t: number, f: (number) -> ())
 	end
 	f(1)
 end
-function Fx.smooth(k: number): number k = math.clamp(k, 0, 1) return k * k * k * (k * (k * 6 - 15) + 10) end
+function Fx.smooth(k: number): number
+	k = math.clamp(k, 0, 1)
+	return k * k * k * (k * (k * 6 - 15) + 10)
+end
 
 -- ---------- sound ----------
 -- Built-in Roblox sounds shaped by pitch, so the game is not silent before you upload your own files (Config.Sounds)

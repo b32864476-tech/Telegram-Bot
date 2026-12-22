@@ -4,7 +4,7 @@ return {
 	StartSlots = 3, StartStorage = 60, StorageStep = 20,
 	ClickDamage = 2, HitTime = 0.5, HitRange = 60, HatchTime = 4.2, HatchRange = 30,
 	CritMult = 3, EventEvery = 480, EventTime = 60, EventMult = 2,
-	RebirthBase = 1e7, RebirthStep = 4, RebirthBonus = 0.5,
+	RebirthBase = 1e7, RebirthStep = 30, RebirthBonus = 0.5,
 	Tiers = { { name = "Normal", mult = 1 }, { name = "Golden", mult = 3 }, { name = "Rainbow", mult = 8 } }, FuseCount = 5,
 	-- multipliers of hp and reward
 	Breakables = { Coins = { hp = 1, reward = 1, respawn = 6 }, Crate = { hp = 3, reward = 3.3, respawn = 9 }, PiggyBank = { hp = 8, reward = 9.5, respawn = 14 }, Chest = { hp = 25, reward = 32, respawn = 45 }, ChestSecret = { hp = 60, reward = 90, respawn = 120 } } :: { [string]: { hp: number, reward: number, respawn: number } },

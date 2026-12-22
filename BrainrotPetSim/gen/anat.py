@@ -23,7 +23,7 @@ def skull(c,H,hr,mz,bel,limb='H',nose=True,jaw=True):
     return hd,z1,ym
 def leg(c,l,pts,r,col,foot,fc,sw=0):
     """upper limb, lower limb, foot: two bones with muscle bulges"""
-    a,b,d,e=pts; u=c.new(l); u.two(TB([a,b],[r*1.22,r*.86]),col,0).two(E(((a[0]+b[0])/2,(a[1]*.62+b[1]*.38),(a[2]+b[2])/2+(.1 if l[0]=='B' else .02)),(r*1.12,abs(a[1]-b[1])*.52,r*1.45)),col,.12)
+    a,b,d,e=pts; u=c.new(l); u.two(TB([a,b],[r*1.22,r*.86]),col,0).two(E(((a[0]+b[0])/2,(a[1]*.62+b[1]*.38),(a[2]+b[2])/2+(.1 if l[0]=='B' else .02)),(max(r*1.12,abs(a[0]-b[0])*.4),max(abs(a[1]-b[1])*.52,r*1.12),r*1.45)),col,.12)
     k=c.new(l+'2'); k.two(TB([b,d,e],[r*.86,r*.62,r*.6]),col,.05).two(E(((b[0]*.7+d[0]*.3),b[1]*.7+d[1]*.3,b[2]*.7+d[2]*.3+.05),(r*.82,abs(b[1]-d[1])*.42+.08,r*.95)),col,.1)
     x,y,z=e
     if foot=='hoof': k.two(CY((x,.17,z-.03),r*.98,.17,.05,None,r*.72),BK,0)

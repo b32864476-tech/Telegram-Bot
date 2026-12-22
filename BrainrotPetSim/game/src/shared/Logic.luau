@@ -9,7 +9,7 @@ export type State = {
 	pets: { OwnedPet }, index: { [string]: boolean }, up: { [string]: number }, boosts: { [string]: number },
 	gifts: { [string]: boolean }, codes: { [string]: boolean }, settings: { [string]: boolean }, passes: { [string]: boolean },
 	daily: number, spin: number, spins: number, unlocked: { [string]: boolean }, joined: number, last: number, playtime: number,
-	receipts: { [string]: boolean }, eggs: number,
+	receipts: { [string]: boolean }, eggs: number, tutorial: number,
 }
 local Data: any = nil
 local PET: { [string]: any } = {}
@@ -45,7 +45,7 @@ function L.clock(sec: number): string
 end
 
 function L.new(now: number): State
-	return { coins = 0, gems = 10, rebirths = 0, world = 1, zone = 1, total = 0, donated = 0, pets = {}, index = {}, up = {}, boosts = {}, gifts = {}, codes = {}, settings = { music = true, sfx = true, fast = false, others = true, auto = false, skip = false }, passes = {}, daily = 0, spin = 0, spins = 0, unlocked = { ["11"] = true }, joined = now, last = now, playtime = 0, receipts = {}, eggs = 0 }
+	return { coins = 0, gems = 10, rebirths = 0, world = 1, zone = 1, total = 0, donated = 0, pets = {}, index = {}, up = {}, boosts = {}, gifts = {}, codes = {}, settings = { music = true, sfx = true, fast = false, others = true, auto = false, skip = false }, passes = {}, daily = 0, spin = 0, spins = 0, unlocked = { ["11"] = true }, joined = now, last = now, playtime = 0, receipts = {}, eggs = 0, tutorial = 0 }
 end
 -- fills fields that old saves do not have yet
 function L.repair(s: any, now: number): State
@@ -147,9 +147,11 @@ end
 
 -- luck moves weight from Common to the rest; the table always sums to 1
 function L.chances(eggId: string, luck: number): { { id: string, chance: number } }
-	local e, out, sum = EGG[eggId], {}, 0
+	local e, out, sum, prev = EGG[eggId], {}, 0, 0
 	for i, p in e.pets do
-		local c = p.chance * (if i == 1 then 1 else luck)
+		-- a rarer pet never becomes more common than the one before it
+		local c = if i == 1 then p.chance else math.min(p.chance * luck, prev * 0.9)
+		prev = c
 		sum += c
 		table.insert(out, { id = p.id, chance = c })
 	end
@@ -241,7 +243,6 @@ function L.unlock(s: State, w: number, z: number): (boolean, string?)
 	if s.unlocked[w .. "" .. z] then return false, "Already open" end
 	local pw, pz = if z > 1 then w else w - 1, if z > 1 then z - 1 else 4
 	if pw >= 1 and not s.unlocked[pw .. "" .. pz] then return false, "Open the zone before it first" end
-	if z == 1 and s.rebirths < Data.worlds[w].rebirths then return false, "You need " .. Data.worlds[w].rebirths .. " rebirths" end
 	local price = L.zonePrice(w, z)
 	if s.coins < price then return false, "Not enough coins" end
 	s.coins -= price
@@ -254,7 +255,7 @@ function L.rebirth(s: State): (boolean, string?)
 	if s.coins < c then return false, "Not enough coins" end
 	s.coins = 0
 	s.rebirths += 1
-	return true
+	return true, nil
 end
 function L.wheelPick(r: number): number
 	local sum = 0

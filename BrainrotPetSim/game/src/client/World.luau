@@ -1,6 +1,6 @@
 --!strict
 -- Builds one world out of data: ground, collisions, props, breakables, signs, moving parts.
-local RS, CS = game:GetService("ReplicatedStorage"), game:GetService("CollectionService")
+local RS = game:GetService("ReplicatedStorage")
 local Shared = script.Parent.Parent.Shared
 local Mesh, Fx = require(script.Parent.Mesh), require(script.Parent.Fx)
 local Config, L, Places, Theme = require(Shared.Config), require(Shared.Logic), require(Shared.Places), require(Shared.Theme)
@@ -16,10 +16,10 @@ W.gates = {} :: { any }
 W.boards = {} :: { any }
 W.progress = 0
 
-local hidden = { CanQuery = false, CanTouch = false } :: any
 local function solid(size: Vector3, cf: CFrame, class: string?): BasePart
 	local p = Instance.new(class or "Part") :: any
 	p.Anchored, p.Size, p.CFrame, p.Transparency, p.CanTouch, p.CastShadow = true, size, cf, 1, false, false
+	p.CanQuery = false
 	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 	p.CustomPhysicalProperties = PhysicalProperties.new(1, 0.7, 0)
 	p.Parent = W.folder
@@ -38,20 +38,23 @@ local function prism(a: Vector3, b: Vector3, c: Vector3, h: number)
 	local back = bc.Unit
 	local height = math.abs(ab:Dot(up))
 	local down = Vector3.new(0, -h / 2, 0)
-	solid(Vector3.new(h, height, math.abs(ab:Dot(back))), CFrame.fromMatrix((a + b) / 2 + down, right, up, back), "WedgePart")
-	solid(Vector3.new(h, height, math.abs(ac:Dot(back))), CFrame.fromMatrix((a + c) / 2 + down, -right, up, -back), "WedgePart")
+	solid(Vector3.new(h, height, math.abs(ab:Dot(back))), CFrame.fromMatrix((a + b) / 2 + down, right, up, back), "WedgePart").CanQuery = true
+	solid(Vector3.new(h, height, math.abs(ac:Dot(back))), CFrame.fromMatrix((a + c) / 2 + down, -right, up, -back), "WedgePart").CanQuery = true
 end
 
-local function label(parent: Instance, cf: CFrame, text: string, h: number, color: Color3, width: number?)
-	local p = solid(Vector3.new(width or math.max(#text * h * 0.72, 4), h * 1.35, 0.1), cf)
-	p.CanCollide = false
+-- h: font size in studs, width: the words are never wider than this
+local function label(parent: Instance, cf: CFrame, text: string, h: number, color: Color3, width: number)
+	local p = solid(Vector3.new(width, h * 1.45, 0.05), cf)
+	p.CanCollide, p.Transparency = false, 1
 	p.Parent = parent
 	local g = Instance.new("SurfaceGui")
-	g.Face, g.SizingMode, g.PixelsPerStud, g.LightInfluence, g.MaxDistance, g.AlwaysOnTop = Enum.NormalId.Front, Enum.SurfaceGuiSizingMode.PixelsPerStud, 28, 0, 420, false
+	local px = math.min(28, 96 / (h * 1.21)) -- Roblox draws text up to size 100
+	g.Face, g.SizingMode, g.PixelsPerStud, g.LightInfluence, g.MaxDistance, g.AlwaysOnTop = Enum.NormalId.Front, Enum.SurfaceGuiSizingMode.PixelsPerStud, px, 0, 420, false
 	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency, l.Size, l.Font, l.Text, l.TextColor3, l.TextScaled = 1, UDim2.fromScale(1, 1), Theme.Font, text, color, true
+	l.BackgroundTransparency, l.Font, l.Text, l.TextColor3, l.TextScaled, l.TextWrapped = 1, Theme.Font, text, color, true, false
+	l.AnchorPoint, l.Position, l.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.new(1, -h * px * 0.2, 1.21 / 1.45, 0)
 	local s = Instance.new("UIStroke")
-	s.Thickness, s.Color, s.Parent = 3, Theme.Ink, l
+	s.Thickness, s.Color, s.Parent = h * px * 0.09, Theme.Ink, l
 	l.Parent = g
 	g.Parent = p
 	return p, l, g
@@ -72,11 +75,15 @@ local function breathe(n: number)
 	if step > 60 then step = 0; task.wait() end
 end
 
-local function sign(kind: string, cf: CFrame, sc: Vector3)
-	for _, s in W.data.signs[kind] or {} do
-		local t = s.t
-		label(W.folder :: Folder, cf * CFrame.new(Vector3.new(s.p[1], s.p[2], s.p[3]) * sc) * CFrame.Angles(0, math.pi, 0), t, s.h * sc.Y, Color3.fromHex(s.c))
+-- signs come from the model; gates and boards get live texts instead of the painted ones
+local function sign(kind: string, cf: CFrame, sc: Vector3, only: number?): (any, any)
+	local last, second
+	for i, s in W.data.signs[kind] or {} do
+		if only and i > only then break end
+		local _, l = label(W.folder :: Folder, cf * CFrame.new(Vector3.new(s.p[1], s.p[2], s.p[3]) * sc) * CFrame.Angles(0, math.pi, 0), s.t, s.h * sc.Y, Color3.fromHex(s.c), s.w * sc.X)
+		if i == 1 then last = l else second = l end
 	end
+	return last, second
 end
 
 function W.breakable(i: number, alive: boolean, quick: boolean?)
@@ -197,8 +204,7 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 			if not exact then
 				local k, tr = SOLID[kind], TRUNK[kind]
 				if kind == "Stairs" then -- ramp: walks smoother than steps
-					local s = solid(Vector3.new(22 * sc.X, 10 * sc.Y, 20 * sc.Z), cf * CFrame.new(0, 5 * sc.Y, 10 * sc.Z) * CFrame.Angles(0, 0, 0), "WedgePart")
-					s.CFrame = cf * CFrame.new(0, 5 * sc.Y, 10.6 * sc.Z) * CFrame.Angles(0, math.pi, 0)
+					solid(Vector3.new(22 * sc.X, 10 * sc.Y, 20 * sc.Z), cf * CFrame.new(0, 5 * sc.Y, 10.6 * sc.Z) * CFrame.Angles(0, math.pi, 0), "WedgePart").CanQuery = true
 				elseif k then
 					solid(Vector3.new(size.X * k, size.Y, size.Z * k), cf * CFrame.new(mid))
 				elseif tr then
@@ -213,7 +219,7 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 				elseif starts(kind, "Stand") then
 					solid(Vector3.new(10, 3.2, 10) * sc, cf * CFrame.new(0, 1.6 * sc.Y, 0))
 				elseif starts(kind, "ObbyPad") then
-					solid(Vector3.new(10, 2.4, 10) * sc, cf)
+					solid(Vector3.new(10, 2.6, 10) * sc, cf).CanQuery = true
 				elseif kind == "Fountain" or kind == "Altar" or kind == "Pot" or starts(kind, "Rock") or starts(kind, "Crystal") or kind == "Planter" or kind == "Bench" or starts(kind, "Stall") or starts(kind, "Arcade") or kind == "Board" or kind == "Wheel" or kind == "Chest" or kind == "Cannon" or kind == "Gear" or kind == "Pipe" or kind == "Snowman" or kind == "Dish" or kind == "Meteor" or kind == "Cherub" or kind == "BigHarp" then
 					solid(Vector3.new(size.X * 0.8, size.Y * (if kind == "Fountain" then 0.35 elseif kind == "Altar" then 0.12 else 0.9), size.Z * 0.75), cf * CFrame.new(mid.X, size.Y * (if kind == "Fountain" then 0.17 elseif kind == "Altar" then 0.06 else 0.45), mid.Z))
 				end
@@ -231,14 +237,16 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 				local zone = L.zone(id, z)
 				local color = Color3.fromHex(zone.color)
 				wall.Color = color
-				local _, name = label(F, cf * CFrame.new(0, 26.4 * sc.Y, -3.7 * sc.Z), string.upper(zone.name), 3.2 * sc.Y, Color3.new(1, 1, 1), 26)
-				local _, price = label(F, cf * CFrame.new(0, 12 * sc.Y, -1), "", 4 * sc.Y, Color3.fromRGB(255, 218, 84), 24)
-				W.gates[z] = { cf = cf, wall = wall, price = price, name = name, zone = z }
+				local name, cost = sign(kind, cf, sc)
+				name.Text = string.upper(zone.name)
+				local _, price = label(F, cf * CFrame.new(0, 9 * sc.Y, 1) * CFrame.Angles(0, math.pi, 0), "", 4 * sc.Y, Color3.fromRGB(255, 218, 84), 24 * sc.X)
+				W.gates[z] = { cf = cf, wall = wall, price = price, cost = cost, name = name, zone = z }
 			elseif kind == "Board" then
 				local bi = index[i]
 				local info = Config.Boards[bi]
-				label(F, cf * CFrame.new(0, 19 * sc.Y, -1.4), info.name, 2.6 * sc.Y, Color3.fromRGB(255, 226, 60), 20)
-				local face = solid(Vector3.new(20, 12.4, 0.1) * sc, cf * CFrame.new(0, 9.4 * sc.Y, -1.1))
+				local head = sign(kind, cf, sc, 1)
+				head.Text = info.name
+				local face = solid(Vector3.new(20, 12.6, 0.1) * sc, cf * CFrame.new(0, 9.45 * sc.Y, 1.05) * CFrame.Angles(0, math.pi, 0))
 				face.CanCollide = false
 				local g = Instance.new("SurfaceGui")
 				g.Face, g.SizingMode, g.PixelsPerStud, g.LightInfluence = Enum.NormalId.Front, Enum.SurfaceGuiSizingMode.PixelsPerStud, 30, 0
@@ -264,7 +272,6 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 	if ready then ready() end
 end
 
-local FLY = Vector3.new(0, 0, 0)
 -- wind, only around the player
 local parts, frames = {}, {}
 function W.wind(t: number, at: Vector3)

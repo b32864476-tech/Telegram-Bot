@@ -109,7 +109,7 @@ local function character(p: Player)
 	end)
 	if not p.Parent then return end
 	local at = CFrame.new(Places.spawn(Worlds[d.s.world], d.s.world)) * CFrame.Angles(0, math.rad(rng:NextInteger(-25, 25)), 0)
-	if ok and model then
+	if ok and model and model:FindFirstChild("Torso") then
 		model.Name = p.Name
 		local old = p.Character
 		p.Character = model
@@ -122,8 +122,6 @@ local function character(p: Player)
 	end
 	local c = p.Character
 	if not c then return end
-	local animate = game:GetService("StarterPlayer").StarterCharacterScripts:FindFirstChild("Animate")
-	if animate and not c:FindFirstChild("Animate") then animate:Clone().Parent = c end
 	local h = c:WaitForChild("Humanoid", 10) :: Humanoid?
 	if h then
 		h.JumpPower, h.UseJumpPower = 58, true

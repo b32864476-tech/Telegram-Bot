@@ -159,6 +159,7 @@ end
 function A.Tutorial(_, s, step)
 	local n = int(step, 0, 20)
 	if not n then return false end
+	if n == 7 and (s.tutorial or 0) < 7 then s.gems += 25 end -- a present for finishing
 	s.tutorial = math.max(s.tutorial or 0, n)
 	return true
 end

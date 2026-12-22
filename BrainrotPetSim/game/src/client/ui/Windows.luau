@@ -269,7 +269,7 @@ function W.Teleport(ctx)
 	for _, x in ctx.data.worlds do table.insert(names, x.name) end
 	Kit.tabs(names, names[wid], T.Blue, function(n) ctx.ui.world = table.find(names, n); ctx.redraw() end).Parent = w.body
 	local world = ctx.data.worlds[wid]
-	text(world.tag .. (if s.rebirths < world.rebirths then "   -   needs " .. plural(world.rebirths, "rebirth") else ""), 19, { Position = px(0, 52), TextColor3 = T.Dim, Parent = w.body })
+	text(world.tag, 19, { Position = px(0, 52), TextColor3 = T.Dim, Parent = w.body })
 	local grid = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -84), Position = px(0, 84), Parent = w.body }, { Kit.grid(446, 186, 14) })
 	for i, z in world.zones do
 		local open = s.unlocked[wid .. "" .. i]

@@ -1,0 +1,931 @@
+--!strict
+-- Starts everything on the player's device and connects input, UI, pets, world and the server.
+local Players, RS, RunS, UIS, Prox, StarterGui = game:GetService("Players"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService"), game:GetService("ProximityPromptService"), game:GetService("StarterGui")
+local me = Players.LocalPlayer
+local Shared = script.Parent.Parent:WaitForChild("Shared")
+local Config, L, Places, Theme = require(Shared.Config), require(Shared.Logic), require(Shared.Places), require(Shared.Theme)
+local Data = require(RS:WaitForChild("Data"):WaitForChild("Data") :: ModuleScript) :: any
+L.init(Data)
+local C = script.Parent
+local Mesh, Fx, World, Pets, Puppet, Hatch, Travel, Tutorial = require(C.Mesh), require(C.Fx), require(C.World), require(C.Pets), require(C.Puppet), require(C.Hatch), require(C.Travel), require(C.Tutorial)
+require(C.Body)
+-- the server builds R6 characters itself, so the camera is told whom to follow
+local function follow(c: Model)
+	local h = c:WaitForChild("Humanoid", 10)
+	if h and workspace.CurrentCamera then workspace.CurrentCamera.CameraSubject = h :: Humanoid end
+end
+me.CharacterAdded:Connect(follow)
+if me.Character then task.spawn(follow, me.Character) end
+local Kit = require(C.ui.Kit)
+local Net = RS:WaitForChild("Net")
+local Act, Push, Target = Net:WaitForChild("Act") :: RemoteFunction, Net:WaitForChild("Push") :: RemoteEvent, Net:WaitForChild("Target") :: RemoteEvent
+local px = UDim2.fromOffset
+
+-- ---------- screens ----------
+local function screen(name: string, order: number): (ScreenGui, UIScale)
+	local g = Instance.new("ScreenGui")
+	g.Name, g.ResetOnSpawn, g.IgnoreGuiInset, g.DisplayOrder, g.ZIndexBehavior = name, false, true, order, Enum.ZIndexBehavior.Global
+	local s = Instance.new("UIScale")
+	s.Parent = g
+	g.Parent = me:WaitForChild("PlayerGui")
+	return g, s
+end
+local hudGui, hudScale = screen("Hud", 1)
+local winGui, winScale = screen("Windows", 2)
+local topGui, topScale = screen("Top", 5)
+local function fit()
+	local v = workspace.CurrentCamera.ViewportSize
+	local k = math.clamp(math.min(v.X / 1280, v.Y / 720), 0.36, 2)
+	hudScale.Scale, winScale.Scale, topScale.Scale = k, k, k
+end
+workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+fit()
+Hatch.gui, Travel.gui, Tutorial.gui = topGui, topGui, topGui
+
+-- loading picture
+local load = Kit.new("Frame", { BackgroundColor3 = Color3.fromRGB(20, 24, 40), Size = UDim2.fromScale(1, 1), ZIndex = 60, Parent = topGui })
+local letters = Tutorial.logo(Kit.new("Frame", { BackgroundTransparency = 1, Size = px(1100, 260), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), ZIndex = 61, Parent = load }), { { "BRAINROT", 120, Color3.fromRGB(255, 226, 60), 0 }, { "PET SIMULATOR", 76, Color3.new(1, 1, 1), 140 } })
+for _, x in letters do x.l.ZIndex = 62; task.delay(x.d * 0.6, function() Fx.tween(x.l, 0.4, { Position = UDim2.fromScale(0, 0) }, Enum.EasingStyle.Back) end) end
+local loadBar = Kit.bar(0.03, Theme.Green, "Building the world", { Size = px(560, 40), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.68), ZIndex = 61, Parent = load })
+for _, d in loadBar:GetDescendants() do if d:IsA("GuiObject") then d.ZIndex = 62 end end
+pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false); StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false); StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) end)
+
+-- ---------- icons, buttons ----------
+Kit.drawIcon = function(v: any, name: string)
+	task.spawn(function()
+		local pet, egg = string.match(name, "^pet_(.+)$"), string.match(name, "^egg_(.+)$")
+		local m = Mesh.get(if pet then "Pets" elseif egg then "Eggs" else "Icons", pet or egg or name)
+		if not m or not v.Parent then return end
+		local cam = Instance.new("Camera")
+		cam.FieldOfView = 24
+		local yaw = if pet then math.rad(32) elseif egg then 0.3 else math.pi - 0.38
+		local body = Mesh.place(m, CFrame.Angles(0, yaw, 0), Vector3.one, v)
+		local r = m.size.Magnitude / 2
+		local mid = CFrame.Angles(0, yaw, 0) * m.center
+		cam.CFrame = CFrame.lookAt(mid + Vector3.new(0, r * 0.75, -r * 4.5), mid)
+		cam.Parent = v
+		v.CurrentCamera = cam
+		if v.ImageColor3 ~= Color3.new(1, 1, 1) then for _, p in body do p.Color = Color3.fromRGB(16, 18, 28); (p :: any).Material = Enum.Material.SmoothPlastic end end
+	end)
+end
+Kit.press = function(b: GuiButton)
+	local s = Instance.new("UIScale")
+	s.Parent = b
+	b.MouseEnter:Connect(function() Fx.tween(s, 0.12, { Scale = 1.05 }) end)
+	b.MouseLeave:Connect(function() Fx.tween(s, 0.16, { Scale = 1 }) end)
+	b.MouseButton1Down:Connect(function() Fx.tween(s, 0.07, { Scale = 0.92 }); Fx.sound("click") end)
+	b.MouseButton1Up:Connect(function() Fx.tween(s, 0.25, { Scale = 1.03 }, Enum.EasingStyle.Back) end)
+end
+local Hud, Windows = require(C.ui.Hud), require(C.ui.Windows) :: { [string]: (any) -> any }
+
+-- ---------- messages ----------
+local toastList = Kit.new("Frame", { BackgroundTransparency = 1, Size = px(620, 240), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 156), ZIndex = 30, Parent = topGui }, { Kit.list(8) })
+local toastN = 0
+local function note(text: string, good: boolean?)
+	toastN += 1
+	local wrap = Kit.new("Frame", { BackgroundTransparency = 1, Size = px(600, 46), LayoutOrder = toastN, ZIndex = 30, Parent = toastList })
+	local l = Kit.text(text, 27, { Size = UDim2.fromScale(1, 1), TextColor3 = if good == false then Color3.fromRGB(255, 120, 120) elseif good then Color3.fromRGB(140, 255, 150) else Theme.Text, ZIndex = 31, Parent = wrap })
+	local s = Kit.new("UIScale", { Scale = 0.2, Parent = l })
+	Fx.tween(s, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
+	task.delay(2.4, function()
+		Fx.tween(l, 0.3, { TextTransparency = 1 })
+		Fx.tween(l:FindFirstChildOfClass("UIStroke") :: UIStroke, 0.3, { Transparency = 1 })
+		task.wait(0.32)
+		wrap:Destroy()
+	end)
+	for _, c in toastList:GetChildren() do
+		if c:IsA("Frame") and c.LayoutOrder < toastN - 3 then c:Destroy() end
+	end
+end
+
+-- ---------- state ----------
+local s: any = nil
+local shift, joined = 0, os.clock()
+local eventEnd, boards = 0, {} :: any
+local function now(): number return os.time() + shift end
+local ctx: any = { ui = {}, data = Data, boards = {} }
+local hud: any = nil
+local win: { name: string, root: any, scale: any }? = nil
+local zone = 0
+local locked = false -- cinematics on the screen
+local act: (string, ...any) -> (boolean, any)
+
+local function goal(): (string, number, string)
+	local w = World.id
+	local name = if zone == 0 then Data.worlds[w].name else Data.worlds[w].zones[zone].name
+	for z = 1, 4 do
+		if not s.unlocked[w .. "" .. z] then
+			local p = L.zonePrice(w, z)
+			return string.upper(name), math.min(s.coins / p, 1), L.fmt(s.coins) .. " / " .. L.fmt(p) .. "   " .. Data.worlds[w].zones[z].name
+		end
+	end
+	local nxt = Data.worlds[w + 1]
+	if nxt and not s.unlocked[(w + 1) .. "1"] then
+		return string.upper(name), math.min(s.coins / nxt.price, 1), L.fmt(s.coins) .. " / " .. L.fmt(nxt.price) .. "   " .. nxt.name
+	end
+	local c = L.rebirthCost(s.rebirths)
+	return string.upper(name), math.min(s.coins / c, 1), L.fmt(s.coins) .. " / " .. L.fmt(c) .. "   Rebirth"
+end
+local function refreshCtx()
+	ctx.s, ctx.now, ctx.session, ctx.boards = s, now(), os.clock() - joined, boards
+	ctx.zoneName, ctx.goal, ctx.goalText = goal()
+	ctx.event, ctx.eventLeft = now() < eventEnd, L.clock(eventEnd - now())
+end
+local shown = { coins = 0, gems = 0 } :: { [string]: number }
+local teamKey, boostKey = "", ""
+local function refreshHud()
+	if not s or World.id == 0 then return end
+	refreshCtx()
+	if not hud then
+		hud = Hud.build(ctx)
+		hud.root.Parent = hudGui
+	end
+	hud.zone.Text = ctx.zoneName
+	local bar = hud.goal
+	Fx.tween(bar.Fill, 0.35, { Size = UDim2.new(math.clamp(ctx.goal, 0.03, 1), 0, 1, 0) })
+	bar.Label.Text = ctx.goalText
+	hud.event.Visible = ctx.event
+	hud.event.Label.Text = "BRAINROT HOUR   2x COINS   " .. ctx.eventLeft
+	local k = {}
+	for _, p in L.team(s) do table.insert(k, p.uid .. p.tier) end
+	local tk = table.concat(k) .. L.slots(s)
+	if tk ~= teamKey then teamKey = tk; Hud.team(hud, ctx) end
+	local bk = ""
+	for id, t in s.boosts do if t > now() then bk ..= id .. t end end
+	if bk ~= boostKey or bk ~= "" then boostKey = bk; Hud.boosts(hud, ctx) end
+	for z, g in World.gates do
+		local open = s.unlocked[World.id .. "" .. z] == true
+		g.wall.Transparency = if open then 1 else 0.35
+		local price = L.zonePrice(World.id, z)
+		g.price.Text = if open then "" else L.fmt(price)
+		g.cost.Text = if open then "OPEN" else L.fmt(price) .. " COINS"
+	end
+end
+local function count(dt: number) -- numbers roll up instead of jumping
+	if not hud or not s then return end
+	for _, k in { "coins", "gems" } do
+		local v = shown[k] + (s[k] - shown[k]) * (1 - math.exp(-dt * 9))
+		if math.abs(v - s[k]) < math.max(1, s[k] * 1e-4) then v = s[k] end
+		if v ~= shown[k] or hud[k].Text == "" then shown[k] = v; hud[k].Text = L.fmt(v) end
+	end
+end
+
+-- ---------- windows ----------
+local dim = Kit.new("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = Theme.Ink, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false, Parent = winGui })
+local function close()
+	local w = win
+	if not w then return end
+	win = nil
+	ctx.ui.auto = false
+	Fx.tween(dim, 0.2, { BackgroundTransparency = 1 })
+	Fx.tween(w.scale, 0.18, { Scale = 0.6 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+	task.delay(0.17, function()
+		w.root:Destroy()
+		if not win then dim.Visible = false end
+	end)
+end
+local function build(name: string, animate: boolean)
+	refreshCtx()
+	local keep: { [string]: Vector2 } = {}
+	if win then
+		for i, d in win.root:GetDescendants() do
+			if d:IsA("ScrollingFrame") then keep[tostring(#d:GetFullName())] = d.CanvasPosition end
+		end
+		win.root:Destroy()
+	end
+	local w = Windows[name](ctx)
+	local scale = Kit.new("UIScale", { Scale = if animate then 0.55 else 1, Parent = w.root })
+	w.root.Parent = winGui
+	w.close.Activated:Connect(close)
+	win = { name = name, root = w.root, scale = scale }
+	for _, d in w.root:GetDescendants() do
+		if d:IsA("ScrollingFrame") and keep[tostring(#d:GetFullName())] then d.CanvasPosition = keep[tostring(#d:GetFullName())] end
+	end
+	dim.Visible = true
+	if animate then
+		Fx.sound("click", 0.8)
+		Fx.tween(dim, 0.25, { BackgroundTransparency = 0.55 })
+		Fx.tween(scale, 0.32, { Scale = 1 }, Enum.EasingStyle.Back)
+	end
+end
+local function open(name: string)
+	if locked or not s or not Windows[name] then return end
+	if name == "Inventory" then Tutorial.opened = true end
+	if name == "Teleport" then ctx.ui.world = World.id end
+	ctx.ui.codeMsg = nil
+	build(name, win == nil or win.name ~= name)
+end
+dim.Activated:Connect(close)
+ctx.open = open
+ctx.redraw = function() if win then build(win.name, false) end end
+
+-- ---------- trips ----------
+local function character(): (Model?, BasePart?, Humanoid?)
+	local c = me.Character
+	return c, c and c:FindFirstChild("HumanoidRootPart") :: BasePart?, c and c:FindFirstChildOfClass("Humanoid")
+end
+local fxFolder: { Instance } = {}
+local FXSET = {
+	Leaves = { Color = Color3.fromRGB(90, 200, 70), Rate = 5, Lifetime = NumberRange.new(6, 9), Speed = NumberRange.new(1, 3), Acceleration = Vector3.new(1, -1.2, 0), Size = 0.55, up = 14, wide = 26 },
+	Petals = { Color = Color3.fromRGB(255, 150, 210), Rate = 5, Lifetime = NumberRange.new(6, 9), Speed = NumberRange.new(1, 3), Acceleration = Vector3.new(1, -1, 0), Size = 0.5, up = 14, wide = 26 },
+	Sparkle = { Color = Color3.fromRGB(255, 240, 150), Rate = 6, Lifetime = NumberRange.new(1, 2), Speed = NumberRange.new(0, 2), Size = 0.8, up = 3, wide = 12 },
+	Fireflies = { Color = Color3.fromRGB(210, 255, 110), Rate = 4, Lifetime = NumberRange.new(3, 6), Speed = NumberRange.new(1, 3), Size = 0.5, up = 4, wide = 22 },
+	Embers = { Color = Color3.fromRGB(255, 120, 30), Rate = 10, Lifetime = NumberRange.new(2, 5), Speed = NumberRange.new(3, 8), Acceleration = Vector3.new(0, 3, 0), Size = 0.55, up = 1, wide = 22 },
+	Steam = { Color = Color3.fromRGB(235, 240, 255), Rate = 5, Lifetime = NumberRange.new(2, 4), Speed = NumberRange.new(3, 6), Size = 4, up = 1, wide = 4, smoke = true },
+	Mist = { Color = Color3.fromRGB(225, 240, 255), Rate = 3, Lifetime = NumberRange.new(4, 7), Speed = NumberRange.new(1, 3), Size = 9, up = 1, wide = 16, smoke = true },
+	Splash = { Color = Color3.fromRGB(215, 240, 255), Rate = 16, Lifetime = NumberRange.new(0.6, 1.2), Speed = NumberRange.new(6, 13), Acceleration = Vector3.new(0, -20, 0), Size = 2, up = 0, wide = 10, smoke = true },
+	Foam = { Color = Color3.fromRGB(255, 255, 255), Rate = 4, Lifetime = NumberRange.new(1, 2), Speed = NumberRange.new(1, 2), Size = 2.4, up = 0, wide = 9, smoke = true },
+	CaveGlow = { Color = Color3.fromRGB(120, 255, 230), Rate = 6, Lifetime = NumberRange.new(2, 4), Speed = NumberRange.new(0.5, 2), Size = 0.7, up = 3, wide = 26 },
+	Confetti = { Color = Color3.fromRGB(255, 90, 170), Rate = 5, Lifetime = NumberRange.new(4, 6), Speed = NumberRange.new(1, 3), Acceleration = Vector3.new(0, -2, 0), Size = 0.5, up = 16, wide = 24 },
+} :: { [string]: any }
+local function ambience()
+	for _, i in fxFolder do i:Destroy() end
+	fxFolder = {}
+	local O = Places.Offset[World.id]
+	for _, f in World.data.fx do
+		local d = FXSET[f[1]]
+		if d then
+			local p = Instance.new("Part")
+			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Transparency, p.Size = true, false, false, false, 1, Vector3.new(d.wide, 0.5, d.wide)
+			p.Position = O + Vector3.new(f[2], f[3] + d.up, f[4])
+			Fx.emitter(p, { Color = ColorSequence.new(d.Color), Rate = d.Rate * (if Fx.low then 0.3 else 1), Lifetime = d.Lifetime, Speed = d.Speed, Acceleration = d.Acceleration or Vector3.zero, Size = Fx.puff(d.Size), Texture = if d.smoke then Fx.SMOKE else Fx.SPARK, LightEmission = if d.smoke then 0.1 else 0.8, Transparency = NumberSequence.new(if d.smoke then 0.6 else 0), SpreadAngle = Vector2.new(40, 40), Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-60, 60) })
+			p.Parent = World.folder
+			table.insert(fxFolder, p)
+		end
+	end
+end
+local function enter(w: number): boolean -- builds a world and waits until its centre is ready
+	World.id = 0
+	Pets.clearStands()
+	local ok, _, dead = Act:InvokeServer("World")
+	local ready = false
+	task.spawn(function()
+		World.build(w, if ok then dead else nil, function() ready = true end)
+		if World.id == w then
+			ambience()
+			Pets.fill(Data)
+			refreshHud()
+		end
+	end)
+	while not ready do task.wait() end
+	return true
+end
+local function landing(w: number, z: number): CFrame
+	local d = World.data
+	local O = Places.Offset[w]
+	if z == 0 or not d.zones[z] then return CFrame.lookAt(Places.spawn(d, w), O + Vector3.new(0, d.spawn[2], 0)) end
+	local p, e = d.zones[z], d.eggs[z]
+	local at = O + Vector3.new(p[1], p[2], p[3])
+	local g = Pets.ground(at + Vector3.new(0, 4, 0))
+	at = Vector3.new(at.X, (g or at.Y - 3) + 3, at.Z)
+	return CFrame.lookAt(at, Vector3.new(O.X + e[2], at.Y, O.Z + e[4]))
+end
+local function travel(w: number, z: number)
+	if locked then return end
+	close()
+	Target:FireServer(nil)
+	Pets.target = nil
+	if w == World.id then -- same world: short warp
+		local ok, msg = Act:InvokeServer("Travel", w, z)
+		if not ok then note(msg or "Not now", false) return end
+		local _, root = character()
+		if not root then return end
+		locked = true
+		local cover = Kit.new("Frame", { BackgroundColor3 = Color3.fromHex(Data.worlds[w].zones[math.max(z, 1)].color), BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 30, Parent = topGui })
+		root.Anchored = true
+		Fx.sound("whoosh", 1.3)
+		local a = root.CFrame
+		Fx.run(0.6, function(k)
+			root.CFrame = a * CFrame.new(0, 9 * k * k, 0) * CFrame.Angles(0, 12 * k * k, 0)
+			cover.BackgroundTransparency = 1 - Fx.smooth((k - 0.4) / 0.6)
+		end)
+		local b = landing(w, z)
+		Fx.run(0.6, function(k)
+			root.CFrame = b * CFrame.new(0, 10 * (1 - k) ^ 2, 0) * CFrame.Angles(0, 9 * (1 - k) ^ 2, 0)
+			cover.BackgroundTransparency = Fx.smooth(k * 1.6)
+		end)
+		root.Anchored = false
+		cover:Destroy()
+		Fx.burst(b.Position - Vector3.new(0, 2.5, 0), Color3.fromHex(Data.worlds[w].zones[math.max(z, 1)].color), 26, 20, 1.4)
+		Fx.sound("reveal", 1.4, 0.4)
+		locked = false
+		return
+	end
+	if not s.unlocked[w .. "1"] then note("Unlock it first", false) return end
+	locked = true
+	hudGui.Enabled = false
+	Pets.hidden = true
+	local old = World.id
+	local good = Travel.play(w, function()
+		local ok = Act:InvokeServer("Travel", w, z)
+		if not ok then w = old end
+		enter(w)
+		return landing(w, z)
+	end)
+	if not good then note("The trip was cancelled", false) end
+	Pets.hidden = false
+	hudGui.Enabled = true
+	locked = false
+	zone = -1
+	refreshHud()
+end
+
+-- ---------- actions ----------
+local spinning = false
+act = function(name: string, ...: any): (boolean, any)
+	if name == "Travel" then
+		local w, z = ...
+		travel(w, z)
+		return true
+	end
+	if name == "Hatch" and (locked or Hatch.busy) then return false end
+	if name == "Spin" and spinning then return false end
+	local args = { ... }
+	local ok, msg, extra = Act:InvokeServer(name, ...)
+	if name == "Code" then ctx.ui.codeMsg, ctx.ui.codeOk = msg, ok end
+	if name == "Hatch" then
+		if ok then
+			local auto = ctx.ui.auto
+			close()
+			ctx.ui.auto = auto
+			locked = true
+			hudGui.Enabled = false
+			local fine, err = pcall(Hatch.play, args[1], extra, (if s.settings.skip then 0.45 else 1) * (if s.passes.Fast then 0.5 else 1))
+			if not fine then
+				warn(err)
+				Hatch.busy = false
+				workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
+			end
+			hudGui.Enabled = true
+			locked = false
+			Pets.celebrate()
+			if auto then task.delay(0.25, function() act("Hatch", args[1], args[2]) end) else open("Egg") end
+		else
+			ctx.ui.auto = false
+			note(msg or "Not now", false)
+			Fx.sound("error")
+			ctx.redraw()
+		end
+		return ok, extra
+	end
+	if name == "Spin" and ok then
+		spinning = true
+		local disc = win and win.root:FindFirstChild("Disc", true)
+		if disc then
+			local a = ctx.ui.wheel or 0
+			local stop = math.floor(a / 360) * 360 + 360 * 6 - (extra - 1) * 45
+			local lastTick = 0
+			Fx.run(4.2, function(k)
+				local v = a + (stop - a) * (1 - (1 - k) ^ 4)
+				if disc.Parent then disc.Rotation = v end
+				local q = math.floor(v / 45)
+				if q ~= lastTick then lastTick = q; Fx.sound("tick", 1, 0.8) end
+			end)
+			ctx.ui.wheel = stop % 360
+		end
+		spinning = false
+		Fx.sound("reveal")
+		note(msg, true)
+		ctx.redraw()
+		return ok, extra
+	end
+	if msg and name ~= "Code" then note(msg, ok) end
+	if ok then
+		if name == "Rebirth" then
+			local _, root = character()
+			if root then
+				Fx.burst(root.Position, Theme.Pink, 90, 45, 2.4)
+				Fx.chips(root.Position, Theme.Yellow, 24, 50, 0.8)
+				Fx.shake(0.8)
+			end
+			Fx.sound("rare")
+		elseif name == "Fuse" or name == "Unlock" then
+			Fx.sound("rare")
+		elseif name ~= "Setting" and name ~= "Equip" and name ~= "Lock" then
+			Fx.sound("buy")
+		end
+		if name == "Unlock" then
+			local w, z = args[1], args[2]
+			if w ~= World.id then travel(w, 0) elseif World.gates[z] then
+				local g = World.gates[z]
+				Fx.burst(g.cf.Position + Vector3.new(0, 9, 0), Color3.fromHex(L.zone(w, z).color), 90, 40, 2.6)
+				Fx.chips(g.cf.Position + Vector3.new(0, 9, 0), Color3.fromHex(L.zone(w, z).color), 26, 55, 1)
+			end
+		end
+	else
+		Fx.sound("error")
+	end
+	ctx.redraw()
+	refreshHud()
+	return ok, extra
+end
+ctx.act = act
+
+-- ---------- fighting ----------
+local function setTarget(b: any)
+	if Pets.target == b then return end
+	Pets.target = b
+	Target:FireServer(if b then b.i else nil)
+end
+local function nearest(range: number): any
+	local _, root = character()
+	if not root or not s then return nil end
+	local best, bd = nil, range
+	for _, b in World.breaks do
+		if b.alive and s.unlocked[World.id .. "" .. b.zone] then
+			local d = (b.cf.Position - root.Position).Magnitude
+			if d < bd then best, bd = b, d end
+		end
+	end
+	return best
+end
+local function tap(at: Vector2)
+	if locked or not s then return end
+	local ray = workspace.CurrentCamera:ViewportPointToRay(at.X, at.Y)
+	local best, score = nil, 1
+	for _, b in World.breaks do
+		if b.alive then
+			local c = b.cf.Position + Vector3.new(0, 2.5 * b.s, 0)
+			local along = (c - ray.Origin):Dot(ray.Direction)
+			if along > 0 and along < 260 then
+				local off = (ray.Origin + ray.Direction * along - c).Magnitude / (4.6 * b.s + along * 0.02)
+				if off < score then best, score = b, off end
+			end
+		end
+	end
+	if not best then return end
+	local _, root = character()
+	if root and (root.Position - best.cf.Position).Magnitude > Config.HitRange then note("Come closer") return end
+	setTarget(best)
+end
+UIS.InputBegan:Connect(function(i, used)
+	if used then return end
+	if i.UserInputType == Enum.UserInputType.MouseButton1 then
+		local p = UIS:GetMouseLocation()
+		tap(p)
+	elseif i.KeyCode == Enum.KeyCode.F or i.KeyCode == Enum.KeyCode.ButtonX then
+		setTarget(nearest(Config.HitRange))
+	elseif i.KeyCode == Enum.KeyCode.E or i.KeyCode == Enum.KeyCode.ButtonB then
+		if win then close() else open("Inventory") end
+	end
+end)
+UIS.TouchTapInWorld:Connect(function(p, used) if not used then tap(p) end end)
+
+-- health bar above the current target
+local hpGui = Instance.new("BillboardGui")
+hpGui.Size, hpGui.StudsOffsetWorldSpace, hpGui.AlwaysOnTop, hpGui.LightInfluence, hpGui.Enabled = UDim2.fromScale(9, 1.5), Vector3.new(0, 0, 0), true, 0, false
+local hpAt = Instance.new("Attachment")
+hpAt.Parent = workspace.Terrain
+hpGui.Adornee, hpGui.Parent = hpAt, me:WaitForChild("PlayerGui")
+local hpBack = Kit.block(Theme.Ink, { Radius = 8, Stroke = 3, Parent = hpGui })
+local hpFill = Kit.new("Frame", { BackgroundColor3 = Theme.Green, Size = UDim2.fromScale(1, 1), Parent = hpBack }, { Kit.corner(8) })
+
+local function shakeBreak(b: any)
+	if not b.parts or b.busy then return end
+	b.busy = true
+	local parts, home = b.parts, {}
+	for i, p in parts do home[i] = p.CFrame end
+	task.spawn(function()
+		Fx.run(0.2, function(k)
+			if b.parts ~= parts then return end
+			local a = math.sin(k * 18) * 0.09 * (1 - k)
+			for i, p in parts do p.CFrame = b.cf * CFrame.Angles(a, 0, a * 0.7) * b.cf:ToObjectSpace(home[i]) end
+		end)
+		b.busy = false
+	end)
+end
+local CHIP = { Coins = Color3.fromRGB(255, 200, 40), Crate = Color3.fromRGB(170, 110, 50), PiggyBank = Color3.fromRGB(255, 130, 170), Chest = Color3.fromRGB(150, 60, 30), ChestSecret = Color3.fromRGB(150, 70, 255) } :: { [string]: Color3 }
+local On: { [string]: (...any) -> () } = {}
+Push.OnClientEvent:Connect(function(name: string, ...: any)
+	if On[name] then On[name](...) end
+end)
+function On.State(st: any, t: number, session: number)
+	local first = s == nil
+	s = st
+	shift, joined = t - os.time(), os.clock() - session
+	Fx.sfx, Fx.music, Pets.others = s.settings.sfx, s.settings.music, s.settings.others
+	if Fx.low ~= s.settings.fast then Fx.low = s.settings.fast; game:GetService("Lighting").GlobalShadows = not Fx.low end
+	Fx.refreshMusic()
+	if first then shown.coins, shown.gems = s.coins, s.gems end
+	if hud then
+		local on = s.settings.auto
+		hud.auto.Face.BackgroundColor3, hud.auto.Lip.BackgroundColor3 = if on then Theme.Green else Theme.Grey, Kit.shade(if on then Theme.Green else Theme.Grey, 0.72)
+		for _, d in hud.auto:GetDescendants() do if d:IsA("TextLabel") then d.Text = if on then "Auto: On" else "Auto Farm" end end
+	end
+	refreshHud()
+	if win and not spinning and not locked and win.name ~= "Codes" then build(win.name, false) end
+end
+function On.Money(c: number, g: number, total: number)
+	if s then s.coins, s.gems, s.total = c, g, total; refreshHud() end
+end
+function On.Hit(i: number, hp: number, dmg: number, crit: boolean, who: Player)
+	local b = World.breaks[i]
+	if not b then return end
+	b.hp = hp
+	if who ~= me then Pets.enemy[who] = { i = i, t = os.clock() } end
+	local cam = workspace.CurrentCamera.CFrame.Position
+	if (b.cf.Position - cam).Magnitude > 160 then return end
+	shakeBreak(b)
+	if who == me then
+		Fx.number(b.cf.Position + Vector3.new(0, 6 * b.s, 0), L.fmt(dmg) .. (if crit then "!" else ""), if crit then Color3.fromRGB(255, 90, 60) else Color3.new(1, 1, 1), if crit then 1.2 else 0.8)
+		Fx.sound(if crit then "crit" else "hit", 0.9 + math.random() * 0.25, 1)
+		Fx.chips(b.cf.Position + Vector3.new(0, 3 * b.s, 0), CHIP[b.kind] or Color3.new(1, 1, 1), if crit then 5 else 2, 22, 0.45)
+	end
+end
+function On.Break(i: number)
+	local b = World.breaks[i]
+	if not b then return end
+	if (b.cf.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < 200 then
+		Fx.chips(b.cf.Position + Vector3.new(0, 3 * b.s, 0), CHIP[b.kind] or Color3.new(1, 1, 1), 10, 34, 0.8)
+		Fx.burst(b.cf.Position + Vector3.new(0, 3, 0), CHIP[b.kind] or Color3.new(1, 1, 1), 16, 22, 1.4)
+	end
+	World.breakable(i, false)
+	if Pets.target == b then Pets.target = nil; Pets.celebrate() end
+end
+function On.Back(i: number) World.breakable(i, true) end
+function On.Reward(i: number, coins: number, gems: number)
+	local b = World.breaks[i]
+	if not b then return end
+	local at = b.cf.Position + Vector3.new(0, 5, 0)
+	Fx.number(at + Vector3.new(0, 3, 0), "+" .. L.fmt(coins), Color3.fromRGB(255, 218, 84), 1.35)
+	if gems > 0 then Fx.number(at + Vector3.new(0, 6, 0), "+" .. gems .. " gems", Color3.fromRGB(128, 220, 255), 1.2) end
+	-- coins jump out and fly to the player
+	for k = 1, if Fx.low then 2 else 6 do
+		local p = Instance.new("Part")
+		p.Shape, p.Size, p.Color, p.Material = Enum.PartType.Cylinder, Vector3.new(0.3, 1.5, 1.5), if gems > 0 and k == 1 then Color3.fromRGB(80, 200, 255) else Color3.fromRGB(255, 200, 40), Enum.Material.SmoothPlastic
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+		p.Parent = workspace.CurrentCamera
+		local out = at + Vector3.new(math.random() * 12 - 6, 0, math.random() * 12 - 6)
+		task.spawn(function()
+			Fx.run(0.4, function(q) p.CFrame = CFrame.new(at:Lerp(out, q) + Vector3.new(0, 5 * q * (1 - q) * 4 - 4 * q, 0)) * CFrame.Angles(0, q * 9, q * 5) end)
+			task.wait(0.08 * k)
+			local a = p.Position
+			Fx.run(0.32, function(q)
+				local _, root = character()
+				if root then p.CFrame = CFrame.new(a:Lerp(root.Position, q * q)) * CFrame.Angles(q * 8, q * 8, 0) end
+			end)
+			p:Destroy()
+			if k <= 3 then Fx.sound("coin", 0.9 + k * 0.12) end
+		end)
+	end
+end
+function On.Locked(w: number, z: number) note("Unlock " .. L.zone(w, z).name .. " first", false); setTarget(nil) end
+function On.Event(t: number) eventEnd = t; note("BRAINROT HOUR! 2x coins for a minute", true); Fx.sound("rare"); refreshHud() end
+function On.Note(t: string, good: boolean) note(t, good) end
+local function drawBoards()
+	for id, g in World.boards do
+		g:ClearAllChildren()
+		for i = 1, 6 do
+			local r = (boards[id] or {})[i]
+			local y = (i - 1) / 6
+			Kit.new("TextLabel", { BackgroundTransparency = 1, Font = Theme.Font, TextScaled = true, Text = "#" .. i .. "  " .. (if r then r.name else "---"), TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromScale(0.64, 0.1), Position = UDim2.fromScale(0.05, y + 0.035), Parent = g }, { Kit.stroke(2, nil, true) })
+			if r then Kit.new("TextLabel", { BackgroundTransparency = 1, Font = Theme.Font, TextScaled = true, Text = L.fmt(r.value), TextColor3 = Color3.fromRGB(255, 226, 60), TextXAlignment = Enum.TextXAlignment.Right, Size = UDim2.fromScale(0.26, 0.1), Position = UDim2.fromScale(0.69, y + 0.035), Parent = g }, { Kit.stroke(2, nil, true) }) end
+		end
+	end
+end
+function On.Boards(b: any) boards = b; drawBoards() end
+
+-- ---------- places you can walk up to ----------
+local PLACES = { { "Shop", "Shop", 25 }, { "EggShop", "Fusion", 25 }, { "UpgradeShop", "Upgrades", 25 }, { "Altar", "Rebirth", 20 }, { "Wheel", "Wheel", 20 }, { "Portal", "Teleport", 15 }, { "Chest", "", 11 } }
+local spots: { any } = {}
+local function findSpots()
+	spots = {}
+	local d, O = World.data, Places.Offset[World.id]
+	for _, p in d.props do
+		local kind = d.kinds[p[1]]
+		for _, q in PLACES do
+			if q[1] == kind then
+				local cf = CFrame.new(O + Vector3.new(p[2], p[3], p[4])) * CFrame.Angles(0, math.rad(p[5]), 0)
+				table.insert(spots, { kind = kind, win = q[2], at = if kind == "Chest" then cf.Position else (cf * CFrame.new(0, 0, if kind == "Portal" then 0 else 12)).Position, r = q[3], cf = cf })
+			end
+		end
+	end
+	for _, e in d.eggs do table.insert(spots, { kind = "Egg", win = "Egg", at = O + Vector3.new(e[2], e[3] - 11, e[4]), r = 23, egg = Data.eggs[(World.id - 1) * 4 + e[1]].id }) end
+end
+local inside: any = nil
+local function walkUp(p: Vector3)
+	local at = nil
+	for _, q in spots do
+		if (Vector3.new(q.at.X, p.Y, q.at.Z) - p).Magnitude < q.r and math.abs(q.at.Y - p.Y) < 16 then at = q break end
+	end
+	if at == inside then return end
+	local old = inside
+	inside = at
+	if old and win and win.name == old.win and not locked then close() end
+	if not at then return end
+	if at.kind == "Chest" then
+		if s and now() - s.daily >= Config.Daily.wait then
+			act("Daily")
+			Fx.burst(at.at + Vector3.new(0, 6, 0), Theme.Yellow, 60, 30, 1.6)
+		elseif s then
+			note("Daily chest opens in " .. L.clock(Config.Daily.wait - (now() - s.daily)))
+		end
+	else
+		if at.egg then ctx.ui.egg = at.egg end
+		open(at.win)
+	end
+end
+
+-- ---------- toys ----------
+local toyWait: { [any]: number } = {}
+local flying = false
+local function toy(kind: string, i: number)
+	task.spawn(function()
+		local ok, msg = Act:InvokeServer("Toy", kind, i)
+		if ok and msg then note(msg, true); Fx.sound("coin") end
+	end)
+end
+local function cannon(x: any, root: BasePart)
+	flying, locked = true, true
+	root.Anchored = true
+	local cam = workspace.CurrentCamera
+	local mouth = x.cf * CFrame.new(0, 11 * x.sc.Y, 10 * x.sc.Z)
+	local a = root.CFrame
+	Fx.sound("whoosh", 1.5)
+	Fx.run(0.45, function(k) root.CFrame = a:Lerp(mouth, Fx.smooth(k)) + Vector3.new(0, 6 * k * (1 - k) * 4, 0) end)
+	for i = 3, 1, -1 do note(tostring(i)); Fx.sound("tick", 0.6, 1.5); task.wait(0.4) end
+	Fx.sound("boom", 1, 1)
+	Fx.shake(1)
+	Fx.burst(mouth.Position, Color3.fromRGB(255, 170, 60), 60, 45, 3)
+	-- lands on the ground in front of the cannon, never in the sea
+	local goal, dir = nil, x.cf.LookVector * -1
+	for d = 190, 40, -10 do
+		local p = mouth.Position + dir * d
+		local g = Pets.ground(Vector3.new(p.X, x.cf.Position.Y + 40, p.Z)) or Pets.ground(Vector3.new(p.X, x.cf.Position.Y + 16, p.Z)) or Pets.ground(Vector3.new(p.X, x.cf.Position.Y, p.Z))
+		if g and g > World.data.seaY + 2 then goal = Vector3.new(p.X, g + 3.2, p.Z) break end
+	end
+	local to = goal or a.Position
+	Fx.run(1.7, function(k)
+		local p = mouth.Position:Lerp(to, k) + Vector3.new(0, 55 * k * (1 - k) * 4 * 0.6, 0)
+		root.CFrame = CFrame.new(p, p + dir) * CFrame.Angles(-k * 12.56, 0, 0)
+	end)
+	root.CFrame = CFrame.lookAt(to, to + dir)
+	root.Anchored = false
+	Fx.burst(to - Vector3.new(0, 3, 0), Color3.fromRGB(230, 230, 230), 30, 24, 3, true)
+	Fx.sound("boom", 1.7, 0.6)
+	Fx.shake(0.6)
+	cam.CameraType = Enum.CameraType.Custom
+	flying, locked = false, false
+	toy("Cannon", x.i)
+end
+local function squash(x: any)
+	for _, p in x.parts do
+		local size, cf = p.Size, p.CFrame
+		if x.rest == nil then x.rest = {} end
+		x.rest[p] = x.rest[p] or { size, cf }
+		local r = x.rest[p]
+		p.Size, p.CFrame = r[1] * Vector3.new(1.08, 0.7, 1.08), r[2] - Vector3.new(0, r[1].Y * 0.15, 0)
+		Fx.tween(p, 0.7, { Size = r[1], CFrame = r[2] }, Enum.EasingStyle.Elastic)
+	end
+end
+local function toys(dt: number, t: number, root: BasePart, hum: Humanoid)
+	if flying or locked then return end
+	local p = root.Position
+	for _, x in World.toys do
+		local rel = x.cf:PointToObjectSpace(p)
+		local flat = Vector3.new(rel.X, 0, rel.Z).Magnitude
+		if x.kind == "Trampoline" then
+			if flat < 6.6 * x.sc.X and rel.Y < 6.6 * x.sc.Y + 1.2 and rel.Y > 0 and root.AssemblyLinearVelocity.Y < 2 and t > (toyWait[x] or 0) then
+				toyWait[x] = t + 0.25
+				root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 118, root.AssemblyLinearVelocity.Z)
+				squash(x)
+				Fx.sound("jump", 0.8 + math.random() * 0.3, 1.2)
+				Fx.burst(x.cf.Position + Vector3.new(0, 4, 0), Theme.Pink, 14, 18, 1.2)
+				toy(x.kind, x.i)
+			end
+		elseif x.kind == "JumpPad" then
+			if flat < 5 * x.sc.X and math.abs(rel.Y - 3.5) < 3 and t > (toyWait[x] or 0) then
+				toyWait[x] = t + 1
+				root.AssemblyLinearVelocity = x.cf:VectorToWorldSpace(Vector3.new(0, 135, 45))
+				squash(x)
+				Fx.sound("whoosh", 1.6)
+				Fx.burst(x.cf.Position, Theme.Green, 30, 30, 1.6)
+				toy(x.kind, x.i)
+			end
+		elseif x.kind == "Cannon" then
+			if flat < 7.5 and math.abs(rel.Y) < 9 and t > (toyWait[x] or 0) then
+				toyWait[x] = t + 8
+				task.spawn(cannon, x, root)
+				return
+			end
+		elseif x.kind == "Treadmill" then
+			if math.abs(rel.X) < 3.4 * x.sc.X and math.abs(rel.Z) < 5.6 * x.sc.Z and rel.Y > 1 and rel.Y < 9 then
+				root.CFrame += x.cf.LookVector * -1 * 9 * dt * (if hum.MoveDirection.Magnitude > 0.1 then 1 else 0.6)
+				if t > (toyWait[x] or 0) and hum.MoveDirection.Magnitude > 0.1 then toyWait[x] = t + 46; toy(x.kind, x.i) end
+			end
+		elseif x.kind == "Hoop" then
+			if rel.Magnitude < 6 * x.sc.X and t > (toyWait[x] or 0) then
+				toyWait[x] = t + 5
+				Fx.burst(x.cf.Position, Theme.Yellow, 50, 34, 1.8)
+				Fx.sound("reveal", 1.3)
+				toy(x.kind, x.i)
+			end
+		elseif x.kind == "Cave" then
+			if flat < 16 and rel.Y > -8 and rel.Y < 14 and t > (toyWait[x] or 0) then
+				toyWait[x] = t + 60
+				note("You found a secret cave!", true)
+				toy(x.kind, x.i)
+			end
+		end
+	end
+	for i, c in World.data.pens do
+		local at = Places.Offset[World.id] + Vector3.new(c[1], c[2], c[3])
+		if (at - p).Magnitude < 17 and t > (toyWait[i] or 0) then
+			toyWait[i] = t + 60
+			Pets.celebrate()
+			toy("Pen", i)
+		end
+	end
+	if p.Y - Places.Offset[World.id].Y > 86 and hum.FloorMaterial ~= Enum.Material.Air and t > (toyWait.peak or 0) then
+		toyWait.peak = t + 90
+		note("You reached the peak!", true)
+		toy("Peak", 1)
+	end
+end
+
+-- ---------- safety: sea, void, closed zones ----------
+local safe: CFrame? = nil
+local warned = 0
+local function guard(t: number, root: BasePart, hum: Humanoid)
+	if locked or World.id == 0 or World.progress < 0.4 then return end
+	local O = Places.Offset[World.id]
+	local rel = root.Position - O
+	local z = Places.zone(World.data, rel)
+	if z ~= zone then
+		zone = z
+		Fx.zoneMusic(World.id, z)
+		refreshHud()
+	end
+	if z > 0 and not s.unlocked[World.id .. "" .. z] then
+		if safe then
+			root.CFrame = safe
+			root.AssemblyLinearVelocity = Vector3.zero
+		end
+		if t > warned then
+			warned = t + 2.5
+			local p = L.zonePrice(World.id, z)
+			if s.coins >= p then act("Unlock", World.id, z) else note(L.zone(World.id, z).name .. " costs " .. L.fmt(p) .. " coins", false) end
+		end
+		return
+	end
+	local low = World.data.seaY - 0.5
+	if rel.Y < low - (if World.data.sea == "void" or World.data.sea == "cloud" then 45 else 1) then
+		Fx.sound("splash")
+		Fx.burst(root.Position + Vector3.new(0, 2, 0), if World.data.sea == "lava" then Color3.fromRGB(255, 120, 20) else Color3.fromRGB(200, 235, 255), 40, 30, 2.4)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.CFrame = safe or landing(World.id, 0)
+		return
+	end
+	if hum.FloorMaterial ~= Enum.Material.Air and Pets.ground(root.Position) then safe = root.CFrame end
+end
+
+-- ---------- tutorial ----------
+local tutBox: any = nil
+local function tutorial(t: number, root: BasePart)
+	local step = Tutorial.step
+	local def: any = Tutorial.Steps[step]
+	if not def or not s or locked or World.id ~= 1 then
+		Tutorial.guide(t, root.Position, nil)
+		Tutorial.point = nil
+		if tutBox then tutBox.Visible = false end
+		return
+	end
+	if not tutBox then
+		tutBox = Kit.block(Theme.Panel, { Size = px(620, 66), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -132), Radius = 18, Stroke = 4, ZIndex = 8, Parent = hudGui }, { Kit.text("", 26, { Name = "Label", Size = UDim2.new(1, -20, 1, 0), Position = px(10, 0), ZIndex = 9 }) })
+	end
+	tutBox.Visible = win == nil
+	if tutBox.Label.Text ~= def.text then
+		tutBox.Label.Text = def.text
+		local sc = tutBox:FindFirstChildOfClass("UIScale") or Kit.new("UIScale", { Parent = tutBox })
+		sc.Scale = 0.6
+		Fx.tween(sc, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
+		Tutorial.since = t
+	end
+	local goalAt: Vector3? = nil
+	Tutorial.point = nil
+	if win == nil then
+		if def.goal == "coins" then
+			local b = Pets.target or nearest(1000)
+			if b then goalAt = b.cf.Position + Vector3.new(0, 6, 0) end
+		elseif def.goal == "egg" then
+			local e = Pets.eggs[1]
+			if e and s.coins >= 100 then
+				goalAt = e.pos + Vector3.new(0, 17, 0)
+			else
+				local b = Pets.target or nearest(1000)
+				if b then goalAt = b.cf.Position + Vector3.new(0, 6, 0) end
+			end
+		elseif def.goal == "gate" then
+			local g = World.gates[2]
+			if g then goalAt = g.cf.Position + Vector3.new(0, 14, 0) end
+		elseif def.goal == "auto" and hud then
+			Tutorial.point = hud.auto
+		elseif def.goal == "menu" and hud then
+			Tutorial.point = hud.root.Menu:FindFirstChild("Inventory")
+		end
+	end
+	Tutorial.guide(t, root.Position - Vector3.new(0, 3, 0), goalAt)
+	if def.done(s) or (def.soft and t - (Tutorial.since or t) > def.soft) then
+		Fx.sound("reveal", 1.3)
+		Tutorial.step += 1
+		task.spawn(function() Act:InvokeServer("Tutorial", step) end)
+		if not Tutorial.Steps[Tutorial.step] then note("You know everything now. Have fun!", true) end
+	end
+end
+
+-- ---------- the frame ----------
+local parts, frames = {}, {}
+local slow = 0
+local hpShown = 1
+RunS.RenderStepped:Connect(function(dt: number)
+	dt = math.min(dt, 0.1)
+	local t = os.clock()
+	count(dt)
+	Tutorial.finger(t)
+	local _, root, hum = character()
+	if World.id == 0 or not World.data then return end
+	table.clear(parts)
+	table.clear(frames)
+	local eye = workspace.CurrentCamera.CFrame.Position
+	Pets.step(dt, t, parts, frames)
+	Pets.stepStands(dt, t, eye, parts, frames)
+	if #parts > 0 then workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged) end
+	World.wind(t, eye)
+	if not root or not hum or not s then return end
+	local b = Pets.target
+	if b and b.alive then
+		hpShown += (b.hp - hpShown) * (1 - math.exp(-dt * 14))
+		hpAt.WorldPosition = b.cf.Position + Vector3.new(0, 9.5 * b.s, 0)
+		hpFill.Size = UDim2.fromScale(math.clamp(hpShown, 0.02, 1), 1)
+		hpFill.BackgroundColor3 = Color3.fromRGB(230, 62, 72):Lerp(Theme.Green, hpShown)
+		hpGui.Enabled = not locked
+	else
+		hpGui.Enabled = false
+		hpShown = 1
+	end
+	guard(t, root, hum)
+	toys(dt, t, root, hum)
+	tutorial(t, root)
+	slow += dt
+	if slow > 0.25 then
+		slow = 0
+		walkUp(root.Position)
+		if s.settings.auto and not locked and (not b or not b.alive) then setTarget(nearest(Config.HitRange)) end
+		if b and b.alive and (b.cf.Position - root.Position).Magnitude > Config.HitRange * 1.3 then setTarget(nil) end
+	end
+end)
+task.spawn(function() -- clocks in the open window and on the HUD
+	while true do
+		task.wait(1)
+		if s and not locked then
+			refreshHud()
+			local w = win
+			if w and (w.name == "Gifts" or w.name == "Wheel") and not spinning then build(w.name, false) end
+		end
+	end
+end)
+
+-- ---------- start ----------
+local info: any
+repeat
+	local ok, _, extra = Act:InvokeServer("Hello")
+	info = extra
+	if not ok then task.wait(0.5) end
+until ok and s
+boards, eventEnd = info.boards or {}, info.event or 0
+local w0 = s.world
+Fx.mood(w0, 0.1)
+task.spawn(function()
+	while load.Parent do
+		loadBar.Fill.Size = UDim2.new(math.clamp(World.progress, 0.03, 1), 0, 1, 0)
+		loadBar.Label.Text = "Building the world  " .. math.floor(World.progress * 100) .. "%"
+		task.wait(0.05)
+	end
+end)
+World.build(w0, (select(3, Act:InvokeServer("World"))) :: any, nil)
+ambience()
+findSpots()
+drawBoards()
+task.spawn(function() Pets.fill(Data) end)
+hudGui.Enabled = false
+locked = true
+Fx.zoneMusic(w0, 0)
+for _, x in letters do Fx.tween(x.l, 0.4, { TextTransparency = 1 }); Fx.tween(x.l:FindFirstChildOfClass("UIStroke") :: UIStroke, 0.4, { Transparency = 1 }) end
+loadBar.Visible = false
+Fx.tween(load, 0.7, { BackgroundTransparency = 1 })
+task.delay(0.75, function() load:Destroy() end)
+local fresh = (s.tutorial or 0) == 0 and s.total == 0
+Tutorial.welcome(fresh, me.DisplayName, info.offline or 0)
+hudGui.Enabled = true
+locked = false
+refreshHud()
+Tutorial.step = if (s.tutorial or 0) >= #Tutorial.Steps then 0 else (s.tutorial or 0) + 1
+local seen = World.folder
+while true do -- new world: find the shops again
+	task.wait(0.5)
+	if World.folder ~= seen and World.progress >= 0.42 and World.data then
+		seen = World.folder
+		findSpots()
+		task.delay(2, drawBoards)
+	end
+end

@@ -141,7 +141,7 @@ def shop(c='#c22431',c2='#f1e9d8',kind='shop',wall='#8a5226',roof='#3a2a78',roof
         [m.cone((x,-7.8,4.8),.8,.55,1.6,k,8,ink=.4,neon=True).cone((x,-7.8,6.4),.35,.35,.7,'#efe6d6',6,ink=.4) for x,k in((-9,'#ff4fc4'),(-7,'#39ff88'),(-5,'#4fe3ff'))]; [m.cone((3.4,-7.8,4.8+.4*q),1.2,1.2,.38,'#ffc21a',9,ink=.4) for q in range(4)]; m.gem((7,-7.8,4.8),(0,0,1),2.6,.9,'#4fe3ff').box((0,-7.8,5.8),(2.4,2.2,2),'#c22431',bev=.2,ink=.4).box((0,-7.8,5.8),(.6,2.4,2.1),GO,ink=.3)
     elif kind=='fuse':
         for x in(-8,8): m.cone((x,-7.8,4.8),1.8,1.8,.6,GO,10).cone((x,-7.8,5.4),1.4,1.4,3,'#7dffb0' if x<0 else '#ff4fc4',10,neon=True,ink=.3).cone((x,-7.8,8.4),1.8,1.2,.7,GO,10)
-        m.ball((0,-7.8,6.4),1.7,'#b861ff',n=20,neon=True,ink=.4).ring((0,-7.8,6.4),2.4,.22,GO,14); [m.tube([(x*8,-6.4,6.2),(x*5,-5.4,7.6),(x*2,-6.6,6.6)],.3,ST2) for x in(-1,1)]; [m.tube([(x*11,8,20),(x*12,8,26),(x*8,8,27.6)],.7,ST2,7) for x in(-1,)]
+        m.ball((0,-7.8,6.4),1.7,'#b861ff',n=20,neon=True,ink=.4).ring((0,-7.8,6.4),2.4,.22,GO,14); [m.tube([(x*8,-6.4,6.2),(x*5,-5.4,7.6),(x*2,-6.6,6.6)],.3,ST2) for x in(-1,1)]; m.cone((-10,5,15),1.3,1.3,12.4,ST2,7).cone((-10,5,27),1.9,1.9,.8,GO,7).cone((-10,5,27.5),1.1,1.1,.5,'#7dffb0',7,neon=True,ink=.2)
     else:
         m.box((-6,-7.8,5.6),(3.2,1.8,1.6),ST2,bev=.2).rod((-3,-7.8,5.2),(-1.2,-7.8,8.6),.25,W_).box((-1.1,-7.8,8.8),(2.4,1.2,1.2),ST2,bev=.2); [m.box((3+1.9*q,-7.8,5.2+.6*q),(1.5,1.5,1.2+1.2*q),'#39ff88',neon=True,ink=.4,bev=.15) for q in range(4)]
     return m
@@ -248,10 +248,20 @@ PROPS={'Player':player,'Pine':pine,'Oak':oak,'CubeTree':cube_tree,'Palm':palm,'R
 'PedestalMeadow':pedestal,'PedestalBeach':lambda:pedestal(GO,'#4fe3ff','#7a4a22'),'PedestalArcade':lambda:pedestal('#c02bff','#4fe3ff','#2b2458'),'PedestalLava':lambda:pedestal(GO,'#ff6a14','#2a1a1c'),'StandMeadow':stand,'StandBeach':lambda:stand(GO,'#4fe3ff','#7a4a22'),'StandArcade':lambda:stand('#c02bff','#4fe3ff','#2b2458'),'StandLava':lambda:stand(GO,'#ff6a14','#2a1a1c'),'Bench':bench,'Planter':planter,'Banner':banner,'BannerBlue':lambda:banner('#1f56c8'),'StallGreen':cart,'StallRed':lambda:cart('#c22431'),'Cave':cave,'CaveSand':lambda:cave('#a8854a','#8c6a34','#ffd23a'),'CaveNeon':lambda:cave('#3d3470','#2a2450','#ff4fc4'),'CaveLava':lambda:cave('#4a2a2c','#2a1a1c','#ff6a14'),'Pen':pen,'Trampoline':trampoline,'JumpPad':jump,'Cannon':cannon,'Boat':boat,'Dock':dock,'Lighthouse':lighthouse,'Windmill':windmill,'WaterWheel':waterwheel,'ObbyPad':obby,'ObbyPadBlue':lambda:obby('#4fe3ff'),'Hoop':hoop,'Treadmill':treadmill,
 'GateMeadow':lambda:gate('#c7ff2e'),'GateBeach':lambda:gate('#ffd23a','#7a4a22'),'GateArcade':lambda:gate('#ff4fc4','#2b2458'),'GateLava':lambda:gate('#ff6a14','#2a1a1c'),'Coins':coins,'Crate':crate,'PiggyBank':pig,
 'Fusilli':fusilli,'Fork':fork,'Umbrella':umbrella,'SandCastle':castle,'ArcadeA':arcade,'ArcadeB':lambda:arcade('#1f56c8','#39ff88'),'Joystick':joystick,'NeonTower':tower,'Pot':pot,'Oven':oven,'DeadTree':deadtree,'Waterfall':fall,'LavaFall':lavafall}
-# words on boards: prop -> [(text, x, y, z, height of a letter, colour)]; the game draws them with SurfaceGui
-def two(t,s,y,z,h=2.3,c='#ffe12e'): return [(t,0,y,z+.75,h,c),(s,0,y,z-1.6,h*.44,'#ffffff')]
-SIGNS.update({'Shop':two('SHOP','BOOSTS - GEMS - PETS',-6.25,21.2,3),'EggShop':two('FUSION LAB','5 PETS = 1 GOLDEN',-6.25,21.2,2.9,'#7dffb0'),'UpgradeShop':two('UPGRADES','POWER - LUCK - SPEED',-6.25,21.2,3,'#4fe3ff'),'Altar':two('REBIRTH','+50% COINS FOREVER',-13.65,10.3,2.1,'#ff9be0'),'Portal':[('TELEPORT',0,-1.65,20.6,2.1,'#4fe3ff')],'Board':[('TOP PLAYERS',0,-1.25,19,2.1,'#ffe12e')]+[(f'{i+1}   ----------',-1,-1,14.6-2.05*i,1.05,'#ffffff') for i in range(6)],'Wheel':two('LUCKY WHEEL','FREE SPIN EVERY DAY',.35,26,2)[:2],
-'GateMeadow':two('STUD MEADOW','FREE',-2.45,21,2.2,'#c7ff2e'),'GateBeach':two('PASTA BEACH','2.5K COINS',-2.45,21,2.2,'#ffd23a'),'GateArcade':two('BRAIN ARCADE','60K COINS',-2.45,21,2.2,'#ff9be0'),'GateLava':two('LAVA KITCHEN','1.5M COINS',-2.45,21,2.2,'#ff9a4a')})
+# words on boards: prop -> [(text, x, y, z, font size, colour, max width)]; sizes are measured so that nothing touches the frame
+def tw(t):
+    """width of the words for font size 1"""
+    from PIL import ImageFont; import os
+    return ImageFont.truetype(os.path.join(os.path.dirname(os.path.abspath(__file__)),'fonts/FredokaOne-Regular.ttf'),200).getlength(t)/200
+def words(t,s,c,w,h,col='#ffe12e'):
+    """title and optional small line inside sign(m,c,w,h): cap height is .7 of the font size, the outline takes .1 around"""
+    x,y,z=c; W,H=w-2,h-.9; y-=.68; fit=lambda q,e: round(min(e,W/(tw(q)+.2)),3)
+    if not s: return [(t,x,y,z,fit(t,H/.95),col,W)]
+    a,b=fit(t,H*.6/.85),fit(s,H*.31/.85); gap=H*.07; T=.8*a+gap+.8*b; top=z+T/2
+    return [(t,x,y,top-.4*a,a,col,W),(s,x,y,top-.8*a-gap-.4*b,b,'#ffffff',W)]
+_g=lambda t,c:words(t,'0 COINS',(0,-1.8,21),24,5.2,c)
+SIGNS.update({'Shop':words('SHOP','BOOSTS - GEMS - PETS',(0,-5.6,21.2),24,6),'EggShop':words('FUSION LAB','5 PETS = 1 GOLDEN',(0,-5.6,21.2),24,6,'#7dffb0'),'UpgradeShop':words('UPGRADES','POWER - LUCK - SPEED',(0,-5.6,21.2),24,6,'#4fe3ff'),'Altar':words('REBIRTH','+50% COINS FOREVER',(0,-13,10.4),19,4.4,'#ff9be0'),'Portal':words('TELEPORT',None,(0,-1,20.6),15,3.6,'#4fe3ff'),'Board':words('TOP PLAYERS',None,(0,-.6,19),22,3.6),'Wheel':words('LUCKY WHEEL','FREE SPIN EVERY DAY',(0,1,26),22,4.4),
+'GateMeadow':_g('STUD MEADOW','#c7ff2e'),'GateBeach':_g('PASTA BEACH','#ffd23a'),'GateArcade':_g('BRAIN ARCADE','#ff9be0'),'GateLava':_g('LAVA KITCHEN','#ff9a4a')})
 if __name__=='__main__':
     n=0
     for k,f in PROPS.items(): m=f(); t=sum(len(T) for l in m.L.values() for T,_ in l); n+=t; print(k,t,end=' | ')

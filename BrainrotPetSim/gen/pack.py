@@ -23,7 +23,7 @@ def neon(T,c):
     c=np.asarray(c); u=c/(c.max(1,keepdims=True)+1e-6); left=np.arange(len(T)); out=[]
     while len(left): k=np.abs(u[left]-u[left[0]]).max(1)<.22; q=left[k]; out.append(('Neon',T[q],np.broadcast_to(c[q].max(0),(len(q),3)))); left=left[~k]
     return out
-def save(path,layers,limit=190000):
+def save(path,layers,limit=198000):
     s,t=enc(layers); os.makedirs(os.path.dirname(f'{OUT}/{path}'),exist_ok=True); assert len(s)<limit,(path,len(s)); open(f'{OUT}/{path}.txt','w').write(s); return len(s),t
 def fromM(L):
     out=[]

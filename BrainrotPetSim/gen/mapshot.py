@@ -38,9 +38,9 @@ FONT=bpy.data.fonts.load(os.path.abspath('fonts/FredokaOne-Regular.ttf')); TX={}
 def text(n):
     if n in TX: return TX[n]
     out=[]
-    for t,x,y,z,h,c in SIGNS.get(n,[]):
+    for t,x,y,z,h,c,_ in SIGNS.get(n,[]):
         for dy,off,col in((0,.012*h,c),(.06,.11*h,'#07070b')):
-            cu=bpy.data.curves.new('t','FONT'); cu.body=t; cu.font=FONT; cu.size=h*1.55; cu.align_x='CENTER'; cu.align_y='CENTER'; cu.offset=off; o=bpy.data.objects.new('t',cu); bpy.context.scene.collection.objects.link(o); me=bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o); m_=bpy.data.materials.new('txt'); m_.use_nodes=True; nt=m_.node_tree; b=next(k for k in nt.nodes if k.type=='BSDF_PRINCIPLED'); b.inputs['Base Color'].default_value=(0,0,0,1); b.inputs['Specular IOR Level'].default_value=0; b.inputs['Emission Color'].default_value=(*hexc(col),1); b.inputs['Emission Strength'].default_value=1; me.materials.clear(); me.materials.append(m_); me.name='Text_Body'
+            cu=bpy.data.curves.new('t','FONT'); cu.body=t; cu.font=FONT; cu.size=h; cu.align_x='CENTER'; cu.align_y='CENTER'; cu.offset=off; o=bpy.data.objects.new('t',cu); bpy.context.scene.collection.objects.link(o); me=bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o); m_=bpy.data.materials.new('txt'); m_.use_nodes=True; nt=m_.node_tree; b=next(k for k in nt.nodes if k.type=='BSDF_PRINCIPLED'); b.inputs['Base Color'].default_value=(0,0,0,1); b.inputs['Specular IOR Level'].default_value=0; b.inputs['Emission Color'].default_value=(*hexc(col),1); b.inputs['Emission Strength'].default_value=1; me.materials.clear(); me.materials.append(m_); me.name='Text_Body'
             from mathutils import Matrix; me.transform(Matrix.Translation((x,y-.1+dy,z))@Matrix.Rotation(math.pi/2,4,'X')); out.append(me)
     TX[n]=out; return out
 for n,x,y,z,a,s in PR: n in SIGNS and add(text(n),(x,y,z),a,s)

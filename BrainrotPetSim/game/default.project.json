@@ -1,0 +1,19 @@
+{
+  "name": "BrainrotPetSimulator",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Data": { "$path": "data" },
+      "Assets": { "$path": "assets" }
+    },
+    "ServerScriptService": { "Game": { "$className": "Folder", "Shared": { "$path": "src/shared" }, "Server": { "$path": "src/server" } } },
+    "StarterPlayer": {
+      "$properties": { "CameraMaxZoomDistance": 60, "CharacterWalkSpeed": 26 },
+      "StarterPlayerScripts": { "Game": { "$className": "Folder", "Shared": { "$path": "src/shared" }, "Client": { "$path": "src/client" } } }
+    },
+    "Players": { "$properties": { "CharacterAutoLoads": false } },
+    "Workspace": { "$properties": { "FallenPartsDestroyHeight": -4000, "StreamingEnabled": false, "Gravity": 196.2 } },
+    "Lighting": { "$properties": { "Technology": "ShadowMap", "GlobalShadows": true, "Ambient": [0.59, 0.63, 0.72], "OutdoorAmbient": [0.62, 0.66, 0.74], "EnvironmentDiffuseScale": 0.4, "EnvironmentSpecularScale": 0.2 } },
+    "SoundService": { "$properties": { "RespectFilteringEnabled": true } }
+  }
+}

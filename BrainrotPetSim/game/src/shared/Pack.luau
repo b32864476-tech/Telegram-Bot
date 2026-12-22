@@ -53,7 +53,7 @@ end
 export type Shape = { v: { Vector3 }, n: { Vector3 }, uv: { Vector2 }, c: { Color3 }, fv: { { number } }, fn: { { number } }, fu: { { number } }, fc: { { number } }, center: Vector3, size: Vector3 }
 -- several layers -> one mesh centred on its box, ready for EditableMesh. plain layers get no studs, smooth ones get soft shading
 function M.shape(layers: { Layer }, stud: number): Shape
-	local lo, hi = Vector3.one * math.huge, Vector3.one * -math.huge
+	local lo, hi = Vector3.one * 1e6, Vector3.one * -1e6
 	for _, L in layers do lo, hi = lo:Min(L.lo), hi:Max(L.lo + L.size) end
 	local center = (lo + hi) / 2
 	local S: Shape = { v = {}, n = {}, uv = { Vector2.new(0.02, 0.02) }, c = {}, fv = {}, fn = {}, fu = {}, fc = {}, center = center, size = hi - lo }

@@ -43,8 +43,8 @@ local function build(shape: any, collide: Enum.CollisionFidelity): MeshPart
 	local em = AssetService:CreateEditableMesh()
 	assert(em, "editable mesh budget is used up")
 	local A = Enum.MeshAttribute
-	local alphas = table.create(#shape.c, 1)
-	local v, n, u, c = em:BatchAdd(A.Vertex, shape.v), em:BatchAdd(A.Normal, shape.n), em:BatchAdd(A.UV, shape.uv), (em :: any):BatchAdd(A.Color, shape.c, alphas)
+	local v, n, u, c = em:BatchAdd(A.Vertex, shape.v), em:BatchAdd(A.Normal, shape.n), em:BatchAdd(A.UV, shape.uv), {}
+	for i, col in shape.c do c[i] = em:AddColor(col, 1) end
 	local function ids(list: { { number } }, map: any): any
 		local out = table.create(#list)
 		for i, t in list do out[i] = { map[t[1]], map[t[2]], map[t[3]] } end
@@ -74,7 +74,8 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 		table.insert(busy[key], coroutine.running())
 		return coroutine.yield()
 	end
-	local src = Assets:FindFirstChild(folder) and Assets[folder]:FindFirstChild(name)
+	local dir = Assets:FindFirstChild(folder)
+	local src = dir and dir:FindFirstChild(name)
 	if not src then return nil end
 	busy[key] = {}
 	local head, layers = Pack.read((src :: StringValue).Value, function(s) return Http:JSONDecode(s) end)
@@ -90,7 +91,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 		table.insert(by[id].layers, L)
 	end
 	local model: Model = { items = {}, rig = head.r, kind = head.k, size = Vector3.one, center = Vector3.zero }
-	local lo, hi = Vector3.one * math.huge, Vector3.one * -math.huge
+	local lo: Vector3, hi: Vector3 = Vector3.one * 1e6, Vector3.one * -1e6
 	for _, g in groups do
 		local shape = Pack.shape(g.layers, if folder == "Pets" or folder == "Icons" or folder == "Eggs" then Pack.STUD elseif folder == "Ground" then 4 else 2)
 		lo, hi = lo:Min(shape.center - shape.size / 2), hi:Max(shape.center + shape.size / 2)

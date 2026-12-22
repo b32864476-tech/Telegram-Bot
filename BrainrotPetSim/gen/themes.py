@@ -60,7 +60,7 @@ def main(n):
         P.append([kinds.index(m)+1,*r,round(s[0],3),round(s[2],3),round(s[1],3)])
     ry=lambda a:(a if (mx,my)==(1,1) else -a if mx<0<my else 180-a if my<0<mx else a+180)%360; pt=lambda x,y,z:[round(float(v),2) for v in(x*mx,z,-y*my)]
     order={'Meadow':1,'Beach':2,'Arcade':3,'Lava':4}
-    J=dict(id=n,sea=sea,seaY=float(w.SEA),seaColor=(wc or WAT)[0],kinds=kinds,props=P,br=Br,fx=[[k,*pt(x,y,z)] for k,x,y,z in w.BUBBLES],eggs=[[order[z],*pt(x,y,q),ry(a)] for z,x,y,q,a in w.EGGS],show=[[1+i//3,1+i%3*2,*pt(x,y,q),ry(a)] for i,(_,x,y,q,a) in enumerate(w.SHOW)],pens=[pt(x,y,z) for x,y,z,a in w.PENS],spawn=pt(0,-43*1.7,w.LAND*1.0+4),lava=[[round(float(h),2),*[round(float(v),1) for v in(p.centroid.x*mx,-p.centroid.y*my,math.sqrt(p.area/math.pi)*.86)]] for p,h in w.LAVA],signs={k:[dict(t=t,p=[x,z,-y],h=h,c=c) for t,x,y,z,h,c in L] for k,L in props.SIGNS.items()})
+    J=dict(id=n,sea=sea,seaY=float(w.SEA),seaColor=(wc or WAT)[0],kinds=kinds,props=P,br=Br,fx=[[k,*pt(x,y,z)] for k,x,y,z in w.BUBBLES],eggs=[[order[z],*pt(x,y,q),ry(a)] for z,x,y,q,a in w.EGGS],show=[[1+i//3,1+i%3*2,*pt(x,y,q),ry(a)] for i,(_,x,y,q,a) in enumerate(w.SHOW)],pens=[pt(x,y,z) for x,y,z,a in w.PENS],spawn=pt(0,-43*1.7,w.LAND*1.0+4),lava=[[round(float(h),2),*[round(float(v),1) for v in(p.centroid.x*mx,-p.centroid.y*my,math.sqrt(p.area/math.pi)*.86)]] for p,h in w.LAVA],signs={k:[dict(t=t,p=[x,z,-y],h=h,c=c,w=q) for t,x,y,z,h,c,q in L] for k,L in props.SIGNS.items()})
     for k in order: # arrival point of a zone = in front of its egg
         z,x,y,q,a=next(e for e in w.EGGS if e[0]==k); d=34; J.setdefault('zones',[]).append(pt(x+S(a)*d,y-C(a)*d,q-9+4))
     fl=[]

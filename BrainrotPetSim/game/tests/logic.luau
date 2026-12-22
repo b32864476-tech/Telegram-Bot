@@ -1,0 +1,145 @@
+-- lune run tests/logic : every server action, save repair, balance of all 20 zones
+local process = require("@lune/process")
+local E = require("./env")
+local L, Config, Core = E.load("src/shared/Logic"), E.load("src/shared/Config"), E.load("src/server/Core")
+L.init(E.data)
+local fails, n = 0, 0
+local function ok(name: string, v: any)
+	n += 1
+	if not v then fails += 1; print("FAIL", name) end
+end
+local now, id, rnd = 2e9, 0, 0.3
+local bought = {}
+local toy = {}
+local function env(session: number?): any
+	return { now = now, session = session or 0, random = function() return rnd end, uid = function() id += 1; return "p" .. id end, near = function() return true end, buy = function(k, i) table.insert(bought, k .. i) end, toy = toy }
+end
+local s = L.new(now)
+local function act(name, ...) return Core.act(env(), s, name, ...) end
+-- garbage from an exploiter must never throw or give anything
+local junk = { false, true, -1, 0, 0 / 0, math.huge, 1.5, "x", "", {}, 99 }
+for _, name in Core.names do
+	for _, a in junk do
+		for _, b in junk do
+			local c, g = s.coins, s.gems
+			local good, err = pcall(Core.act, env(), s, name, a, b)
+			ok("junk " .. name .. " " .. tostring(err), good)
+			if name ~= "Spin" and name ~= "Daily" and name ~= "Gift" and name ~= "Tutorial" then ok("junk pays " .. name, s.coins <= c and s.gems <= g) end
+		end
+	end
+end
+ok("unknown", not (Core.act(env(), s, "Nope")))
+s = L.new(now)
+toy = {}
+ok("no money", not (act("Hatch", "W1E1", 1)))
+s.coins = 1000
+local good, _, out = act("Hatch", "W1E1", 1)
+ok("hatch", good and #out == 1 and out[1].new and s.coins == 900 and #s.pets == 1 and s.pets[1].eq)
+ok("triple needs pass", not (act("Hatch", "W1E1", 3)))
+s.passes.Triple = true
+ok("triple", (act("Hatch", "W1E1", 3)) and #s.pets == 4 and s.coins == 600)
+ok("limit", #L.team(s) == Config.StartSlots)
+ok("equip over limit", not (act("Equip", s.pets[4].uid)))
+ok("unequip", (act("Equip", s.pets[1].uid)) and (act("Equip", s.pets[4].uid)))
+ok("locked zone egg", not (act("Hatch", "W1E2", 1)))
+ok("lock", (act("Lock", s.pets[1].uid)) and not (act("Delete", s.pets[1].uid)))
+ok("delete", (act("Delete", s.pets[2].uid)) and #s.pets == 3)
+for _ = 1, 5 do L.give(s, "CapybarelloTosterino", "f" .. id, 1); id += 1 end
+s.pets[1].lock = nil
+ok("fuse", (act("Fuse", "CapybarelloTosterino", 1)))
+ok("fuse again", not (act("Fuse", "CapybarelloTosterino", 2)))
+s.gems = 1e6
+s.coins = 1e30
+for _, u in Config.Upgrades do
+	local k = 0
+	while (act("Upgrade", u.id)) do k += 1 end
+	ok("upgrade " .. u.id, k == u.max)
+end
+ok("slots", L.slots(s) == 8)
+for _, b in Config.Boosts do ok("boost", (act("Boost", b.id)) and s.boosts[b.id] == now + b.time) end
+for _, c in { "RELEASE", " brainrot ", "lucky", "studs" } do ok("code " .. c, (act("Code", c)) and not (act("Code", c))) end
+for i, g in Config.Gifts do ok("gift early", not (act("Gift", i))); ok("gift", (Core.act(env(g.min * 60), s, "Gift", i))) end
+ok("daily", (act("Daily")) and not (act("Daily")))
+ok("spin", (act("Spin", false)) and not (act("Spin", false)) and (act("Spin", true)))
+for w = 1, 5 do
+	for z = 1, 4 do
+		if w > 1 and z == 1 then s.coins = E.data.worlds[w].price * 0.999; ok("world needs all coins", not (act("Unlock", w, z))) end
+		if w + z > 2 then s.coins = 1e40; ok("unlock " .. w .. z, (act("Unlock", w, z))) end
+		ok("travel " .. w .. z, (act("Travel", w, z)) and s.world == w)
+		for _, e in E.data.eggs do if e.world == w and e.zone == z then
+			local sum = 0
+			for _, luck in { 1, 2, 9 } do
+				local t = L.chances(e.id, luck)
+				sum = 0
+				for q, c in t do sum += c.chance; if q > 1 then ok("order " .. e.id .. " luck " .. luck, c.chance <= t[q - 1].chance + 1e-9) end end
+				ok("sum", math.abs(sum - 1) < 1e-9)
+			end
+			s.pets = {}
+			ok("egg " .. e.id, (act("Hatch", e.id, 1)))
+		end end
+	end
+end
+s.coins = 0
+ok("rebirth poor", not (act("Rebirth")))
+s.coins = L.rebirthCost(s.rebirths)
+local r = s.rebirths
+ok("rebirth", (act("Rebirth")) and s.rebirths == r + 1 and s.coins == 0)
+ok("toy", (act("Toy", "Trampoline", 1)) and not (act("Toy", "Trampoline", 1)))
+ok("pass soon", not (act("Pass", "Coins2")) and #bought == 0)
+ok("repair", #L.repair({ coins = "bad", pets = { { id = "Nope", tier = 1 }, { id = "GattinoCactusini", tier = 9 } } }, now).pets == 0)
+for _, v in { 0, 999, 1000, 1234, 99999, 1e6, 1.5e9, 1e33 } do ok("fmt", type(L.fmt(v)) == "string") end
+-- everybody has their own boost
+local seen = {}
+for _, p in E.data.pets do ok("boost of " .. p.id, not seen[p.boost.text]); seen[p.boost.text] = true end
+print(n, "checks,", fails, "failed")
+-- balance: a greedy player with auto farm on ordinary piles, no passes, no codes
+local st = L.new(now)
+rnd = 0
+local rng = 7
+local function rand() rng = (rng * 16807) % 2147483647; return rng / 2147483647 end
+local t, lines = 0, {}
+local w, z = 1, 1
+local piles = { { "Coins", 6 }, { "Crate", 3 }, { "PiggyBank", 1 } }
+local guard = 0
+while guard < 3000000 do
+	guard += 1
+	local pick = rand()
+	local kind = if pick < 0.6 then "Coins" elseif pick < 0.9 then "Crate" else "PiggyBank"
+	local zone = L.zone(w, z)
+	local hp = zone.hp * Config.Breakables[kind].hp
+	local dmg = L.damage(st, w, z, now)
+	t += math.ceil(hp / dmg) * Config.HitTime + 0.8
+	st.coins += L.reward(st, kind, w, z, now, false)
+	if rand() < Config.GemChance then st.gems += 1 end
+	if st.gems >= L.upgradeCost("power", L.level(st, "power")) then L.buyUpgrade(st, "power") end
+	if L.level(st, "slots") < 5 and st.coins > L.upgradeCost("slots", L.level(st, "slots")) * 2 then L.buyUpgrade(st, "slots") end
+	local e
+	for _, x in E.data.eggs do if x.world == w and x.zone == z then e = x end end
+	-- next zone first, eggs while saving
+	local nw, nz = if z < 4 then w else w + 1, if z < 4 then z + 1 else 1
+	if nw > 5 then break end
+	local need = L.zonePrice(nw, nz)
+	-- a rebirth is worth it while it is cheap compared with the next goal
+	if z == 4 and L.rebirthCost(st.rebirths) < need * 0.12 and st.coins < need then
+		if (L.rebirth(st)) then table.insert(lines, string.format("   rebirth %d at %.0f min", st.rebirths, t / 60)) continue end
+	elseif st.coins >= need and (L.unlock(st, nw, nz)) then
+		table.insert(lines, string.format("W%dZ%d %.0f min (rebirths %d)", nw, nz, t / 60, st.rebirths))
+		w, z = nw, nz
+	end
+	local low = math.huge
+	for _, p in L.team(st) do low = math.min(low, L.petPower(p)) end
+	local want = #L.team(st) < L.slots(st) or low < L.pet(e.pets[3].id).power
+	if want and st.coins >= e.price then
+		st.coins -= e.price
+		t += 3
+		id += 1
+		L.give(st, L.roll(e.id, L.boost(st, "luck", w, z, now), rand()), "b" .. id, 1)
+		L.best(st)
+		while #st.pets > 40 do -- keep the best
+			for i = #st.pets, 1, -1 do if not st.pets[i].eq then table.remove(st.pets, i) break end end
+		end
+	end
+end
+print("progress of a free player:")
+for _, l in lines do print("  " .. l) end
+if fails > 0 then process.exit(1) end

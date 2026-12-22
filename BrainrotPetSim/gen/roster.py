@@ -124,13 +124,13 @@ def build():
     for w,(name,tag,col,zones,txt) in enumerate(W,1):
         L=[l.split('|') for l in txt.strip().split('\n')]; assert len(L)==22,(name,len(L)); zs=[]
         for z,(zn,zc) in enumerate(zones,1):
-            egg=f'W{w}E{z}'; base=5*6.5**k; price=round(100*9**k,-1 if k==0 else 0); mult=1 if k==0 else (25 if z>1 else 400)
+            egg=f'W{w}E{z}'; base=5*6.5**k; price=round(100*9**k,-1 if k==0 else 0); mult={0:1,1:7,2:12,3:16}.get(k,25 if z>1 else 100)
             zs.append(dict(id=z,name=zn,color=zc,price=0 if k==0 else (price*mult if z>1 else 0),hp=10*7.5**k,reward=5*8.5**k)); ids=[]
             for i in range(5):
                 p=L[(z-1)*5+i]; ids.append((p[0],RAR[i][1])); pets.append(mk(p,w,z,RAR[i][0],base*MUL[i],i,len(pets)))
             eggs.append(dict(id=egg,name=f'{zn} Egg',world=w,zone=z,price=price,pets=[dict(id=a,chance=c) for a,c in ids],color=zc)); k+=1
         for j,p in enumerate(L[20:]): pets.append(mk(p,w,4,('Secret','Mythic')[j],5*6.5**(k-1)*(60,200)[j],5+j,len(pets)))
-        worlds.append(dict(id=w,name=name,tag=tag,color=col,zones=zs,price=0 if w==1 else 100*9**(k-4)*400,rebirths=(0,1,3,6,10)[w-1]))
+        worlds.append(dict(id=w,name=name,tag=tag,color=col,zones=zs,price=int((0,5e8,5e12,5e16,5e20)[w-1])))
     return dict(worlds=worlds,eggs=eggs,pets=pets,rarities=[r for r,_ in RAR]+['Secret','Mythic'])
 def mk(p,w,z,r,power,ri,n):
     zone=W[w-1][3][z-1][0]; kind=KIND[(n*7+w)%10]; scope=('everywhere',f'in {zone}',f'in {W[w-1][0]}')[0 if ri>=4 else 1 if ri<2 else 2]
