@@ -51,7 +51,7 @@ function M.read(text: string, json: (string) -> any): (any, { Layer })
 	return head, out
 end
 export type Shape = { v: { Vector3 }, n: { Vector3 }, uv: { Vector2 }, c: { Color3 }, fv: { { number } }, fn: { { number } }, fu: { { number } }, fc: { { number } }, center: Vector3, size: Vector3 }
--- several layers -> one mesh centred on its box, ready for EditableMesh. plain layers get no studs, smooth ones get soft shading
+-- several layers -> one mesh centred on its box, ready for EditableMesh. plain and smooth layers get no studs, smooth ones get soft shading
 function M.shape(layers: { Layer }, stud: number): Shape
 	local lo, hi = Vector3.one * 1e6, Vector3.one * -1e6
 	for _, L in layers do lo, hi = lo:Min(L.lo), hi:Max(L.lo + L.size) end
@@ -61,19 +61,30 @@ function M.shape(layers: { Layer }, stud: number): Shape
 		local base, cbase = #S.v, #S.c
 		for i, p in L.verts do S.v[base + i] = p - center end
 		for i, c in L.colors do S.c[cbase + i] = c end
-		local plain = L.name == "Plain" or L.name == "Outline" or L.name == "Neon" or L.name == "Line"
-		local soft: { Vector3 }? = nil
+		local plain = L.name == "Plain" or L.name == "Smooth" or L.name == "Outline" or L.name == "Neon" or L.name == "Line"
+		local soft: { number }? = nil
 		if L.name == "Smooth" then
-			soft = table.create(#L.verts, Vector3.zero)
+			-- soft shading that keeps real corners: a corner averages only the faces around it that lean less than 40 degrees
+			local faces: { Vector3 }, around: { { number } } = {}, {}
 			for t = 1, #L.tris, 3 do
 				local i, j, k = L.tris[t], L.tris[t + 1], L.tris[t + 2]
-				local n = (L.verts[j] - L.verts[i]):Cross(L.verts[k] - L.verts[i])
-				local s = soft :: { Vector3 }
-				s[i] += n; s[j] += n; s[k] += n
+				table.insert(faces, (L.verts[j] - L.verts[i]):Cross(L.verts[k] - L.verts[i]))
+				for q = t, t + 2 do
+					local v = L.tris[q]
+					around[v] = around[v] or {}
+					table.insert(around[v], #faces)
+				end
 			end
-			for i, n in soft :: { Vector3 } do
-				table.insert(S.n, if n.Magnitude > 1e-9 then n.Unit else Vector3.yAxis);
-				(soft :: any)[i] = #S.n
+			soft = table.create(#L.tris, 1)
+			for q, v in L.tris do
+				local own = faces[(q + 2) // 3]
+				local sum = own
+				for _, f in around[v] do
+					local n = faces[f]
+					if n ~= own and n:Dot(own) > 0.76 * n.Magnitude * own.Magnitude then sum += n end
+				end
+				table.insert(S.n, if sum.Magnitude > 1e-9 then sum.Unit else Vector3.yAxis);
+				(soft :: any)[q] = #S.n
 			end
 		end
 		local seen: { [number]: number } = {}
@@ -85,7 +96,7 @@ function M.shape(layers: { Layer }, stud: number): Shape
 			table.insert(S.fv, { base + i, base + j, base + k })
 			if soft then
 				local s = soft :: any
-				table.insert(S.fn, { s[i], s[j], s[k] })
+				table.insert(S.fn, { s[t], s[t + 1], s[t + 2] })
 			else
 				local key = string.format("%.2f,%.2f,%.2f", n.X, n.Y, n.Z)
 				local id = flat[key]

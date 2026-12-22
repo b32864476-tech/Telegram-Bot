@@ -48,6 +48,10 @@ function Kit.pad(x: number, y: number?): any
 end
 
 -- outlined cartoon text
+-- font size at which one line surely fits into the width
+function Kit.fit(t: string, size: number, width: number): number
+	return math.max(math.min(size, math.floor(width / (#t * 0.54 + 0.5))), 9)
+end
 function Kit.text(text: string, size: number, props: Props?): any
 	local p: Props = { Text = text, TextSize = size, Font = T.Font, TextColor3 = T.Text, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, size + 6), TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center }
 	local outline = math.clamp(size / 9, 1.4, 4)
@@ -63,7 +67,7 @@ end
 
 -- 3D picture: coin, gem, potion, egg_W1E1, pet_<Id> ...
 function Kit.icon(name: string, props: Props?): any
-	local v = new("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Ambient = Color3.fromRGB(190, 200, 230), LightColor = Color3.fromRGB(255, 244, 225), LightDirection = Vector3.new(-1, -1.4, -1) })
+	local v = new("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Ambient = Color3.fromRGB(176, 180, 196), LightColor = Color3.fromRGB(150, 146, 138), LightDirection = Vector3.new(0.7, -1.5, 1.2) })
 	for k, x in props or {} do
 		v[k] = x
 	end
@@ -98,18 +102,17 @@ function Kit.button(text: string, color: Color3, props: Props?, click: (() -> ()
 		if k == "TextSize" then size = v elseif k == "Icon" then icon = v else p[k] = v end
 	end
 	local b = Kit.block(color, p, {
-		new("Frame", { Name = "Lip", BackgroundColor3 = Kit.shade(color, 0.72), Size = UDim2.new(1, 0, 0, 16), Position = UDim2.new(0, 0, 1, -16), ZIndex = 1 }, { Kit.corner(p.Radius) }),
-		new("Frame", { Name = "Face", BackgroundColor3 = color, Size = UDim2.new(1, 0, 1, -5), ZIndex = 1 }, { Kit.corner(p.Radius) }),
+		new("Frame", { Name = "Face", BackgroundColor3 = color, Size = UDim2.fromScale(1, 1), ZIndex = 1 }, { Kit.corner(p.Radius) }),
 		new("Frame", { Name = "Shine", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.8, Size = UDim2.new(1, -14, 0, 5), Position = UDim2.fromOffset(7, 5), ZIndex = 2 }, { Kit.corner(4) }),
 	})
 	if icon then
-		new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -5), ZIndex = 3, Parent = b }, {
+		new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = b }, {
 			new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }),
-			Kit.icon(icon, { Size = UDim2.fromOffset(size + 8, size + 8), LayoutOrder = 1, ZIndex = 3 }),
+			Kit.icon(icon, { Size = UDim2.fromOffset(size + 14, size + 14), LayoutOrder = 1, ZIndex = 3 }),
 			Kit.text(text, size, { Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, ZIndex = 3 }),
 		})
 	else
-		Kit.text(text, size, { Size = UDim2.new(1, 0, 1, -5), ZIndex = 3, Parent = b })
+		Kit.text(text, size, { Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = b })
 	end
 	if click and Kit.press then
 		Kit.press(b)
@@ -156,8 +159,8 @@ function Kit.window(title: string, icon: string, color: Color3, w: number, h: nu
 	new("Frame", { BackgroundColor3 = color, Size = UDim2.new(1, 0, 0, 24), Position = UDim2.new(0, 0, 1, -24), Parent = head })
 	Kit.studs(color, w - 40, 60).Parent = head
 	new("Frame", { BackgroundColor3 = T.Ink, Size = UDim2.new(1, 0, 0, 5), Position = UDim2.new(0, 0, 1, -2), Parent = head })
-	Kit.icon(icon, { Size = UDim2.fromOffset(92, 92), Position = UDim2.fromOffset(-14, -24), ZIndex = 3, Parent = head })
-	Kit.text(title, 38, { Size = UDim2.new(1, -170, 1, 0), Position = UDim2.fromOffset(88, 0), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3, Parent = head })
+	Kit.icon(icon, { Size = UDim2.fromOffset(56, 56), Position = UDim2.new(0, 14, 0.5, -29), ZIndex = 3, Parent = head })
+	Kit.text(title, 38, { Size = UDim2.new(1, -170, 1, 0), Position = UDim2.fromOffset(82, -1), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3, Parent = head })
 	local close = Kit.button("X", T.Red, { Name = "Close", Size = UDim2.fromOffset(52, 52), Position = UDim2.new(1, -40, 0, -14), TextSize = 28, Radius = 16, Stroke = 4, ZIndex = 4, Parent = root })
 	local body = new("Frame", { Name = "Body", BackgroundTransparency = 1, Size = UDim2.new(1, -32, 1, -92), Position = UDim2.fromOffset(16, 82), Parent = root })
 	return { root = root, body = body, close = close }

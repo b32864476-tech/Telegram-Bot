@@ -17,8 +17,8 @@ function Hud.build(ctx: any): any
 	local menu = new("Frame", { Name = "Menu", BackgroundTransparency = 1, Size = px(196, 430), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 26), Parent = root }, { Kit.grid(92, 98, 10) })
 	for i, m in Hud.Menu do
 		local b = block(m[3], { Class = "TextButton", Text = "", AutoButtonColor = false, Name = m[4], LayoutOrder = i, Radius = 18, Stroke = 4, Parent = menu }, {
-			new("Frame", { BackgroundColor3 = Kit.shade(m[3], 0.72), Size = UDim2.new(1, 0, 0, 34), Position = UDim2.new(0, 0, 1, -34) }, { Kit.corner(18) }), new("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.8, Size = UDim2.new(1, -20, 0, 6), Position = px(10, 6) }, { Kit.corner(4) }),
-			icon(m[2], { Size = px(74, 70), Position = px(9, 1), ZIndex = 2 }), text(m[1], 19, { Size = UDim2.new(1, 0, 0, 26), Position = UDim2.new(0, 0, 1, -29), ZIndex = 3 }),
+			new("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.8, Size = UDim2.new(1, -20, 0, 6), Position = px(10, 6) }, { Kit.corner(4) }),
+			icon(m[2], { Size = px(74, 70), Position = px(9, 1), ZIndex = 2 }), text(m[1], 19, { Size = UDim2.new(1, 0, 0, 26), Position = UDim2.new(0, 0, 1, -30), ZIndex = 3 }),
 		})
 		if Kit.press then Kit.press(b); b.Activated:Connect(function() ctx.open(m[4]) end) end
 	end
@@ -39,9 +39,9 @@ function Hud.build(ctx: any): any
 	h.team = team
 	Hud.team(h, ctx)
 	-- right side
-	local right = new("Frame", { Name = "Right", BackgroundTransparency = 1, Size = px(170, 400), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Parent = root }, { Kit.list(12, false, Enum.HorizontalAlignment.Right) })
+	local right = new("Frame", { Name = "Right", BackgroundTransparency = 1, Size = px(170, 420), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Parent = root }, { Kit.list(12, false, Enum.HorizontalAlignment.Right) })
 	h.auto = Kit.button(if s.settings.auto then "Auto: On" else "Auto Farm", if s.settings.auto then T.Green else T.Grey, { Size = px(166, 58), LayoutOrder = 1, Icon = "Sword", TextSize = 21, Parent = right }, function() ctx.act("Setting", "auto", not ctx.s.settings.auto) end)
-	Kit.button("Top", T.Yellow, { Size = px(166, 54), LayoutOrder = 2, Icon = "Trophy", TextSize = 21, Parent = right }, function() ctx.open("Leaderboards") end)
+	Kit.button("Top", T.Blue, { Size = px(166, 54), LayoutOrder = 2, Icon = "Trophy", TextSize = 21, Parent = right }, function() ctx.open("Leaderboards") end)
 	Kit.button("Wheel", T.Purple, { Size = px(166, 54), LayoutOrder = 3, Icon = "Wheel", TextSize = 21, Parent = right }, function() ctx.open("Wheel") end)
 	h.boosts = new("Frame", { BackgroundTransparency = 1, Size = px(166, 200), LayoutOrder = 4, Parent = right }, { Kit.list(6, false, Enum.HorizontalAlignment.Right) })
 	Hud.boosts(h, ctx)

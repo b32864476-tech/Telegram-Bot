@@ -26,7 +26,7 @@ def Heart(): return one((PG(heart(1.5),.42,.34),'#ff3f6a'),(E((-.72,.72,-.36),(.
 @ico
 def Coin(): return one((CY((0,0,0),1.5,.26,.12,FR),Go2),(CY((0,0,-.1),1.2,.26,.08,FR),Go3),(PG(star(.78,.36),.2,.05,c=(0,-.02,-.3)),Go2))
 @ico
-def Rebirth(): return one((PG(star(1.62,.82),.36,.24),'#a95cff'),(PG(star(.86,.44),.2,.12,c=(0,0,-.3)),'#e2c2ff'))
+def Rebirth(): return one((PG(star(1.62,.82),.36,.24),'#8a45ff'),(PG(star(.86,.44),.2,.12,c=(0,0,-.3)),'#e2c2ff'))
 @ico
 def Bolt(): return one((PG([(.55,1.7),(-1.05,-.2),(-.1,-.2),(-.5,-1.7),(1.1,.38),(.14,.38)],.34,.13),Go))
 @ico
@@ -48,16 +48,16 @@ def Trophy(): return one((CY((0,.62,0),.72,.82,.12,None,1.08),Go),(CY((0,1.4,0),
 @ico
 def Gift(): return one((RB((0,-.45,0),(1.12,.95,1.0),.14),'#ee3b6a'),(RB((0,.55,0),(1.28,.3,1.16),.12),'#ff5c88'),(U(RB((0,-.42,0),(.24,.99,1.05),.05),RB((0,.56,0),(.26,.34,1.21),.06),RB((0,-.42,0),(1.17,.99,.24),.05),RB((0,.56,0),(1.33,.34,.26),.06)),Go3),(U(TO((.46,1.14,0),.34,.15,(74,0,38)),TO((-.46,1.14,0),.34,.15,(74,0,-38)),E((0,.95,0),(.24,.2,.24))),Go))
 @ico
-def Book(): return one((RB((0,0,0),(1.15,1.45,.34),.1),'#6a35e0'),(RB((.12,0,0),(1.12,1.32,.24),.04),Wh),(RB((-1.02,0,0),(.18,1.46,.38),.12),'#4a1fb0'),(PG(star(.62,.3),.1,.05,c=(.12,.3,-.36)),Go),(RB((.12,-.78,-.34),(.55,.1,.06),.04),Go))
+def Book(): return one((RB((0,0,0),(1.15,1.45,.34),.1),'#18b8a6'),(RB((.12,0,0),(1.12,1.32,.24),.04),Wh),(RB((-1.02,0,0),(.18,1.46,.38),.12),'#0d8577'),(PG(star(.62,.3),.1,.05,c=(.12,.3,-.36)),Go),(RB((.12,-.78,-.34),(.55,.1,.06),.04),Go))
 @ico
 def Ticket():
-    k=lambda p:np.stack([p[:,0]*C(12)+p[:,1]*S(12),-p[:,0]*S(12)+p[:,1]*C(12),p[:,2]],1); b=PG([(-1.55,-.9),(1.55,-.9),(1.55,.9),(-1.55,.9)],.18,.12); cut=U(CY((-1.6,0,0),.34,.6,.02,FR),CY((1.6,0,0),.34,.6,.02,FR)); return one((lambda p:np.maximum(b(k(p)),-cut(k(p))),Go),(lambda p:PG([(-1.02,-.58),(1.02,-.58),(1.02,.58),(-1.02,.58)],.22,.06)(k(p)),Go3),(lambda p:PG(star(.5,.24),.3,.04)(k(p)),'#e0642a'))
+    k=lambda p:np.stack([p[:,0]*C(12)+p[:,1]*S(12),-p[:,0]*S(12)+p[:,1]*C(12),p[:,2]],1); b=PG([(-1.55,-.9),(1.55,-.9),(1.55,.9),(-1.55,.9)],.18,.12); cut=U(CY((-1.6,0,0),.34,.6,.02,FR),CY((1.6,0,0),.34,.6,.02,FR)); return one((lambda p:np.maximum(b(k(p)),-cut(k(p))),'#ff3f5e'),(lambda p:PG([(-1.02,-.58),(1.02,-.58),(1.02,.58),(-1.02,.58)],.22,.06)(k(p)),'#fff3d0'),(lambda p:PG(star(.5,.24),.3,.04)(k(p)),Go))
 @ico
-def Globe(): return one((E((0,.22,0),(1.12,1.12,1.12)),'#2f9bf0'),(U(E((-.45,.62,-.78),(.42,.36,.36)),E((.4,.0,-.9),(.36,.46,.3)),E((-.35,-.32,-.86),(.24,.2,.24)),E((.62,.85,-.45),(.26,.2,.3))),'#3fbf52'),(TB([(S(t)*1.42,.22+C(t)*1.42,0) for t in range(-5,186,16)],.11),Go),(U(CY((0,-1.4,0),.16,.24,.03),CY((0,-1.6,0),.75,.14,.08)),Go2))
+def Globe(): return one((E((0,.22,0),(1.12,1.12,1.12)),'#8fe6ff'),(U(E((-.45,.62,-.78),(.42,.36,.36)),E((.4,.0,-.9),(.36,.46,.3)),E((-.35,-.32,-.86),(.24,.2,.24)),E((.62,.85,-.45),(.26,.2,.3))),'#35b84a'),(TB([(S(t)*1.42,.22+C(t)*1.42,0) for t in range(-5,186,16)],.11),Go),(U(CY((0,-1.4,0),.16,.24,.03),CY((0,-1.6,0),.75,.14,.08)),Go2))
 @ico
-def Backpack(): return one((RB((0,-.15,0),(1.08,1.28,.6),.42),'#b5561f'),(TB([(-.36,1.0,0),(-.3,1.45,0),(.3,1.45,0),(.36,1.0,0)],.12),Br2),(RB((0,.5,-.18),(.98,.56,.54),.3),'#cf6a2a'),(RB((0,-.72,-.5),(.74,.46,.3),.18),'#cf6a2a'),(RB((0,-.02,-.72),(.2,.24,.1),.07),Go),(U(RB((-1.12,-.6,0),(.24,.5,.36),.14),RB((1.12,-.6,0),(.24,.5,.36),.14)),Br))
+def Backpack(): return one((RB((0,-.15,0),(1.08,1.28,.6),.42),'#2f7fe6'),(TB([(-.36,1.0,0),(-.3,1.45,0),(.3,1.45,0),(.36,1.0,0)],.12),'#1f5cb0'),(RB((0,.5,-.18),(.98,.56,.54),.3),'#4fa0ff'),(RB((0,-.72,-.5),(.74,.46,.3),.18),'#4fa0ff'),(RB((0,-.02,-.72),(.2,.24,.1),.07),Go),(U(RB((-1.12,-.6,0),(.24,.5,.36),.14),RB((1.12,-.6,0),(.24,.5,.36),.14)),'#2468c8'))
 @ico
-def Cart(): return one((PG([(-1.2,.55),(1.3,.55),(1.0,-.55),(-.92,-.55)],.62,.1),'#ee3b45'),(U(*[PG([(x-.09,.38),(x+.09,.38),(x*.88+.09,-.4),(x*.88-.09,-.4)],.66,.03) for x in(-.7,-.1,.5)]),Wh),(TB([(-1.15,.5,0),(-1.4,.95,0),(-1.75,1.0,0)],.12),St),(U(CY((-.62,-1.0,0),.3,.5,.06,FR),CY((.72,-1.0,0),.3,.5,.06,FR)),Dk),(TB([(-.9,-.62,0),(.95,-.62,0)],.1),St),(E((-.35,.8,0),(.46,.46,.46)),Go),(E((.5,.76,0),(.42,.42,.42)),'#3fbf52'))
+def Cart(): return one((PG([(-1.2,.55),(1.3,.55),(1.0,-.55),(-.92,-.55)],.62,.1),'#ffc21a'),(U(*[PG([(x-.09,.38),(x+.09,.38),(x*.88+.09,-.4),(x*.88-.09,-.4)],.66,.03) for x in(-.7,-.1,.5)]),Wh),(TB([(-1.15,.5,0),(-1.4,.95,0),(-1.75,1.0,0)],.12),St),(U(CY((-.62,-1.0,0),.3,.5,.06,FR),CY((.72,-1.0,0),.3,.5,.06,FR)),Dk),(TB([(-.9,-.62,0),(.95,-.62,0)],.1),St),(E((-.35,.8,0),(.46,.46,.46)),'#ff5ca0'),(E((.5,.76,0),(.42,.42,.42)),'#3fbf52'))
 @ico
 def Boot(): return one((U(RB((-.35,.5,0),(.52,.9,.5),.18),RB((.2,-.62,0),(1.08,.5,.54),.26)),'#2f8bea'),(RB((.2,-1.15,0),(1.16,.17,.6),.08),Wh),(RB((-.35,1.36,0),(.62,.2,.6),.12),Wh),(PG([(-.6,.5),(-1.0,.62),(-1.75,1.25),(-1.7,.75),(-1.55,.6),(-1.6,.25),(-1.35,.15),(-1.3,-.12),(-.6,-.1)],.12,.07,c=(0,0,-.3)),'#dfeaff'),(RB((.75,-.5,-.02),(.3,.1,.57),.05),'#7cc0ff'))
 @ico
@@ -93,14 +93,21 @@ def clean(Q):
     for t in ix.reshape(-1,3).tolist():
         try: len(set(t))==3 and bm.faces.new([vs[i] for i in t])
         except ValueError: pass
-    bmesh.ops.remove_doubles(bm,verts=bm.verts[:],dist=.05); bm.normal_update(); bmesh.ops.dissolve_limit(bm,angle_limit=math.radians(6),use_dissolve_boundaries=False,verts=bm.verts[:],edges=bm.edges[:]); bmesh.ops.triangulate(bm,faces=bm.faces[:],ngon_method='BEAUTY'); R=np.array([[x.co[:] for x in f.verts] for f in bm.faces],'f4'); bm.free(); return R
+    bmesh.ops.remove_doubles(bm,verts=bm.verts[:],dist=.05); bm.normal_update(); bmesh.ops.dissolve_limit(bm,angle_limit=math.radians(2),use_dissolve_boundaries=False,verts=bm.verts[:],edges=bm.edges[:]); bmesh.ops.triangulate(bm,faces=bm.faces[:],ngon_method='BEAUTY'); R=np.array([[x.co[:] for x in f.verts] for f in bm.faces],'f4'); bm.free(); return R
+def smin(D,k=.3):
+    """soft union: the shell of the outline has no folds where two parts meet, so no black lines inside the icon"""
+    a=D[0]
+    for b in D[1:]: h=np.maximum(k-np.abs(a-b),0)/k; a=np.minimum(a,b)-h*h*k*.25
+    return a
 def build(n):
     ps=I[n](); sc=[p for p in ps if isinstance(p,Sc)]; out=[]; raws=[p for p in ps if not isinstance(p,Sc)]
     for s in sc:
-        s.shade=0; s.vox=.036; s.field=lambda p,s=s:Sc.field(s,p-A(0,UP,0)); V,T,_=s.mesh(); V=V-A(0,UP,0); a=np.linalg.norm(np.cross(V[T[:,1]]-V[T[:,0]],V[T[:,2]]-V[T[:,0]]),axis=1).sum()/2; Q=low.decimate(V,T,int(np.clip(a*46,90,620)),False); Q=clean(Q if low.vol(Q)>0 else Q[:,::-1]); n_=np.cross(Q[:,1]-Q[:,0],Q[:,2]-Q[:,0]); n_/=np.linalg.norm(n_,axis=1,keepdims=True); out.append(('Smooth' if a>1.2 else 'Plain',Q,np.tile(low.hexc(s.g[0][2]),(len(Q),1))))
+        s.shade=0; s.vox=.036; s.field=lambda p,s=s:Sc.field(s,p-A(0,UP,0)); V,T,_=s.mesh(); V=V-A(0,UP,0); a=np.linalg.norm(np.cross(V[T[:,1]]-V[T[:,0]],V[T[:,2]]-V[T[:,0]]),axis=1).sum()/2; Q=low.decimate(V,T,int(np.clip(a*110,160,1500)),False); Q=clean(Q if low.vol(Q)>0 else Q[:,::-1]); n_=np.cross(Q[:,1]-Q[:,0],Q[:,2]-Q[:,0]); n_/=np.linalg.norm(n_,axis=1,keepdims=True); out.append(('Smooth' if a>1.2 else 'Plain',Q,np.tile(low.hexc(s.g[0][2]),(len(Q),1))))
     for r in raws: Q=np.array(r.V)[np.array(r.T)]; out.append(('Plain',Q,np.array(r.K)))
     if sc: 
-        u=Sc('glow',.05); u.g=[g for s in sc for g in s.g]; u.shade=0; f=[g[1] for g in u.g]; u.field=lambda p:np.minimum.reduce([q(p-A(0,UP,0)) for q in f])-.11; V,T,_=u.mesh(); V=V-A(0,UP,0); Q=low.decimate(V,T,2000,False); out.append(("Outline",Q if low.vol(Q)<0 else Q[:,::-1],np.zeros((len(Q),3))))
+        u=Sc('glow',.05); u.g=[g for s in sc for g in s.g]; u.shade=0; f=[g[1] for g in u.g]; u.field=lambda p:smin([q(p-A(0,UP,0)) for q in f])-.11; V,T,_=u.mesh(); V=V-A(0,UP,0); Q=low.decimate(V,T,2000,False); Q=Q if low.vol(Q)<0 else Q[:,::-1]
+        # triangles turned over by the decimation would show as black cracks on the front: keep only those that look inside
+        m=Q.mean(1); h=.02; F=lambda p:smin([q(p) for q in f]); g=np.stack([F((m+np.eye(3)[k]*h).astype('f4'))-F((m-np.eye(3)[k]*h).astype('f4')) for k in range(3)],1); w=np.cross(Q[:,1]-Q[:,0],Q[:,2]-Q[:,0]); ok=(w*g).sum(1)<-.25*np.linalg.norm(w,axis=1)*(np.linalg.norm(g,axis=1)+1e-9); Q=Q[ok]; out.append(("Outline",Q,np.zeros((len(Q),3))))
     for r in raws: Q=low.hull(np.array(r.V)[np.array(r.T)],.12); out.append(('Outline',Q,np.zeros((len(Q),3))))
     fl=lambda T:(T*A(1,1,-1))[:,::-1]; return [(k,fl(T),c) for k,T,c in out]   # front towards +Z like every packed model
 def rmesh(name,layers):

@@ -4,7 +4,7 @@ local AssetService, Http, RS = game:GetService("AssetService"), game:GetService(
 local Pack = require(script.Parent.Parent.Shared.Pack)
 local M = {}
 export type Item = { part: BasePart, offset: Vector3, limb: string?, neon: boolean }
-export type Model = { items: { Item }, rig: { any }?, kind: string?, size: Vector3, center: Vector3 }
+export type Model = { items: { Item }, rig: { any }?, kind: string?, size: Vector3, center: Vector3, view: Vector3?, depth: number?, span: number? }
 local Assets = RS:WaitForChild("Assets")
 local cache: { [string]: Model } = {}
 local busy: { [string]: { thread } } = {}
@@ -12,6 +12,7 @@ M.broken = nil :: string? -- reason why real meshes are not available
 M.built = 0
 
 -- one square stud with a soft shade, drawn once
+M.Yaw, M.Tilt = { Pets = math.rad(32), Eggs = 0.3, Icons = math.pi - 0.3 } :: { [string]: number }, 0.15
 local stud: any = nil
 local function studImage(): any
 	if stud ~= nil then return stud end
@@ -92,9 +93,19 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 	end
 	local model: Model = { items = {}, rig = head.r, kind = head.k, size = Vector3.one, center = Vector3.zero }
 	local lo: Vector3, hi: Vector3 = Vector3.one * 1e6, Vector3.one * -1e6
+	-- how the model fills a picture: the camera of the pictures looks from slightly above (see Kit.drawIcon)
+	local yaw = M.Yaw[folder]
+	local a, b = Vector3.one * 1e6, Vector3.one * -1e6
 	for _, g in groups do
 		local shape = Pack.shape(g.layers, if folder == "Pets" or folder == "Icons" or folder == "Eggs" then Pack.STUD elseif folder == "Ground" then 4 else 2)
 		lo, hi = lo:Min(shape.center - shape.size / 2), hi:Max(shape.center + shape.size / 2)
+		if yaw then
+			local turn, tilt = CFrame.Angles(0, yaw, 0), CFrame.Angles(-M.Tilt, 0, 0)
+			for _, v in shape.v do
+				local q = tilt * (turn * (v + shape.center))
+				a, b = a:Min(q), b:Max(q)
+			end
+		end
 		local part: BasePart
 		if not M.broken then
 			local ok, res = pcall(build, shape, if g.neon then Enum.CollisionFidelity.Box else collide or Enum.CollisionFidelity.Box)
@@ -123,6 +134,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 		table.insert(model.items, { part = part, offset = shape.center, limb = g.limb, neon = g.neon })
 	end
 	model.size, model.center = hi - lo, (lo + hi) / 2
+	if yaw then model.view, model.depth, model.span = CFrame.Angles(M.Tilt, 0, 0) * ((a + b) / 2), (b.Z - a.Z) / 2, math.max(b.X - a.X, b.Y - a.Y) / 2 end
 	cache[key] = model
 	M.built += 1
 	local w = busy[key]

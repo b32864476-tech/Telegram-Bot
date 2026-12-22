@@ -57,12 +57,13 @@ Kit.drawIcon = function(v: any, name: string)
 		local m = Mesh.get(if pet then "Pets" elseif egg then "Eggs" else "Icons", pet or egg or name)
 		if not m or not v.Parent then return end
 		local cam = Instance.new("Camera")
-		cam.FieldOfView = 24
-		local yaw = if pet then math.rad(32) elseif egg then 0.3 else math.pi - 0.38
-		local body = Mesh.place(m, CFrame.Angles(0, yaw, 0), Vector3.one, v)
-		local r = m.size.Magnitude / 2
-		local mid = CFrame.Angles(0, yaw, 0) * m.center
-		cam.CFrame = CFrame.lookAt(mid + Vector3.new(0, r * 0.75, -r * 4.5), mid)
+		cam.FieldOfView = 14
+		local folder = if pet then "Pets" elseif egg then "Eggs" else "Icons"
+		local body = Mesh.place(m, CFrame.Angles(0, Mesh.Yaw[folder], 0), Vector3.one, v)
+		-- every picture fills its square the same way
+		local mid = m.view or m.center
+		local away = (m.span or 1) * 1.05 / math.tan(math.rad(7)) + (m.depth or 1)
+		cam.CFrame = CFrame.lookAt(mid + CFrame.Angles(Mesh.Tilt, 0, 0) * Vector3.new(0, 0, -away), mid)
 		cam.Parent = v
 		v.CurrentCamera = cam
 		if v.ImageColor3 ~= Color3.new(1, 1, 1) then for _, p in body do p.Color = Color3.fromRGB(16, 18, 28); (p :: any).Material = Enum.Material.SmoothPlastic end end
@@ -518,7 +519,8 @@ function On.State(st: any, t: number, session: number)
 	if first then shown.coins, shown.gems = s.coins, s.gems end
 	if hud then
 		local on = s.settings.auto
-		hud.auto.Face.BackgroundColor3, hud.auto.Lip.BackgroundColor3 = if on then Theme.Green else Theme.Grey, Kit.shade(if on then Theme.Green else Theme.Grey, 0.72)
+		local col = if on then Theme.Green else Theme.Grey
+		hud.auto.BackgroundColor3, hud.auto.Face.BackgroundColor3 = col, col
 		for _, d in hud.auto:GetDescendants() do if d:IsA("TextLabel") then d.Text = if on then "Auto: On" else "Auto Farm" end end
 	end
 	refreshHud()
