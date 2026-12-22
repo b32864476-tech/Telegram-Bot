@@ -4,6 +4,7 @@ import numpy as np, bpy, low, pets3
 from kit import Sc
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+ALL=pets3.PETS[:3]+low.brain.PETS
 def nrm(P): n=np.cross(P[:,1]-P[:,0],P[:,2]-P[:,0]); return n/(np.linalg.norm(n,axis=1,keepdims=True)+1e-9)
 def area(P): return np.linalg.norm(np.cross(P[:,1]-P[:,0],P[:,2]-P[:,0]),axis=1)/2
 def run(name,fn):
@@ -11,7 +12,7 @@ def run(name,fn):
     for s in parts:
         if isinstance(s,low.Raw) and s.sh and not getattr(s,'free',0):
             for o,e,n,d,l,r in s.sh:
-                V=np.array(s.V[o:e]); hov+=f(V[:n]).max()>0; ax=V[:n].mean(0)+d*l*np.linspace(.55,1,6)[:,None]; clip+=(f(ax)<-.03).any()
+                V=np.array(s.V[o:e]); hov+=f(V[:n]).max()>0; ax=V[:n].mean(0)+d*l*np.linspace(.55,1,6)[:,None]; clip+=(f(ax)<-.03).all()
         if isinstance(s,Sc): inv+=low.vol(low.lowmesh(s)[0])<0
     vs=[(p,w) for s in parts if isinstance(s,low.Veins) for p,w in s.path]; cross=0
     for s in parts:
@@ -35,8 +36,16 @@ def run(name,fn):
                 h=T[j].find_nearest(Vector(q.tolist()),.012)
                 if h[0] is not None and m@N[j][h[2]]>.97: z+=ar   # same facing only: opposite faces are culled
             if z>.004: bad[f'{a}~{b}']=round(float(z),3)
+    col=lambda i:'%s:%s'%(type(L[i][0]).__name__,(lambda k:'#%02x%02x%02x'%tuple(int(255*max(0,v)**(1/2.2)) for v in np.asarray(k[0])[:3]))(L[i][0].K) if hasattr(L[i][0],'K') and len(L[i][0].K) else L[i][0].mat)
+    for i,(s,k,P,h) in enumerate(L):
+        if any(x.split('_')[0]==str(i) for z in bad for x in z.split('~')): print('     ',i,col(i),'at',P.reshape(-1,3).mean(0).round(2) if 0 else P.reshape(-1,3).min(0).round(1),P.reshape(-1,3).max(0).round(1))
+    for s in parts:
+        if isinstance(s,low.Raw) and s.sh and not getattr(s,'free',0):
+            for o,e,n,d,l,r in s.sh:
+                V=np.array(s.V[o:e]); h=f(V[:n]).max()
+                if h>0: print('      hovering',V[:n].mean(0).round(2),'by',round(float(h),3),'len',round(l,2))
     print(name,'| tris',root['tris'],'| hovering',int(hov),'| spikes swallowed',int(clip),'| inverted',int(inv),'| z-fight area',round(sum(bad.values()),3),dict(sorted(bad.items(),key=lambda x:-x[1])[:6]),flush=True)
 if __name__=='__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True); q=sys.argv[1:]
-    for n,fn in pets3.PETS:
+    for n,fn in ALL:
         if any(k in n for k in q): run(n,fn)

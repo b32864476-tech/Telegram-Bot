@@ -3,7 +3,7 @@ import bpy,sys,os,math,time
 import numpy as np
 from scipy.spatial import cKDTree
 from mathutils import Vector
-sys.path.insert(0,'.'); from kit import *; import kit, pets3
+sys.path.insert(0,'.'); from kit import *; import kit, pets3, brain
 kit.lids=pets3.lids=lambda sc,*a,**k: sc      # smooth sockets: angry look comes from the brow slabs
 S=lambda a:math.sin(math.radians(a)); C=lambda a:math.cos(math.radians(a))
 class Raw:
@@ -19,18 +19,38 @@ class Raw:
         b=o+(len(rings)-1)*n; k+=[(b+i,b+(i+1)%n,tip) for i in range(n)]; q0=p+d*l*.35; k=[t if np.cross(s.V[t[1]]-s.V[t[0]],s.V[t[2]]-s.V[t[0]])@((s.V[t[0]]+s.V[t[1]]+s.V[t[2]])/3-q0)>0 else (t[0],t[2],t[1]) for t in k]; s.T+=k; base=hexc(c); s.K+=[np.clip(base*((.38+.72*((i*7)%5)/4) if s.mat=='glow' and waist else (.72+.5*((i*7)%5)/4)),0,1) for i in range(len(k))]; return s
     def two(s,p,d,*a,**k): s.shard(p,d,*a,**k); return s.shard((-p[0],p[1],p[2]),(-d[0],d[1],d[2]),*a,**k)
 def solid(scs): return lambda p: np.minimum.reduce([q.field(np.asarray(p,'f4')) for q in scs])
+def drop(R,ids):
+    """remove whole shards by index"""
+    rng=[R.sh[k][:2] for k in ids]; keep=[i for i,t in enumerate(R.T) if not any(o<=t[0]<e for o,e in rng)]; R.T=[R.T[i] for i in keep]; R.K=[R.K[i] for i in keep]; R.sh=[h for k,h in enumerate(R.sh) if k not in ids]
 def plant(raws,scs):
-    """seat every spike/crystal: base ring ends up inside the body, never hovering"""
+    """seat every spike/crystal: base ring inside the body, tip outside; useless hidden ones are dropped"""
     f=solid(scs)
+    def seat(V,n,d,rr):
+        ring=V[:n]; st=np.arange(0,1.6,.03); dp=np.array([f(ring-d*t).max() for t in st]); ok=np.where(dp<-.03)[0]
+        if len(ok) and ok[0]<16: return V-d*st[ok[0]]
+        c=ring.mean(0)[None]; g=min(((abs(float(q.field(c.astype('f4'))[0])),q) for q in scs),key=lambda x:x[0])[1]; p,nn=surf(g,c); V=V+(p-c)[0]-nn[0]*.05
+        for _ in range(18):
+            if f(V[:n]).max()<-.02: break
+            V=V-nn[0]*.03
+        return V
     for R in raws:
         if getattr(R,'free',0) or isinstance(R,Veins) or hasattr(R,'ink'): continue
-        for (o,e,n,d,l,rr) in R.sh:
-            V=np.array(R.V[o:e]); ring=V[:n]; st=np.arange(0,1.6,.03)
-            dp=np.array([f(ring-d*t).max() for t in st]); ok=np.where(dp<-.03)[0]
-            if len(ok): mv=-d*st[ok[0]]
-            else:
-                c=ring.mean(0)[None]; g=min(((abs(float(q.field(c.astype('f4'))[0])),q) for q in scs),key=lambda x:x[0])[1]; p,nn=surf(g,c); mv=(p-c)[0]-nn[0]*(.05+rr*.6)
-            for i in range(o,e): R.V[i]=R.V[i]+mv
+        dead=[]
+        for q,(o,e,n,d,l,rr) in enumerate(R.sh):
+            V=seat(np.array(R.V[o:e],float),n,np.array(d,float),rr); hid=lambda V,d: (f(V[:n].mean(0)+d*l*np.linspace(.5,.95,5)[:,None])<-.02).all()
+            if hid(V,d):   # lies inside the body: tilt it towards the surface normal
+                c=V[:n].mean(0); g=min(((abs(float(k.field(c[None].astype('f4'))[0])),k) for k in scs),key=lambda x:x[0])[1]; p,nn=surf(g,[c]); d2=np.array(d)*.35+nn[0]; d2/=np.linalg.norm(d2); ax=np.cross(d,d2); sn=np.linalg.norm(ax); cs=float(np.dot(d,d2)); ax=ax/(sn+1e-9); W=V-c; V=W*cs+np.cross(ax,W)*sn+ax*(W@ax)[:,None]*(1-cs)+p[0]+nn[0]*.0; V=seat(V,n,d2,rr); R.sh[q]=(o,e,n,d2,l,rr)
+                if hid(V,d2): dead.append(q)
+            if q not in dead and f(V[:n]).max()>.03: dead.append(q)   # cannot be seated: never leave it in the air
+            for i in range(o,e): R.V[i]=V[i-o]
+        if dead: drop(R,dead)
+def clear_lines(raws,veins,scs):
+    """no lock or spike of the detail layer may stand on a neon line"""
+    f=solid(scs); vs=[(p,w) for v in veins if isinstance(v,Veins) for p,w in v.path]
+    for R in raws:
+        if type(R) is not Raw: continue
+        bad=[q for q,(o,e,n,d,l,rr) in enumerate(R.sh) for ax in [np.array(R.V[o:e])[:n].mean(0)+np.array(d)*l*np.linspace(0,.6,7)[:,None]] for out in [ax[f(ax)>-.02][:2]] if len(out) and any(np.linalg.norm(p[:,None]-out[None],axis=2).min()<w+rr*.8 for p,w in vs)]
+        if bad: drop(R,bad)
 def surf(sc,p,it=10):
     """pull points onto a sculpture's surface -> points, normals"""
     p=np.array(p,'f4'); e=.012
@@ -179,6 +199,9 @@ def recolor(sc,m):
     if not isinstance(sc,Sc): return
     sc.g=[(op,f,m.get(c,c),k) for op,f,c,k in sc.g]; sc.pt=[(f,m.get(c,c),a,b) for f,c,a,b in sc.pt]
 def pet(n,fn):
+    if n in brain.NEW:
+        _,g,brow,pos,face,size,tilt=brain.NEW[n]; EYE[n]=(pos,face,size,tilt); ps,ex=fn(g); import detail; ns,dx=detail.add(n,[q for q in ps if isinstance(q,Sc)],g); ps=ps+ns; ex=ex+dx; body=[q for q in ps if isinstance(q,Sc)]; solidp=[q for q in body if q.mat not in('glass','glow')]
+        plant(ex,solidp); clear_lines(dx,ex,solidp); ex=[x for x in ex if len(x.T)]; return body+[x for e in ps if isinstance(e,Eye) for x in geyes(e,g,brow,solidp,n)]+ex
     ps=fn(); out=[]
     nocut=lambda q: (setattr(q,'g',[g for g in q.g if g[0]>0]),setattr(q,'pt',[]))
     if n=='CapybarelloTosterino': nocut(ps[3]); bf=ps[2].g[0][1]; ps[2].pt=[(lambda p: bf(np.stack([p[:,0],p[:,1],np.full(len(p),.55,'f4')],1))+.13,ps[2].pt[0][1],.02,0)]; g=[g for i,g in enumerate(ps[0].g) if i!=2]; ps[0].g=[(o,RB((0,2.2,.54),(1.12,.5,.38),.12),c,k) if o<0 and abs(float(f(A(0,2.2,.6)[None])[0]))>.1 and float(f(A(0,2.2,-.42)[None])[0])>0 else (o,f,c,k) for o,f,c,k in g]; ps[4].g=ps[4].g[:1]
@@ -190,12 +213,15 @@ def pet(n,fn):
         elif n=='GattinoCactusini' and s is ps[3]: pass          # tiny spines -> real spikes
         elif s.mat=='matte' and s.vox==.02: pass                  # whiskers
         else: out.append(s)
-    ex=extras(n,ps); plant(ex,[q for q in ps if isinstance(q,Sc) and q.mat!='glass' and q in out]); return out+ex
+    import detail; ns,dx=detail.add(n,ps,CFG[n][0]); ps=ps+ns; out+=ns; ex=extras(n,ps)+dx; sp_=[q for q in ps if isinstance(q,Sc) and q.mat!='glass' and q in out]; plant(ex,sp_); clear_lines(dx,ex,sp_); ex=[x for x in ex if len(x.T)]; return out+ex
 TW,TH=256,256
+def sqstud(h,rd,shade):
+    """grey tile with one SQUARE stud drawn in it (flat, texture only)"""
+    y,x=np.mgrid[0:TH,0:TW]/TW; x=x-.5+.5/TW; y=y-.5+.5/TH; sm=lambda a,b,t:(lambda q:q*q*(3-2*q))(np.clip((t-a)/(b-a),0,1)); box=lambda x,y: np.sqrt(np.maximum(np.abs(x)-h+rd,0)**2+np.maximum(np.abs(y)-h+rd,0)**2)+np.minimum(np.maximum(np.abs(x),np.abs(y))-h+rd,0)-rd
+    d=box(x,y); v=np.full(x.shape,.74); v-=(1-sm(-.02,.09,box(x-.045,y+.06)))*shade; top=1-sm(-.008,.006,d); v=v*(1-top)+.86*top; rim=np.exp(-((d+.022)/.014)**2); side=np.where(np.abs(x)>np.abs(y),-np.sign(x)*.6,np.sign(y)*.9); return np.clip(v+rim*side*.17,0,1)
 def studtex():
     if 'StudTile' in bpy.data.images: return bpy.data.images['StudTile']
-    y,x=np.mgrid[0:TH,0:TW]/TW; x=x-.5+.5/TW; y=y-.5+.5/TH; r=np.sqrt(x*x+y*y); d=(x*-.6+y*.8)/(r+1e-6); sm=lambda a,b,t:(lambda q:q*q*(3-2*q))(np.clip((t-a)/(b-a),0,1))
-    v=np.full(r.shape,.74); sh=(1-sm(.30,.43,np.sqrt((x-.05)**2+(y+.07)**2))); v-=sh*.34; top=1-sm(.315,.33,r); v=v*(1-top)+.84*top; v+=np.exp(-((r-.30)/.02)**2)*d*.24; v=np.clip(v,0,1)
+    v=sqstud(.30,.055,.34)
     im=bpy.data.images.new('StudTile',TW,TH); im.colorspace_settings.name='Non-Color'; im.pixels=np.stack([v,v,v,np.ones_like(v)],-1).astype('f4').ravel().tolist(); im.filepath_raw=os.path.abspath('../out/StudTile.png'); im.file_format='PNG'; im.save(); im.pack(); return im
 R_=dict(skin=(.55,0),fur=(.65,0),gloss=(.42,0),matte=(.7,0),metal=(.35,.55),glass=(.05,0),glow=(.5,0))
 def material(kind):
@@ -211,6 +237,7 @@ def material(kind):
     return m
 STUD=.4
 vol=lambda P: float(np.einsum('ij,ij->i',P[:,0],np.cross(P[:,1],P[:,2])).sum()/6)
+GAME_SCALE=1.6   # pets in the game are 1.6x bigger than the sculpt
 LINE=.065   # black outline thickness, studs
 def lowbvh(s):
     if not hasattr(s,'_bv'): s._bv=bvh(lowmesh(s)[0])
@@ -262,7 +289,7 @@ def lowmesh_(s,density=1.0):
     if isinstance(s,Raw): return np.array(s.V,'f4')[np.array(s.T)],np.array(s.K,'f4')
     s.vox=max(s.vox*1.5,.04) if s.vox>.024 else .032; s.shade=0
     V,T,_=s.mesh(); a=np.linalg.norm(np.cross(V[T[:,1]]-V[T[:,0]],V[T[:,2]]-V[T[:,0]]),axis=1).sum()/2; s.sym=symmetric(s,V)
-    P=decimate(V,T,int(np.clip(a*(26 if s.mat!='glass' else 6)*density*(1+1.2/(a+.4)),36,900)),s.sym)
+    P=decimate(V,T,int(np.clip(a*(30 if s.mat!='glass' else 6)*density*(1+1.2/(a+.4)),36,1000)),s.sym)
     if vol(P)<0: P=P[:,::-1]                     # faces must look outwards: Roblox culls backfaces
     ad=[(f,c) for op,f,c,k in s.g if op>0]; cols=list(dict.fromkeys([c for _,c in ad]+[c for _,c,_,_ in s.pt])); base=list(dict.fromkeys(c for _,c in ad))
     grp={c:(lambda p,F=[f for f,k in ad if k==c]: np.minimum.reduce([f(p) for f in F])) for c in base}
@@ -367,22 +394,28 @@ def build(name,parts,col=None,density=1.0):
         P,c,uv=[np.concatenate([x[i] for x in L_]) for i in range(3)]; tri+=len(P); W=np.stack([P[:,:,0],-P[:,:,2],P[:,:,1]],-1).reshape(-1,3)
         me=bpy.data.meshes.new(name+k); me.from_pydata(W.tolist(),[],np.arange(len(W)).reshape(-1,3).tolist()); a=me.color_attributes.new('Col','FLOAT_COLOR','CORNER'); a.data.foreach_set('color',np.concatenate([np.repeat(c,3,0),np.ones((len(W),1))],1).astype('f4').ravel()); u=me.uv_layers.new(name='UV'); u.data.foreach_set('uv',uv.reshape(-1,2).astype('f4').ravel())
         me.materials.append(linemat() if k=='_Outline' else material({'_Neon':'glow','_Glass':'glass'}.get(k,'gloss'))); o=bpy.data.objects.new(name+k,me); o.parent=root; col.objects.link(o)
-    root['h']=H; root['tris']=tri; return root
+    root['h']=H; root['w']=max(float(np.ptp(P[:,:,0])) for _,P,_ in raw); root['tris']=tri; return root
+def floortex():
+    """tile for floors: one flat SQUARE stud drawn in the texture"""
+    if 'FloorTile' in bpy.data.images: return bpy.data.images['FloorTile']
+    v=sqstud(.32,.05,.32)
+    im=bpy.data.images.new('FloorTile',TW,TH); im.colorspace_settings.name='Non-Color'; im.pixels=np.stack([v,v,v,np.ones_like(v)],-1).astype('f4').ravel().tolist(); im.filepath_raw=os.path.abspath('../out/FloorTile.png'); im.file_format='PNG'; im.save(); im.pack(); return im
 def floor(col='#1c7a2b',tile=1.0,size=80):
     m=bpy.data.materials.new('floor'); m.use_nodes=True; nt=m.node_tree; b=next(k for k in nt.nodes if k.type=='BSDF_PRINCIPLED'); b.inputs['Roughness'].default_value=.9; b.inputs['Specular IOR Level'].default_value=0
-    t=nt.nodes.new('ShaderNodeTexImage'); t.image=studtex(); mx=nt.nodes.new('ShaderNodeMix'); mx.data_type='RGBA'; mx.blend_type='MULTIPLY'; mx.inputs[0].default_value=1; ci=[i for i in mx.inputs if i.type=='RGBA']; ci[0].default_value=(*hexc(col),1); nt.links.new(t.outputs[0],ci[1]); nt.links.new([o for o in mx.outputs if o.type=='RGBA'][0],b.inputs['Base Color'])
+    t=nt.nodes.new('ShaderNodeTexImage'); t.image=floortex(); mx=nt.nodes.new('ShaderNodeMix'); mx.data_type='RGBA'; mx.blend_type='MULTIPLY'; mx.inputs[0].default_value=1; ci=[i for i in mx.inputs if i.type=='RGBA']; ci[0].default_value=(*hexc(col),1); nt.links.new(t.outputs[0],ci[1]); nt.links.new([o for o in mx.outputs if o.type=='RGBA'][0],b.inputs['Base Color'])
     me=bpy.data.meshes.new('floor'); q=size; me.from_pydata([(-q,-q,0),(q,-q,0),(q,q,0),(-q,q,0)],[],[(0,1,2,3)]); u=me.uv_layers.new(name='UV'); u.data.foreach_set('uv',[c*q/tile for c in (-1,-1,1,-1,1,1,-1,1)]); me.materials.append(m); o=bpy.data.objects.new('floor',me); bpy.context.scene.collection.objects.link(o)
 def backdrop(top='#1d6fd8',low='#9fdcff',y=20):
     m=bpy.data.materials.new('sky'); m.use_nodes=True; nt=m.node_tree; nt.nodes.clear(); o=nt.nodes.new('ShaderNodeOutputMaterial'); e=nt.nodes.new('ShaderNodeEmission'); r=nt.nodes.new('ShaderNodeValToRGB'); t=nt.nodes.new('ShaderNodeTexCoord'); x=nt.nodes.new('ShaderNodeSeparateXYZ'); r.color_ramp.elements[0].color=(*hexc(low),1); r.color_ramp.elements[1].color=(*hexc(top),1); r.color_ramp.elements[1].position=.55
     nt.links.new(t.outputs['Generated'],x.inputs[0]); nt.links.new(x.outputs[2],r.inputs[0]); nt.links.new(r.outputs[0],e.inputs[0]); nt.links.new(e.outputs[0],o.inputs[0]); me=bpy.data.meshes.new('sky'); me.from_pydata([(-60,y,-1),(60,y,-1),(60,y,30),(-60,y,30)],[],[(0,1,2,3)]); me.materials.append(m); ob=bpy.data.objects.new('sky',me); ob.visible_shadow=False; ob.visible_diffuse=False; ob.visible_glossy=False; bpy.context.scene.collection.objects.link(ob)
+def bn(ob): import re; return re.sub(r"\.\d+$","",ob.data.name if ob.type=="MESH" else ob.name)
 def shoot(out,bloom=.9):
     """beauty render + cheap neon-only pass -> bloom (what Roblox does with Neon + BloomEffect)"""
     from PIL import Image; from scipy.ndimage import gaussian_filter as gf
     s=bpy.context.scene; out=os.path.abspath(out); s.view_settings.view_transform='Standard'; s.view_settings.look='None'; s.view_settings.exposure=-.35; s.render.resolution_percentage=int(os.environ.get('PCT',100)); s.render.filepath=out; bpy.ops.render.render(write_still=True)
     blk=bpy.data.materials.new('blk'); blk.use_nodes=True; nt=blk.node_tree; nt.nodes.clear(); o=nt.nodes.new('ShaderNodeOutputMaterial'); e=nt.nodes.new('ShaderNodeEmission'); e.inputs[0].default_value=(0,0,0,1); nt.links.new(e.outputs[0],o.inputs[0])
     for ob in bpy.data.objects:
-        if ob.type=='LIGHT' or ob.name.endswith('_Outline') or ob.name.endswith('_Glass'): ob.hide_render=True
-        elif ob.type=='MESH' and not ob.name.endswith('_Neon'): ob.data.materials.clear(); ob.data.materials.append(blk)
+        if ob.type=="LIGHT" or bn(ob).endswith(("_Outline","_Glass")): ob.hide_render=True
+        elif ob.type=="MESH" and not bn(ob).endswith("_Neon"): ob.data.materials.clear(); ob.data.materials.append(blk)
     s.world=None; s.cycles.samples=4; s.cycles.use_denoising=False; s.cycles.max_bounces=0; s.render.resolution_percentage//=2; s.view_settings.exposure=0; s.render.filepath=out+'_n.png'; bpy.ops.render.render(write_still=True)
     im=np.asarray(Image.open(out).convert('RGB'),'f4')/255; g=np.asarray(Image.open(out+'_n.png').convert('RGB').resize((im.shape[1],im.shape[0]),2),'f4')/255; os.remove(out+'_n.png'); k=im.shape[1]/1500
     b=sum(w*gf(g,(q*k,q*k,0)) for q,w in ((3,.22),(10,.42),(30,.62))); im=1-(1-im)*(1-np.clip(b*bloom,0,1)); im=np.clip(im+.10*g*g.max(-1,keepdims=True)**2,0,1); Image.fromarray((im*255).astype('u1')).save(out)
@@ -395,11 +428,11 @@ def scene(names,out,w=1500,h=760,turn=None,samples=int(os.environ.get('SPP',12))
             r0=r; r=bpy.data.objects.new(k+str(i),None); bpy.context.scene.collection.objects.link(r)
             for c in r0.children: o=bpy.data.objects.new('v%d%s'%(i,c.name[c.name.rindex('_'):].split('.')[0]),c.data); o.parent=r; bpy.context.scene.collection.objects.link(o)
         else: r=build(k,pet(k,f)); print(k,r['tris'],round(r['h'],2),round(time.time()-t,1),flush=True)
-        r.location=((i-(n-1)/2)*5.6,0,.26); r.rotation_euler=(0,0,math.radians(180+(turn[i] if turn else [22,-8,-24][i%3])))
-    rend.studio(w,h,(0,-19,6.8),78,44,samples,ground='#14661f')
+        k_=min(1,4.5/max(r.get('w',1),1e-3)) if not turn else k_ if i else min(1,5.0/r['w'],5.0/max(r['w'],1)); r.scale=(k_,)*3; r.location=((i-(n-1)/2)*5.6,0,.26); r.rotation_euler=(0,0,math.radians(180+(turn[i] if turn else [22,-8,-24][i%3])))
+    rend.studio(w,h,(0,-19,6.0),80,47,samples,ground='#14661f')
     for l,e in zip([o.data for o in bpy.data.objects if o.type=='LIGHT'],(4200,1000,700)): l.energy=e; l.specular_factor=0
     bpy.data.objects.remove(bpy.data.objects['g']); floor(); backdrop(); shoot(out)
 if __name__=='__main__':
-    q=sys.argv[2:]; L_=[x for x in pets3.PETS if any(k in x[0] for k in q)]
+    q=sys.argv[2:]; L_=[x for x in pets3.PETS[:3]+brain.PETS if any(k in x[0] for k in q)]
     if sys.argv[1].startswith('turn_'): scene(L_[:1],f'../out/{sys.argv[1]}.png',turn=[35,90,180])
     else: scene(L_,f'../out/{sys.argv[1]}.png')
