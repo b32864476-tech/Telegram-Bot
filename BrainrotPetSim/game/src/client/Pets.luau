@@ -307,7 +307,7 @@ function M.fill(data: any)
 	for _, q in w.show do
 		local egg = data.eggs[(World.id - 1) * 4 + q[1]]
 		local pet = L.pet(egg.pets[q[2]].id)
-		local rig = Puppet.new("Pets", pet.id, 1.5, folder)
+		local rig = Puppet.new("Pets", pet.id, 2.2, folder)
 		if World.folder ~= mine then if rig then rig:destroy() end return end
 		if rig then
 			local at = O + Vector3.new(q[3], q[4], q[5])
