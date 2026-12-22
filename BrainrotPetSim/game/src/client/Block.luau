@@ -1,0 +1,83 @@
+--!strict
+-- A flat map of everything solid. Pets are moved by script and do not feel the physics, so they ask here and walk around things.
+local M = {}
+export type Item = { x: number, z: number, u: Vector2, hx: number, hz: number, lo: number, hi: number, owner: any? }
+local CELL = 14
+local grid: { [number]: { Item } } = {}
+M.count = 0
+local function key(x: number, z: number): number return (x // CELL) * 65536 + z // CELL end
+function M.clear()
+	grid = {}
+	M.count = 0
+end
+local function put(q: Item)
+	M.count += 1
+	local ex = math.abs(q.u.X) * q.hx + math.abs(q.u.Y) * q.hz + 5
+	local ez = math.abs(q.u.Y) * q.hx + math.abs(q.u.X) * q.hz + 5
+	for i = (q.x - ex) // CELL, (q.x + ex) // CELL do
+		for j = (q.z - ez) // CELL, (q.z + ez) // CELL do
+			local k = i * 65536 + j
+			local c = grid[k]
+			if not c then c = {}; grid[k] = c end
+			table.insert(c, q)
+		end
+	end
+end
+-- base: height of the ground there. What is lower than a step or hangs over the heads is no obstacle
+function M.add(cf: CFrame, size: Vector3, base: number, owner: any?)
+	local a, b, c = cf.XVector * size.X / 2, cf.YVector * size.Y / 2, cf.ZVector * size.Z / 2
+	local h = math.abs(a.Y) + math.abs(b.Y) + math.abs(c.Y)
+	local lo, hi = cf.Position.Y - h, cf.Position.Y + h
+	if hi < base + 1.5 or lo > base + 5 then return end
+	local best = Vector2.xAxis
+	local len = 0
+	for _, v in { cf.XVector, cf.YVector, cf.ZVector } do
+		local f = Vector2.new(v.X, v.Z)
+		if f.Magnitude > len + 0.01 then best, len = f.Unit, f.Magnitude end
+	end
+	local hx, hz = 0, 0
+	for _, v in { a, b, c } do
+		hx += math.abs(v.X * best.X + v.Z * best.Y)
+		hz += math.abs(-v.X * best.Y + v.Z * best.X)
+	end
+	put({ x = cf.Position.X, z = cf.Position.Z, u = best, hx = hx, hz = hz, lo = lo, hi = hi, owner = owner })
+end
+-- a body with the radius r at p that wants to go to goal. returns the way out of everything it touches and the direction of the touched side
+-- side: remembers on which side the body goes around (1 or -1)
+function M.push(p: Vector3, r: number, height: number, goal: Vector3, side: number, skip: any?): (Vector3, Vector3?, number)
+	local c = grid[key(p.X, p.Z)]
+	if not c then return Vector3.zero, nil, side end
+	local out, touch, deep = Vector3.zero, nil :: Vector3?, 0
+	for _, q in c do
+		if q.hi < p.Y + 1.4 or q.lo > p.Y + height then continue end
+		local o = q.owner
+		if o and (not o.alive or o == skip) then continue end
+		local dx, dz = p.X + out.X - q.x, p.Z + out.Z - q.z
+		local x, z = dx * q.u.X + dz * q.u.Y, -dx * q.u.Y + dz * q.u.X
+		local ax, az = math.abs(x) - q.hx, math.abs(z) - q.hz
+		if ax >= r or az >= r then continue end
+		local nx, nz, d = 0, 0, 0
+		if ax <= 0 and az <= 0 then -- inside: out through the nearest wall
+			if ax > az then nx, d = if x < 0 then -1 else 1, r - ax else nz, d = if z < 0 then -1 else 1, r - az end
+		else
+			local cx, cz = math.max(ax, 0) * (if x < 0 then -1 else 1), math.max(az, 0) * (if z < 0 then -1 else 1)
+			local m = math.sqrt(cx * cx + cz * cz)
+			if m >= r then continue end
+			nx, nz, d = cx / m, cz / m, r - m
+		end
+		local n = Vector3.new(nx * q.u.X - nz * q.u.Y, 0, nx * q.u.Y + nz * q.u.X)
+		out += n * d
+		if d > deep then touch, deep = n, d end
+	end
+	if touch then
+		local t = Vector3.new(-touch.Z, 0, touch.X)
+		local way = Vector3.new(goal.X - p.X, 0, goal.Z - p.Z)
+		if way.Magnitude > 0.1 then
+			local k = way.Unit:Dot(t)
+			if math.abs(k) > 0.45 then side = math.sign(k) end
+		end
+		return out, touch, side
+	end
+	return out, nil, side
+end
+return M

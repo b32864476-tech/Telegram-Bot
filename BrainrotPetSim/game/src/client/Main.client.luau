@@ -71,6 +71,11 @@ do
 end
 task.spawn(Fx.preload)
 task.spawn(function() require(script.Parent.Mesh).get("Props", "Crack") end)
+task.spawn(function()
+	local m = require(script.Parent.Mesh).get("Props", "Cube1")
+	if m then Fx.cube = m.items[1].part end
+	require(script.Parent.Mesh).get("Props", "Cube2")
+end)
 pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false); StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false); StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) end)
 
 -- ---------- icons, buttons ----------

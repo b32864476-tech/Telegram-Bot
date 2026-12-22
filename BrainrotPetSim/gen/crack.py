@@ -22,4 +22,12 @@ for k in range(10):
     for u in getattr(g,'geoms',[g]):
         if u.area>.02: u=u.simplify(.03); T.append(sheet([list(r.coords)[:-1] for r in [u.exterior,*u.interiors]],'#000000','y',0,.02)[1])
     T=np.concatenate(T); L.append((f'Neon@C{k+1}',T,np.zeros((len(T),3))+.0004))
-if __name__=='__main__': print(pack.save('Props/Crack',L))
+if __name__=='__main__':
+    print(pack.save('Props/Crack',L))
+    # cubes for everything that breaks out of the ground: square studs on every side (one, or 2 x 2)
+    for n,h in (('Cube1',1.),('Cube2',2.)):
+        T=[]
+        for a in range(3):
+            for s in (-1,1):
+                u,v=np.eye(3)[(a+1)%3]*h,np.eye(3)[(a+2)%3]*h; c=np.eye(3)[a]*s*h; q=[c-u-v,c+u-v,c+u+v,c-u+v]; q=q if s>0 else q[::-1]; T+=[[q[0],q[1],q[2]],[q[0],q[2],q[3]]]
+        T=np.array(T)+h; print(pack.save('Props/'+n,[('Body',T,np.ones((len(T),3)))]))

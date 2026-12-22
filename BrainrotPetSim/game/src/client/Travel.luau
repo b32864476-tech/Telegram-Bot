@@ -38,6 +38,14 @@ local function part(size: Vector3, color: Color3, neon: boolean?, shape: Enum.Pa
 	p.Parent = folder
 	return p
 end
+-- a cube with the square studs of the game: 1 or 2 x 2 on every side
+local function cube(n: number, size: Vector3, color: Color3): BasePart
+	local m = Mesh.get("Props", "Cube" .. n)
+	if not m then return part(size, color) end
+	local p = m.items[1].part:Clone() :: BasePart
+	p.Size, p.Color, p.Parent = size, color, folder
+	return p
+end
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local sin, cos, pi, floor, max, min = math.sin, math.cos, math.pi, math.floor, math.max, math.min
 local function dice(a: number, b: number): number return sin(a * 12.9898 + b * 78.233) * 43758.5453 % 1 end
@@ -88,7 +96,7 @@ local function crack(foot: Vector3, color: Color3, seed: number): Crack
 	end
 	-- plates of the floor
 	local _, under = floorAt(foot, foot.Y)
-	local tone = if under and not under:IsA("MeshPart") then under.Color:Lerp(C(70, 60, 80), 0.35) else C(112, 104, 122)
+	local tone = if under and not under:IsA("MeshPart") then under.Color:Lerp(C(70, 60, 80), 0.35) else C(136, 128, 150)
 	local plates = {}
 	for ring = 1, 2 do
 		local n = if ring == 1 then 9 else 13
@@ -96,7 +104,7 @@ local function crack(foot: Vector3, color: Color3, seed: number): Crack
 			local a = (i + 0.5 * dice(i, ring)) / n * pi * 2
 			local r = ring * 2.7 + 0.8 + dice(i, ring + 2)
 			local s = V(1.9 + dice(i, 1), 0.7, 1.5 + 0.8 * dice(i, 2)) * (if ring == 1 then 1 else 1.25)
-			table.insert(plates, { p = part(s, tone:Lerp(C(40, 34, 50), 0.3 * dice(i, 6))), cf = CF(foot + V(cos(a) * r, 0, sin(a) * r)) * A(0, -a + pi / 2, 0), t = r, lean = 0.35 + 0.3 * dice(i, 8), up = 0.1 + 0.5 * dice(i, 9) })
+			table.insert(plates, { p = cube(2, s, tone:Lerp(C(40, 34, 50), 0.3 * dice(i, 6))), cf = CF(foot + V(cos(a) * r, 0, sin(a) * r)) * A(0, -a + pi / 2, 0), t = r, lean = 0.35 + 0.3 * dice(i, 8), up = 0.1 + 0.5 * dice(i, 9) })
 		end
 	end
 	local lamp = part(Vector3.one, color)
@@ -138,7 +146,7 @@ local function rubble(foot: Vector3, color: Color3, n: number): { any } -- stone
 		local a, r = dice(i, 21) * pi * 2, 6 + 13 * dice(i, 22) ^ 1.5
 		local q = foot + V(cos(a) * r, 0, sin(a) * r)
 		local s = 0.5 + 1.1 * dice(i, 23)
-		out[i] = { p = part(V(s, s * 0.8, s * 1.1), if i % 6 == 0 then color else C(100, 92, 112), i % 6 == 0), at = V(q.X, (floorAt(q, foot.Y)) + s * 0.3, q.Z), r = A(i, i * 2, i * 3) }
+		out[i] = { p = cube(1, V(s, s * 0.9, s * 1.1), if i % 6 == 0 then color else C(128, 120, 142)), at = V(q.X, (floorAt(q, foot.Y)) + s * 0.3, q.Z), r = A(i, i * 2, i * 3) }
 	end
 	return out
 end
@@ -146,7 +154,7 @@ end
 local function heal(c: Crack, stones: { any }, foot: Vector3, color: Color3, wait: number)
 	task.spawn(function()
 		task.wait(wait)
-		Fx.run(7, function(k)
+		Fx.run(16, function(k)
 			if not c.box.Parent then return end
 			local g = smooth(k)
 			c.set(1, (0.6 + 0.2 * sin(k * 30)) * (1 - g), g)
@@ -172,7 +180,7 @@ local function power(char: Model, root: BasePart, at: CFrame, foot: Vector3, dye
 	for i = 1, if Fx.low then 12 else 34 do
 		local a, r = dice(i, 1) * pi * 2, 3 + 15 * dice(i, 2)
 		local q = foot + V(cos(a) * r, 0, sin(a) * r)
-		pebbles[i] = { p = part(Vector3.one * (0.35 + 0.7 * dice(i, 3)), if i % 5 == 0 then dye else C(96, 88, 108), i % 5 == 0), at = V(q.X, (floorAt(q, foot.Y)), q.Z), t = dice(i, 5) }
+		pebbles[i] = { p = cube(1, Vector3.one * (0.5 + 0.9 * dice(i, 3)), if i % 5 == 0 then dye else C(124, 116, 138)), at = V(q.X, (floorAt(q, foot.Y)), q.Z), t = dice(i, 5) }
 	end
 	local energy, calm = Vfx.charge(foot, dye, BODY)
 	local hum, quiet = Fx.loop("hum", if mine then nil else root)

@@ -31,6 +31,7 @@ W.RIVER = {
 } :: { any }
 W.river = W.RIVER[1] :: any
 
+local Block = require(script.Parent.Block)
 local function solid(size: Vector3, cf: CFrame, class: string?): BasePart
 	local p = Instance.new(class or "Part") :: any
 	p.Anchored, p.Size, p.CFrame, p.Transparency, p.CanTouch, p.CastShadow = true, size, cf, 1, false, false
@@ -94,6 +95,9 @@ local LEAN = { Oak = 0.02, Pine = 0.016, Palm = 0.035, CubeTree = 0.018, PinkTre
 local FORMS = { Oak = true, Pine = true, CubeTree = true, Palm = true, DeadTree = true, Mushroom = true, SnowPine = true, FireTree = true, GoldTree = true, PinkTree = true, Alien = true, AlienB = true } :: { [string]: boolean }
 local function dice(a: number, b: number): number return math.sin(a * 12.9898 + b * 78.233) * 43758.5453 % 1 end
 local TOY = { Trampoline = true, Cannon = true, Treadmill = true, Hoop = true, JumpPad = true, Windmill = true }
+-- models without own solids: how much of their width is really in the way
+local ROUGH = { Alien = 0.4, AlienB = 0.4, Bush = 0.72 } :: { [string]: number }
+local CROWN = { Oak = 0.6, Pine = 0.42, CubeTree = 0.72, SnowPine = 0.42, GoldTree = 0.6, PinkTree = 0.6 } :: { [string]: number }
 local function starts(s: string, p: string): boolean return string.sub(s, 1, #p) == p end
 
 local step = 0
@@ -132,11 +136,19 @@ function W.breakable(i: number, alive: boolean, quick: boolean?)
 	local b = W.breaks[i]
 	if not b then return end
 	b.alive = alive
+	if b.wall then b.wall.CanCollide = alive end
 	if alive then
 		b.hp = 1
 		local m = Mesh.get("Props", b.kind)
 		if not m or b.parts then return end
 		b.parts, b.items = Mesh.place(m, b.cf, Vector3.one * b.s, W.folder), m.items
+		if not b.wall then -- nobody walks through it while it stands there
+			local size = m.size * b.s * Vector3.new(0.8, 0.94, 0.8)
+			local cf = b.cf * CFrame.new(m.center * b.s)
+			b.wall = solid(size, cf)
+			Block.add(cf, size, b.cf.Position.Y, b)
+		end
+		b.wall.CanCollide = true
 		b.grow = not quick
 		if b.grow then task.delay(0.6, function() b.grow = false end) end
 		if not quick then
@@ -158,6 +170,7 @@ function W.clear()
 	token += 1
 	if W.folder then W.folder:Destroy() end
 	W.folder = nil
+	Block.clear()
 	workspace.Terrain:Clear()
 	for _, x in W.lights do if x.l.Parent then x.l.Parent:Destroy() end end
 	W.lights, W.chest = {}, nil
@@ -180,7 +193,7 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 	for _, b in data.br do used[b[1]] = true end
 	used[W.river.fall] = true
 	Mesh.sweep(function(folder, name)
-		if name == "Crack" then return true end
+		if name == "Crack" or name == "Cube1" or name == "Cube2" then return true end
 		if folder == "Ground" then return starts(name, "W" .. id .. "_") end
 		return used[name] or used[(string.gsub(name, "_%d$", ""))] or starts(name, "Water") or starts(name, "Guide") or false
 	end)
@@ -323,9 +336,23 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 				if kind == "Stairs" then -- ramp: walks smoother than steps
 					solid(Vector3.new(22 * sc.X, 10 * sc.Y, 20 * sc.Z), cf * CFrame.new(0, 5 * sc.Y, 10.6 * sc.Z) * CFrame.Angles(0, math.pi, 0), "WedgePart").CanQuery = true
 				elseif tr then
-					solid(Vector3.new(tr * sc.X, size.Y * 0.9, tr * sc.Z), cf * CFrame.new(0, size.Y * 0.45, 0))
+					local s2 = Vector3.new(tr * sc.X, size.Y * 0.9, tr * sc.Z)
+					solid(s2, cf * CFrame.new(0, size.Y * 0.45, 0))
+					Block.add(cf * CFrame.new(0, size.Y * 0.45, 0), s2, cf.Position.Y)
+					local cr = CROWN[kind]
+					if cr then
+						local d = math.min(size.X, size.Z) * cr
+						local top = solid(Vector3.new(size.Y * 0.5, d, d), cf * CFrame.new(mid.X, size.Y * 0.72, mid.Z) * CFrame.Angles(0, 0, math.pi / 2)) :: any
+						top.Shape = Enum.PartType.Cylinder
+					end
+				elseif ROUGH[kind] then
+					local k = ROUGH[kind]
+					local s2, at = Vector3.new(size.X * k, size.Y * 0.9, size.Z * k), cf * CFrame.new(mid.X, size.Y * 0.45, mid.Z)
+					solid(s2, at)
+					Block.add(at, s2, cf.Position.Y)
 				elseif kind == "Windmill" then
 					solid(Vector3.new(size.X * 0.42, size.Y, size.Z * 0.42), cf * CFrame.new(mid))
+					Block.add(cf * CFrame.new(mid), Vector3.new(size.X * 0.42, size.Y, size.Z * 0.42), cf.Position.Y)
 				elseif starts(kind, "ObbyPad") then
 					solid(Vector3.new(10, 2.6, 10) * sc, cf).CanQuery = true
 				else -- the same boxes and cylinders the model is made of (gen/solids.py)
@@ -336,6 +363,7 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 						local part = solid(Vector3.new(q[5] * (r.XVector * sc).Magnitude, q[6] * (r.YVector * sc).Magnitude, q[7] * (r.ZVector * sc).Magnitude), cf * CFrame.new(Vector3.new(q[2], q[3], q[4]) * sc) * r)
 						if q[1] == "c" then (part :: any).Shape = Enum.PartType.Cylinder end
 						part.CanQuery = walk
+						Block.add(part.CFrame, part.Size, cf.Position.Y)
 					end
 					breathe(#list)
 				end

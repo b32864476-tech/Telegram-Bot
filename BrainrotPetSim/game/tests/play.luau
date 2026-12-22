@@ -256,6 +256,41 @@ do
 	say("friend's trip: cracks", mid, "height", math.floor(up), "left", after, "landing", land, "left", cracks() - base, "back on the ground", math.abs(root.Position.Y - y) < 3)
 	if mid ~= 1 or up < 500 or after ~= 0 or land ~= 1 or cracks() ~= base or math.abs(root.Position.Y - y) > 3 then E.errors["TEST: the trip of another player"] = 1 end
 end
+-- 4c. pets walk around solid things: the player runs between trees, shops and piles
+do
+	local Block = E.module(folder.Block)
+	local h = me.Character.HumanoidRootPart
+	local O = Places.Offset[M.World.id]
+	local list = M.World.data.props
+	local bad, all, late, tries, i = 0, 0, 0, 0, 0
+	for n = 1, 14 do
+		local p, q = nil, nil
+		while not q do
+			i = (i * 37 + 101) % #list + 1
+			p = list[i]
+			local at = O + V(p[2] + 9, p[3], p[4] + 9)
+			local g = M.Pets.ground(at)
+			if g and math.abs(g - at.Y) < 2 and math.abs(p[2]) < 420 and math.abs(p[4]) < 420 then q = V(at.X, g + 3, at.Z) end
+		end
+		E.set(h, "CFrame", roblox.CFrame.new(q)); E.go(1.2)
+		for k = 1, 26 do -- runs 60 studs along a circle
+			local a2 = k / 26 * 4
+			local at = q + V(math.sin(a2) * 22, 0, 22 - math.cos(a2) * 22)
+			local g = M.Pets.ground(at)
+			if g and math.abs(g - q.Y) < 6 then E.set(h, "CFrame", roblox.CFrame.new(at.X, g + 3, at.Z)) end
+			E.go(0.1)
+			for _, x in M.Pets.team(me) do
+				local out = Block.push(x.pos, math.min(x.rig.wide * 0.8, 4.5), x.rig.height, x.pos, 1)
+				all += 1
+				if out.Magnitude > 1.6 then bad += 1 end
+			end
+		end
+		E.go(1.5)
+		for _, x in M.Pets.team(me) do tries += 1; if (x.pos - h.Position).Magnitude > 45 then late += 1 end end
+	end
+	say(string.format("pets and solid things: %d obstacles, inside something %.1f%% of the time, left behind %d of %d", Block.count, bad / math.max(all, 1) * 100, late, tries))
+	if bad / math.max(all, 1) > 0.08 or late > tries * 0.1 then E.errors["TEST: pets go through solid things"] = 1 end
+end
 -- 5. all worlds
 local todo = {}
 for _, a in process.args do table.insert(todo, tonumber(a)) end

@@ -16,10 +16,11 @@ M.hidden = false
 M.spar = nil :: any -- the champion of an arena my pets are training with
 local me = Players.LocalPlayer
 local Body = require(script.Parent.Body)
+local Block = require(script.Parent.Block)
 local folder = Instance.new("Folder")
 folder.Name, folder.Parent = "Pets", workspace
 local SIZE = 2.3
-type Pet = { trail: Trail?, near: boolean, lunge: number, push: Vector3, kick: Vector3, hop: number, slot: number, rig: any, pos: Vector3, vel: Vector3, yaw: number, phase: number, seed: number, attack: number, joy: number, born: number, key: string }
+type Pet = { ghost: number?, stuck: number?, turn: number?, trail: Trail?, near: boolean, lunge: number, push: Vector3, kick: Vector3, hop: number, slot: number, rig: any, pos: Vector3, vel: Vector3, yaw: number, phase: number, seed: number, attack: number, joy: number, born: number, key: string }
 type Squad = { key: string, pets: { Pet }, foe: any }
 local squads: { [Player]: Squad } = {}
 local ray = RaycastParams.new()
@@ -142,6 +143,7 @@ local function spread(dt: number, eye: Vector3)
 		for _, r in people do if math.abs(r.Y - a.pos.Y) < 9 then a.pos += apart(a.pos, r, a.rig.wide + 1.8, dt) end end
 	end
 end
+function M.team(p: Player): { Pet } return if squads[p] then squads[p].pets else {} end
 local COLS = 3
 function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 	local cam = workspace.CurrentCamera.CFrame.Position
@@ -213,6 +215,23 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 				local want = if d > 1.1 then flat.Unit * math.min((d - 0.9) * 4.2, 70) else Vector3.zero
 				x.vel = x.vel:Lerp(want, 1 - math.exp(-dt * 9))
 				x.pos += x.vel * dt
+				-- around solid things: out of the wall, along it to the side where the goal is. Whoever is stuck for long may pass
+				if x.ghost and (d < 7 or os.clock() > x.ghost) then x.ghost = nil end
+				if not x.ghost then
+					local r2 = math.min(x.rig.wide * 0.8, 4.5)
+					local out, n, turn = Block.push(x.pos, r2, x.rig.height, goal, x.turn or 1, enemy)
+					x.turn = turn
+					if n then
+						x.pos += out * (1 - math.exp(-dt * 14))
+						local into = x.vel:Dot(n)
+						if into < 0 then
+							x.vel -= n * into
+							if d > 2 then x.pos += Vector3.new(-n.Z, 0, n.X) * turn * math.min(-into, 26) * dt end
+						end
+						x.stuck = (x.stuck or 0) + (if d > (if enemy then 2.4 else 14) then dt else -dt)
+						if x.stuck > (if enemy then 1.6 else 3) then x.stuck, x.ghost = 0, os.clock() + 2.5 end
+					else x.stuck = math.max(0, (x.stuck or 0) - dt) end
+				end
 				if enemy and not x.near then x.pos += apart(x.pos, enemy.cf.Position, foeR + x.rig.wide, dt) end
 			end
 			local v = x.vel.Magnitude
