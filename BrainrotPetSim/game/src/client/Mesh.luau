@@ -54,7 +54,13 @@ local function studImage(): any
 		local img = AssetService:CreateEditableImage({ Size = Vector2.new(n, n) })
 		local b = buffer.create(n * n * 4)
 		for y = 0, n - 1 do
-			for x = 0, n - 1 do buffer.writeu32(b, (y * n + x) * 4, 0xFF000000 + math.floor(plate(x / n, y / n) * 255) * 65793) end
+			for x = 0, n - 1 do
+				-- plate, light rim, stud; the shade under it is soft on the outside
+				local d = math.max(math.abs(x - 248), math.abs(y - 248))
+				local s = math.max(math.abs(x - 266), math.abs(y - 266))
+				local v = if d <= 138 then 250 elseif d <= 150 then 250 + 5 * math.min((d - 138) / 3, 1) elseif s <= 150 then 172 + 50 * math.clamp((s - 138) / 12, 0, 1) ^ 2 else 230
+				buffer.writeu32(b, (y * n + x) * 4, 0xFF000000 + math.floor(v) * 65793)
+			end
 		end
 		img:WritePixelsBuffer(Vector2.zero, Vector2.new(n, n), b)
 		return Content.fromObject(img)
@@ -108,7 +114,7 @@ end
 
 -- trees, stones and mountains of blocks have small studs; shops and toys keep the big ones
 local NATURE: { [string]: boolean } = {}
-for n in string.gmatch("Rock SnowPine GoldTree MountA MountMoon", "%a+") do NATURE[n] = true end
+for n in string.gmatch("Alien AlienB Bush CloudRock CubeTree DeadTree FireTree FlowerBlue FlowerGlow FlowerPink FlowerWhite FlowerYellow GoldTree IceSpike Meteor MountA MountB MountDark MountHeaven MountHell MountIce MountLava MountMoon MountNeon MountSand Mushroom Oak Palm Pine PinkTree Rock RockDark RockHell RockIce RockMoon RockRed RockSand SnowPine Spire", "%a+") do NATURE[n] = true end
 -- the world is painted in deep colours; on the map they are lifted: brighter and juicier, black outlines stay black
 local function vivid(c: Color3): Color3
 	local h, s, v = c:ToHSV()
