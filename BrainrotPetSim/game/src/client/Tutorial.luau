@@ -36,9 +36,12 @@ function T.welcome(first: boolean, name: string, offline: number)
 	local shade = Kit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 40, Parent = gui })
 	local logo = Kit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(1100, 330), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.1), ZIndex = 41, Parent = shade })
 	local letters = T.logo(logo, { { "BRAINROT", 128, Color3.fromRGB(255, 226, 60), 0 }, { "PET SIMULATOR", 82, Color3.new(1, 1, 1), 150 } })
-	local hello = Kit.text(if first then "Welcome, " .. name .. "!" else "Welcome back, " .. name .. "!", 34, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.1, 262), TextTransparency = 1, ZIndex = 41, Parent = shade })
-	hello.UIStroke.Transparency = 1
-	if offline > 0 then hello.Text ..= "   Your pets earned " .. L.fmt(offline) .. " coins" end
+	-- the greeting on a plate
+	local hello = Kit.block(Theme.Blue, { Name = "Hello", Look = "plate", Studs = 27, Size = UDim2.fromOffset(640, if offline > 0 then 104 else 66), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.1, 268), Radius = 13, Stroke = 5, ZIndex = 41, Parent = shade })
+	local words = if first then "Welcome, " .. name .. "!" else "Welcome back, " .. name .. "!"
+	Kit.text(words, Kit.fit(words, 32, 600), { Size = UDim2.new(1, 0, 0, 46), Position = UDim2.fromOffset(0, 10), ZIndex = 42, Parent = hello })
+	if offline > 0 then Kit.text("Your pets earned " .. L.fmt(offline) .. " coins", 24, { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 56), TextColor3 = Color3.fromRGB(255, 232, 70), ZIndex = 42, Parent = hello }) end
+	local grow = Kit.new("UIScale", { Scale = 0, Parent = hello })
 	local go = false
 	local play = Kit.button("PLAY", Theme.Green, { Size = UDim2.fromOffset(320, 92), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 1.2), TextSize = 46, Radius = 22, Stroke = 5, ZIndex = 41, Parent = shade }, function() go = true end)
 	cam.CameraType = Enum.CameraType.Scriptable
@@ -49,8 +52,7 @@ function T.welcome(first: boolean, name: string, offline: number)
 		end)
 	end
 	task.delay(1.9, function()
-		Fx.tween(hello, 0.4, { TextTransparency = 0 })
-		Fx.tween(hello.UIStroke, 0.4, { Transparency = 0 })
+		Fx.tween(grow, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
 		Fx.tween(play, 0.7, { Position = UDim2.fromScale(0.5, 0.8) }, Enum.EasingStyle.Back)
 	end)
 	local t0, last = os.clock(), nil :: CFrame?
@@ -67,8 +69,7 @@ function T.welcome(first: boolean, name: string, offline: number)
 	end
 	for i, x in letters do task.delay(i * 0.012, function() Fx.tween(x.l, 0.35, { Position = UDim2.fromScale(0, -6) }, Enum.EasingStyle.Back, Enum.EasingDirection.In) end) end
 	Fx.tween(play, 0.3, { Position = UDim2.fromScale(0.5, 1.25) }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
-	Fx.tween(hello, 0.25, { TextTransparency = 1 })
-	Fx.tween(hello.UIStroke, 0.25, { Transparency = 1 })
+	Fx.tween(grow, 0.25, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
 	Fx.sound("whoosh", 1, 0.7)
 	-- dive to the player
 	root = root or (me.Character and me.Character:FindFirstChild("HumanoidRootPart") :: BasePart?)
@@ -142,7 +143,7 @@ function T.finger(t: number)
 		return
 	end
 	if not hand then
-		hand = Kit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(90, 60), AnchorPoint = Vector2.new(0, 0.5), ZIndex = 50, Parent = gui }, { Kit.text("<", 90, { Size = UDim2.fromScale(1, 1), TextColor3 = GOLD, Outline = 6, ZIndex = 51 }) })
+		hand = Kit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(90, 60), AnchorPoint = Vector2.new(0, 0.5), ZIndex = 50, Parent = gui }, { Kit.icon("WheelArrow", { Name = "Pic", Size = UDim2.fromOffset(62, 73), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Rotation = 90, ZIndex = 51 }) })
 	end
 	local k = (gui :: any).UIScale.Scale
 	local p, s = b.AbsolutePosition, b.AbsoluteSize

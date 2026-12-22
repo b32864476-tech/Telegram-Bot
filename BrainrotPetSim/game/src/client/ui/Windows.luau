@@ -33,6 +33,12 @@ function W.petCard(ctx: any, p: any, click: (() -> ())?, props: any?): any
 	return c
 end
 
+-- names stand in two lines on small cards: the longer word decides how large the letters are
+local function LONG(name: string): string
+	local a, b = string.match(name, "^(%S+)%s(.+)$")
+	if not a then return name end
+	return if #a > #b then a else b :: string
+end
 function W.Inventory(ctx)
 	local s = ctx.s
 	local w = Kit.window("PETS", "Backpack", T.Orange, 900, 560)
@@ -200,9 +206,9 @@ function W.Index(ctx)
 			local col = T.Rarity[d.rarity]
 			local c = block(if has then Kit.shade(col, 0.5) else T.Panel2, { Studs = 30, LayoutOrder = i, Radius = 14, Parent = area })
 			if has then
-				icon("pet_" .. d.id, { Size = px(104, 104), Position = px(30, 1), Parent = c })
-				text(d.name, Kit.fit(d.name, 16, 154), { Position = px(3, 104), Size = UDim2.new(1, -6, 0, 20), Parent = c })
-				text(d.boost.title .. " +" .. d.boost.value .. "%", 14, { Position = px(2, 122), Size = UDim2.new(1, -4, 0, 18), TextColor3 = Color3.fromRGB(150, 255, 232), Parent = c })
+				icon("pet_" .. d.id, { Size = px(92, 92), Position = px(36, 1), Parent = c })
+				text((string.gsub(d.name, " ", "\n", 1)), Kit.fit(LONG(d.name), 17, 154), { Position = px(3, 90), Size = UDim2.new(1, -6, 0, 38), Parent = c })
+				text(d.boost.title .. " +" .. d.boost.value .. "%", 14, { Position = px(2, 126), Size = UDim2.new(1, -4, 0, 18), TextColor3 = Color3.fromRGB(150, 255, 232), Parent = c })
 			else
 				text("?", 68, { Position = px(0, 18), TextColor3 = T.Grey, Parent = c })
 				text("Not found", 15, { Position = px(0, 110), TextColor3 = T.Dim, Parent = c })
@@ -217,7 +223,9 @@ end
 function W.Codes(ctx)
 	local w = Kit.window("CODES", "Ticket", T.Yellow, 560, 330)
 	text("Type a code and get a gift", 22, { TextColor3 = T.Dim, Position = px(0, 6), Parent = w.body })
-	local box = block(T.Ink, { Class = "TextBox", Name = "Box", Text = ctx.ui.code or "", PlaceholderText = "Enter code", PlaceholderColor3 = T.Grey, TextColor3 = T.Text, Font = T.Font, TextSize = 30, ClearTextOnFocus = false, Size = UDim2.new(1, -30, 0, 66), Position = px(15, 48), Radius = 14, Stroke = 4, Parent = w.body })
+	-- a groove with a light rim, the same letters as everywhere
+	local hole = block(Color3.fromRGB(74, 40, 8), { Name = "Hole", Look = "plate", Size = UDim2.new(1, -30, 0, 66), Position = px(15, 48), Stroke = 4, Parent = w.body })
+	local box = new("TextBox", { Name = "Box", BackgroundTransparency = 1, Text = ctx.ui.code or "", PlaceholderText = "Enter code", PlaceholderColor3 = Color3.fromRGB(226, 190, 130), TextColor3 = T.Text, FontFace = T.Face, TextSize = 30, ClearTextOnFocus = false, Size = sc(1, 1), ZIndex = 3, Parent = hole }, { Kit.stroke(3, nil, true) })
 	if ctx.ui.codeMsg then text(ctx.ui.codeMsg, 19, { Position = px(0, 120), TextColor3 = if ctx.ui.codeOk then Color3.fromRGB(130, 255, 140) else Color3.fromRGB(255, 130, 130), Parent = w.body }) end
 	button("Redeem", T.Green, { Size = px(260, 62), Position = UDim2.new(0.5, -130, 0, 158), TextSize = 28, Parent = w.body }, function() ctx.ui.code = box.Text; ctx.act("Code", box.Text) end)
 	return w
@@ -235,7 +243,7 @@ function W.Rebirth(ctx)
 	end
 	side(18, "Now", s.rebirths, T.Grey)
 	side(354, "After", s.rebirths + 1, T.Purple)
-	text(">", 60, { Size = px(80, 80), Position = px(264, 54), Parent = w.body })
+	icon("WheelArrow", { Name = "Arrow", Size = px(60, 71), Position = px(274, 58), Rotation = -90, Parent = w.body })
 	text("Your coins reset. Pets, gems and zones stay with you.", 19, { Position = px(0, 198), TextColor3 = T.Dim, Parent = w.body })
 	Kit.bar(s.coins / cost, T.Yellow, L.fmt(s.coins) .. " / " .. L.fmt(cost) .. " coins", { Size = UDim2.new(1, -36, 0, 40), Position = px(18, 236), Parent = w.body })
 	button("Rebirth", if s.coins >= cost then T.Green else T.Grey, { Size = px(300, 68), Position = UDim2.new(0.5, -150, 0, 300), TextSize = 32, Parent = w.body }, function() ctx.act("Rebirth") end)
@@ -351,8 +359,8 @@ function W.Egg(ctx)
 		local col = T.Rarity[d.rarity]
 		local has = s.index[d.id .. 1]
 		block(Kit.shade(col, 0.5), { Studs = 30, Size = px(150, 272), LayoutOrder = i, Radius = 16, Parent = row }, {
-			icon("pet_" .. d.id, { Size = px(128, 124), Position = px(11, 6), ImageColor3 = if has then T.Text else Color3.fromRGB(20, 22, 34) }),
-			text(d.name, Kit.fit(d.name, 16, 140), { Position = px(4, 132), Size = UDim2.new(1, -8, 0, 22) }), text(d.boost.text, 14, { Position = px(8, 154), Size = UDim2.new(1, -16, 0, 52), TextWrapped = true, TextColor3 = Color3.fromRGB(150, 255, 232) }),
+			icon("pet_" .. d.id, { Size = px(116, 112), Position = px(17, 5), ImageColor3 = if has then T.Text else Color3.fromRGB(20, 22, 34) }),
+			text((string.gsub(d.name, " ", "\n", 1)), Kit.fit(LONG(d.name), 18, 140), { Position = px(4, 118), Size = UDim2.new(1, -8, 0, 42) }), text(d.boost.text, 14, { Position = px(6, 160), Size = UDim2.new(1, -12, 0, 50), TextWrapped = true, TextColor3 = Color3.fromRGB(150, 255, 232) }),
 			text(string.format(if c.chance < 0.01 then "%.2f%%" elseif c.chance < 0.1 then "%.1f%%" else "%.0f%%", c.chance * 100), 25, { Position = px(0, 208) }), new("Frame", { BackgroundColor3 = col, Size = UDim2.new(1, 0, 0, 30), Position = UDim2.new(0, 0, 1, -30) }, { Kit.corner(14), text(d.rarity, 18, { Size = sc(1, 1) }) }),
 		})
 	end

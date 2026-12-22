@@ -171,7 +171,7 @@ function Kit.button(text: string, color: Color3, props: Props?, click: (() -> ()
 	-- as large as the button allows
 	local side: UDim2 = p.Size or UDim2.fromScale(1, 1)
 	if side.Y.Scale == 0 then size = math.min(math.round(size * 1.25), math.floor(side.Y.Offset * 0.6)) end
-	if side.X.Scale == 0 and #text > 1 then size = Kit.fit(text, size, side.X.Offset - (if icon then size + 36 else 16)) end
+	if side.X.Scale == 0 and #text > 1 then size = Kit.fit(text, size, side.X.Offset - (if icon then size + 36 else 26)) end
 	if icon then
 		new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = b }, {
 			new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 7), SortOrder = Enum.SortOrder.LayoutOrder }),
@@ -246,7 +246,7 @@ end
 function Kit.tabs(names: { string }, active: string, _color: Color3, pick: (string) -> ()): any
 	local row = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 46) }, { Kit.list(10, true, Enum.HorizontalAlignment.Center) })
 	for i, n in names do
-		local b = Kit.button(n, if n == active then T.Yellow else T.Grey, { Size = UDim2.new(1 / #names, -10, 0, 44), TextSize = if #names > 4 then 15 else 21, LayoutOrder = i, Parent = row }, function()
+		local b = Kit.button(n, if n == active then T.Yellow else T.Grey, { Size = UDim2.new(1 / #names, -10, 0, 44), TextSize = if #names > 4 then 15 elseif #n > 8 then 18 else 21, LayoutOrder = i, Parent = row }, function()
 			pick(n)
 		end)
 		b:SetAttribute("Sound", "tab")

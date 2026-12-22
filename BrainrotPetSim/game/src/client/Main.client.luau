@@ -555,8 +555,14 @@ hpGui.Size, hpGui.StudsOffsetWorldSpace, hpGui.AlwaysOnTop, hpGui.LightInfluence
 local hpAt = Instance.new("Attachment")
 hpAt.Parent = workspace.Terrain
 hpGui.Adornee, hpGui.Parent = hpAt, me:WaitForChild("PlayerGui")
-local hpBack = Kit.block(Theme.Ink, { Radius = 8, Stroke = 3, Parent = hpGui })
-local hpFill = Kit.new("Frame", { BackgroundColor3 = Theme.Green, Size = UDim2.fromScale(1, 1), Parent = hpBack }, { Kit.corner(8) })
+local hpBack = Kit.new("Frame", { BackgroundColor3 = Color3.fromRGB(36, 14, 58), Size = UDim2.fromScale(0.94, 0.8), Position = UDim2.fromScale(0.03, 0.1), Parent = hpGui }, { Kit.new("UICorner", { CornerRadius = UDim.new(0.34, 0) }), Kit.stroke(3) })
+pcall(function() hpBack.UIStroke.StrokeSizingMode = (Enum :: any).StrokeSizingMode.ScaledSize; hpBack.UIStroke.Thickness = 0.14 end)
+local hpTrack = Kit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(0.96, 0.72), Position = UDim2.fromScale(0.02, 0.14), Parent = hpBack })
+local hpFill = Kit.new("Frame", { BackgroundColor3 = Theme.Green, Size = UDim2.fromScale(1, 1), Parent = hpTrack }, {
+	Kit.new("UICorner", { CornerRadius = UDim.new(0.34, 0) }),
+	Kit.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 150)) }),
+	Kit.new("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.5, Size = UDim2.fromScale(0.94, 0.2), Position = UDim2.fromScale(0.03, 0.14) }, { Kit.new("UICorner", { CornerRadius = UDim.new(0.5, 0) }) }),
+})
 
 local function shakeBreak(b: any)
 	if not b.parts or b.busy then return end

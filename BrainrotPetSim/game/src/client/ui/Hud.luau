@@ -66,8 +66,8 @@ function Hud.team(h: any, ctx: any)
 			local d = L.pet(p.id)
 			block(Kit.shade(T.Rarity[d.rarity], 0.6), { Studs = 22, Size = px(z, z + 4), LayoutOrder = i, Radius = 16, Stroke = 4, Parent = h.team }, { icon("pet_" .. p.id, { Size = px(74 * k, 70 * k), Position = px(7 * k, 2) }), text(L.fmt(L.petPower(p)), 22 * k, { Size = UDim2.new(1, 0, 0, 24), Position = UDim2.new(0, 0, 1, -27), ZIndex = 3 }) })
 		else
-			local add = block(T.Panel, { Class = "TextButton", Text = "", AutoButtonColor = false, Size = px(z, z + 4), LayoutOrder = i, Radius = 16, Stroke = 4, BackgroundTransparency = 0.35, Parent = h.team }, { text("+", 44, { Size = UDim2.fromScale(1, 1), TextColor3 = T.Grey }) })
-			if Kit.press then add.Activated:Connect(function() ctx.open("Inventory") end) end
+			local add = block(T.Grey, { Class = "TextButton", Text = "", AutoButtonColor = false, Size = px(z, z + 4), LayoutOrder = i, Radius = 16, Stroke = 4, Look = "plate", Studs = 22, Parent = h.team }, { text("+", 48, { Size = UDim2.fromScale(1, 1), ZIndex = 3 }) })
+			if Kit.press then Kit.press(add); add.Activated:Connect(function() ctx.open("Inventory") end) end
 		end
 	end
 end

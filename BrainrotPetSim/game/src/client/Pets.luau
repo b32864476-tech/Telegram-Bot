@@ -157,17 +157,26 @@ end
 
 -- ---------- stands, pedestals, pens ----------
 local stands: { any } = {}
-function M.info(at: BasePart | Attachment, lines: { { any } }, height: number, wide: number): BillboardGui
+function M.info(at: BasePart | Attachment, lines: { { any } }, height: number, wide: number, tone: Color3): BillboardGui
 	local g = Instance.new("BillboardGui")
 	g.Size, g.StudsOffsetWorldSpace, g.LightInfluence, g.MaxDistance = UDim2.fromScale(wide, height), Vector3.new(0, 0, 0), 0, 95
 	;(g :: any).DistanceLowerLimit = 34 -- a name right in front of the camera does not cover the screen
 	g.Adornee = at
-	local y = 0
+	local Kit = require(script.Parent.ui.Kit)
+	local plate = Kit.new("Frame", { Name = "Plate", BackgroundColor3 = Color3.new(1, 1, 1), Size = UDim2.fromScale(0.94, 0.94), Position = UDim2.fromScale(0.03, 0.03), Parent = g }, {
+		Kit.new("UICorner", { CornerRadius = UDim.new(0.14, 0) }),
+		Kit.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Kit.shade(tone, 0.72), Kit.shade(tone, 0.46)) }),
+		Kit.stroke(3),
+	})
+	pcall(function() plate.UIStroke.StrokeSizingMode = (Enum :: any).StrokeSizingMode.ScaledSize; plate.UIStroke.Thickness = 0.045 end)
+	local rim = Kit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(0.985, 0.94), Position = UDim2.fromScale(0.0075, 0.03), Parent = plate }, { Kit.new("UICorner", { CornerRadius = UDim.new(0.12, 0) }), Kit.stroke(1.5, tone:Lerp(Color3.new(1, 1, 1), 0.5)) })
+	pcall(function() rim.UIStroke.StrokeSizingMode = (Enum :: any).StrokeSizingMode.ScaledSize; rim.UIStroke.Thickness = 0.02 end)
+	local y = 0.08
 	for _, l in lines do
 		local t = Instance.new("TextLabel")
 		t.BackgroundTransparency, t.Font, t.TextScaled, t.Text, t.TextColor3 = 1, Theme.Font, true, l[1], l[2]
-		t.Size, t.Position = UDim2.fromScale(1, l[3]), UDim2.fromScale(0, y)
-		y += l[3]
+		t.Size, t.Position, t.ZIndex = UDim2.fromScale(0.86, l[3] * 0.84), UDim2.fromScale(0.07, y), 3
+		y += l[3] * 0.84
 		local s = Instance.new("UIStroke")
 		s.Thickness, s.Color, s.Parent = 2, Theme.Ink, t
 		pcall(function() (s :: any).StrokeSizingMode = (Enum :: any).StrokeSizingMode.ScaledSize; s.Thickness = 0.06 end) -- far names keep thin outlines
@@ -207,7 +216,7 @@ function M.fill(data: any)
 			table.insert(stands, s)
 			M.eggs[e[1]] = s
 			local a = spot(folder, at + Vector3.new(0, rig.height + 4.6, 0))
-			s.info = M.info(a, { { egg.name, Color3.new(1, 1, 1), 0.36 }, { L.fmt(egg.price) .. " coins", Color3.fromRGB(255, 218, 84), 0.36 }, { "Best: " .. L.pet(egg.pets[5].id).name, Theme.Rarity[L.pet(egg.pets[5].id).rarity], 0.28 } }, 5.2, 17)
+			s.info = M.info(a, { { egg.name, Color3.new(1, 1, 1), 0.36 }, { L.fmt(egg.price) .. " coins", Color3.fromRGB(255, 218, 84), 0.36 }, { "Best: " .. L.pet(egg.pets[5].id).name, Theme.Rarity[L.pet(egg.pets[5].id).rarity], 0.28 } }, 5.2, 17, Theme.Purple)
 			local glow = Instance.new("Attachment")
 			glow.Parent, glow.WorldPosition = workspace.Terrain, at + Vector3.new(0, 1, 0)
 			table.insert(stands, { gone = glow })
@@ -222,7 +231,7 @@ function M.fill(data: any)
 		if rig then
 			local at = O + Vector3.new(q[3], q[4], q[5])
 			table.insert(stands, { rig = rig, pos = at, yaw = math.rad(q[6]), seed = q[3] % 17, spin = true })
-			M.info(spot(folder, at + Vector3.new(0, rig.height + 3.4, 0)), { { pet.name, Color3.new(1, 1, 1), 0.36 }, { pet.rarity, Theme.Rarity[pet.rarity], 0.28 }, { pet.boost.text, Color3.fromRGB(150, 255, 232), 0.3 } }, 4, 15)
+			M.info(spot(folder, at + Vector3.new(0, rig.height + 3.4, 0)), { { pet.name, Color3.new(1, 1, 1), 0.36 }, { pet.rarity, Theme.Rarity[pet.rarity], 0.28 }, { pet.boost.text, Color3.fromRGB(150, 255, 232), 0.3 } }, 4, 15, Theme.Rarity[pet.rarity])
 		end
 	end
 	-- animals of this world live in the pens
