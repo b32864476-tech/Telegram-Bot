@@ -1,0 +1,52 @@
+-- lune run tests/preview <out.json> : builds every window from the real UI code with a sample save
+local fs, serde, process, roblox = require("@lune/fs"), require("@lune/serde"), require("@lune/process"), require("@lune/roblox")
+local E = require("./env")
+local L = E.load("src/shared/Logic")
+L.init(E.data)
+local Windows, Hud = E.load("src/client/ui/Windows"), E.load("src/client/ui/Hud")
+local now = 1000000
+local s = L.new(now)
+s.coins, s.gems, s.rebirths, s.total = 48250, 640, 1, 2.5e6
+s.unlocked = { ["11"] = true, ["12"] = true }
+s.up = { slots = 1, power = 4, luck = 2 }
+s.boosts = { coins = now + 431, luck = now + 95 }
+s.gifts = { ["1"] = true, ["2"] = true }
+s.passes = { Triple = true }
+local n = 0
+local function add(id, k, tier) for _ = 1, k do n += 1; L.give(s, id, string.format("u%03d", n), tier) end end
+add("CapybarelloTosterino", 6); add("GattinoCactusini", 4); add("PinguinoGelatoni", 3); add("ScorpionoEspressono", 5); add("LupoMotorupo", 2); add("CapybarelloTosterino", 1, 2); add("GattinoCactusini", 1, 3); add("MurenaTrombonena", 1); add("RagnoLampadagno", 1); add("RinoceroTamburo", 1); add("MammutoAspirauto", 1); add("GorilloFrigorillo", 1); add("PipistrelloOmbrellello", 1)
+L.best(s)
+s.pets[2].lock = true
+local boards = { Coins = {}, Power = {}, Rebirths = {}, Donated = {} }
+for i = 1, 9 do table.insert(boards.Coins, { name = "Player" .. i, value = 9.4e9 / i ^ 2.2 }) end
+local ctx: any = { s = s, data = E.data, now = now, session = 560, ui = {}, act = function() end, redraw = function() end, open = function() end, boards = boards, zoneName = "PASTA BEACH", goal = 48250 / 202500, goalText = "48.2K / 202K   Brain Arcade", event = true, eventLeft = "0:42" }
+local function val(v)
+	local t = typeof(v)
+	if t == "UDim2" then return { v.X.Scale, v.X.Offset, v.Y.Scale, v.Y.Offset } end
+	if t == "UDim" then return { v.Scale, v.Offset } end
+	if t == "Vector2" then return { v.X, v.Y } end
+	if t == "Color3" then return { math.round(v.R * 255), math.round(v.G * 255), math.round(v.B * 255) } end
+	if t == "EnumItem" then return v.Name end
+	return v
+end
+local KEYS = { "Position", "Size", "AnchorPoint", "BackgroundColor3", "BackgroundTransparency", "ZIndex", "LayoutOrder", "Visible", "Rotation", "ClipsDescendants", "Text", "TextSize", "TextColor3", "TextXAlignment", "TextYAlignment", "TextWrapped", "AutomaticSize", "PlaceholderText", "CornerRadius", "Thickness", "Color", "ApplyStrokeMode", "Padding", "FillDirection", "HorizontalAlignment", "VerticalAlignment", "CellSize", "CellPadding", "PaddingLeft", "PaddingTop", "PaddingRight", "PaddingBottom", "ImageColor3" }
+local function dump(o)
+	local r: any = { c = o.ClassName, n = o.Name, k = {}, icon = o:GetAttribute("Icon") }
+	for _, k in KEYS do
+		local ok, v = pcall(function() return o[k] end)
+		if ok and v ~= nil then r[k] = val(v) end
+	end
+	for _, ch in o:GetChildren() do table.insert(r.k, dump(ch)) end
+	return r
+end
+local out: any = { hud = dump(Hud.build(ctx).root) }
+for name in Windows do
+	if name ~= "petCard" then
+		for _, tab in if name == "Shop" then { "Boosts", "Passes", "Gems", "Support" } else { "" } do
+			ctx.ui = { shop = tab, egg = "W1E1", code = if name == "Codes" then "RELEASE" else nil, world = 1, pet = "u018" }
+			out[name .. tab] = dump(Windows[name](ctx).root)
+		end
+	end
+end
+fs.writeFile(process.args[1], serde.encode("json", out))
+print("windows", (function() local c = 0; for _ in out do c += 1 end; return c end)())

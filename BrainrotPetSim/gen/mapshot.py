@@ -3,8 +3,8 @@ import sys,os,glob,bpy,low,world
 from world import *
 from mathutils import Vector
 def at(x,y,z=0): return (*warp(x,y),z)
-VIEW={'over':((-200,-2420,1010),(0,-60,60),30),'hub':((-10,-235,52),(0,30,16),24),'meadow':(at(-60,-450,130),at(-190,-190,6),26),'beach':(at(60,-500,120),at(205,-230,10),26),'arcade':(at(95,75,120),at(300,270,30),26),'lava':(at(-95,75,120),at(-310,270,34),26),'shop':((*warp(-8,-12),24),(*warp(-42,40),17),30),'shop2':((*warp(4,-22),26),(*warp(56,14),18),24),'gate':((*warp(-86,-70),22),(*warp(-150,-142),20),22),'falls':(at(-60,250,62),at(8,400,48),24),'egg':(at(-190,-250,20),0,24),'egg2':(0,0,24),'isle':(at(40,-740,70),at(160,-600,24),28),'pens':(at(-96,-300,34),at(-128,-370,6),24)}
-for k_,i_,d_ in(('egg',0,1),('egg2',3,1)): z_,x_,y_,h_,a_=EGGS[i_]; q_=np.array((S(a_),-C(a_))); w_=np.array((C(a_),S(a_))); VIEW[k_]=((*(np.array((x_,y_))+q_*76-w_*30),24),(x_,y_,17),22)
+VIEW={'over':((-260,-3050,1250),(0,-80,40),30),'hub':((-10,-195,46),(0,30,12),22),'board':((*warp(-18,-6),14),(*warp(-46,-1),12),22),'meadow':(at(-60,-450,130),at(-190,-190,6),26),'beach':(at(60,-500,120),at(205,-230,10),26),'arcade':(at(95,75,120),at(300,270,30),26),'lava':(at(-95,75,120),at(-310,270,34),26),'shop':((*warp(-8,7),13),(*warp(-24,31),13),26),'shop2':((*warp(6,-10),16),(*warp(37,16),13),24),'gate':((*warp(-98,-86),17),(*warp(-150,-142),13),22),'climb':((*warp(-440,-290),90),(*warp(-560,-200),50),24),'cave':((*warp(-428,-354),13),(*warp(-470,-330),10),20),'falls':(at(-70,360,62),at(8,530,50),24),'egg':(at(-190,-250,20),0,24),'egg2':(0,0,24),'isle':(at(40,-900,70),at(180,-760,24),28),'pens':(at(-96,-300,34),at(-128,-370,6),24)}
+for k_,i_,d_ in(('egg',0,1),('egg2',3,1)): z_,x_,y_,h_,a_=EGGS[i_]; q_=np.array((S(a_),-C(a_))); w_=np.array((C(a_),S(a_))); VIEW[k_]=((*(np.array((x_,y_))+q_*60-w_*24),17),(x_,y_,13),22)
 def mesh(name,layers,tile=None):
     out=[]
     for k,L in layers.items():
@@ -31,21 +31,21 @@ D=os.environ.get('PETS'); SPOT={'CapybarelloTosterino':[(-172,-196),(-66,-390),(
 for f in sorted(glob.glob(D+'/*.blend')) if D else []:
     n=os.path.basename(f)[:-6]
     with bpy.data.libraries.load(f) as (src,dst): dst.meshes=[q for q in src.meshes if q.startswith(n)]
-    for x,y in SPOT.get(n,[]): u=(x,y) in((-30,-34.0),(30,-34),(0,-40)); x,y=warp(x,y); t=top(x,y); add(dst.meshes,(x,y,(t[0] if t else LAND)+.1+u*5.6),192 if x<0 else 168,1.6)
+    for x,y in SPOT.get(n,[]): u=(x,y) in((-30,-34.0),(30,-34),(0,-40)); x,y=warp(x,y); t=top(x,y); add(dst.meshes,(x,y,(t[0] if t else LAND)+.1+u*3.9),192 if x<0 else 168,1.6)
     for k,x,y,z,a in world.SHOW:
-        if k==n: add(dst.meshes,(x,y,z+.1),a+180,2.0)
-FONT=bpy.data.fonts.load(os.path.abspath('fonts/LuckiestGuy-Regular.ttf')); TX={}
+        if k==n: add(dst.meshes,(x,y,z+.1),a+180,1.35)
+FONT=bpy.data.fonts.load(os.path.abspath('fonts/FredokaOne-Regular.ttf')); TX={}
 def text(n):
     if n in TX: return TX[n]
     out=[]
     for t,x,y,z,h,c in SIGNS.get(n,[]):
-        for dy,off,col in((0,0,c),(.06,.07*h/2,'#07070b')):
+        for dy,off,col in((0,.012*h,c),(.06,.11*h,'#07070b')):
             cu=bpy.data.curves.new('t','FONT'); cu.body=t; cu.font=FONT; cu.size=h*1.55; cu.align_x='CENTER'; cu.align_y='CENTER'; cu.offset=off; o=bpy.data.objects.new('t',cu); bpy.context.scene.collection.objects.link(o); me=bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o); m_=bpy.data.materials.new('txt'); m_.use_nodes=True; nt=m_.node_tree; b=next(k for k in nt.nodes if k.type=='BSDF_PRINCIPLED'); b.inputs['Base Color'].default_value=(0,0,0,1); b.inputs['Specular IOR Level'].default_value=0; b.inputs['Emission Color'].default_value=(*hexc(col),1); b.inputs['Emission Strength'].default_value=1; me.materials.clear(); me.materials.append(m_); me.name='Text_Body'
             from mathutils import Matrix; me.transform(Matrix.Translation((x,y-.1+dy,z))@Matrix.Rotation(math.pi/2,4,'X')); out.append(me)
     TX[n]=out; return out
 for n,x,y,z,a,s in PR: n in SIGNS and add(text(n),(x,y,z),a,s)
 PLR=mesh('Player',PROPS['Player']().L)
-for x,y,a in[(*warp(a,b),c) for a,b,c in((-4,-52,170),(8,-50,200),(-60,-60,40),(-165,-275,150),(-136,-352,30),(-190,180,30),(170,160,0),(176,-215,190),(-20,300,0))]+[(-14,-190,175)]: add(PLR,(x,y,(top(x,y) or (LAND,))[0]+.15),a)
+for x,y,a in[(*warp(a,b),c) for a,b,c in((-20.4,24.6,30),(20,24,-30),(36,9,-62),(-38,2,84),(-4,-52,170),(8,-50,200),(-60,-60,40),(-165,-275,150),(-136,-352,30),(-190,180,30),(170,160,0),(176,-215,190),(-20,300,0))]+[(-14,-190,175)]: add(PLR,(x,y,(top(x,y) or (LAND,))[0]+.15),a)
 import rend; sc=bpy.context.scene; W_px,H_px=int(os.environ.get('W',1500)),int(os.environ.get('H',844)); rend.studio(W_px,H_px,(0,0,0),60,30,int(os.environ.get('SPP',6)))
 for o in list(bpy.data.objects):
     if o.type=='LIGHT' or o.name=='g': bpy.data.objects.remove(o)

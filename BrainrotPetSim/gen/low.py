@@ -383,7 +383,7 @@ def build(name,parts,col=None,density=1.0):
             pts=np.concatenate([P,P.mean(1,keepdims=True)],1).astype('f4'); return ~np.logical_or.reduce([(q.field(pts.reshape(-1,3)).reshape(-1,4)<-.05).all(1) for q in oth])
         kp=seen(P); P,c,uv=P[kp],c[kp],uv[kp]; nh=len(hl)
         ink=getattr(s,'ink',.8 if k=='_Neon' else 1)
-        if k=='_Glass' or not ink: pass
+        if k=='_Glass' or not ink or not len(P): pass
         elif isinstance(s,Veins): hl.append(tidy(np.array(s.B),np.zeros(len(s.B),int))[0])
         elif isinstance(s,Raw): hl.append(hull(P,LINE*ink*getattr(s,'thin',1)))
         else: hl.append(sdfhull(s,LINE*ink*getattr(s,'thin',1)*float(np.clip(np.ptp(P.reshape(-1,3),axis=0).max()/.9,.4,1))))
