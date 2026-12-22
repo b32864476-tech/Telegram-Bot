@@ -45,7 +45,7 @@ local function vivid(c: Color3): Color3
 	local h, s, v = c:ToHSV()
 	if v < 0.1 then return c end
 	if h > 0.29 and h < 0.43 then h -= 0.05 * math.min(1, (0.43 - h) / 0.04) end -- fresh grass instead of cold green
-	return Color3.fromHSV(h, if s > 0.1 then math.min(1, s * 1.1 + 0.08) else s, v ^ 0.58)
+	return Color3.fromHSV(h, if s > 0.1 then math.min(1, s * 0.98 + 0.02) else s, v ^ 0.7)
 end
 -- pets and eggs are lifted too, so that they are as bright as the world around them; black noses, claws and tyres stay black
 local LIFT = { Pets = { 0.24, 1.35, 0.12 }, Eggs = { 0.45, 1.12, 0.06 } } :: { [string]: { number } }

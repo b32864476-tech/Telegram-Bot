@@ -1,0 +1,23 @@
+--!strict
+-- The hint of the tutorial: glossy plate with studs, a picture of what to do, a yellow tag with the number of the step.
+local Kit = require(script.Parent.Kit)
+local T = Kit.T
+local M = {}
+local PIC: { [string]: string } = { coins = "Coin", egg = "egg_W1E1", auto = "Sword", menu = "Backpack", gate = "Lock" }
+function M.build(): any
+	local px = UDim2.fromOffset
+	local box = Kit.block(T.Blue, { Name = "Quest", Look = "plate", Studs = 26, Size = px(640, 88), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -126), Radius = 13, Stroke = 5, ZIndex = 8 })
+	local cell = Kit.block(T.Cell, { Name = "Cell", Size = px(68, 68), Position = px(12, 10), ZIndex = 9, Parent = box })
+	Kit.new("Frame", { Name = "Pic", BackgroundTransparency = 1, Size = px(60, 60), Position = px(4, 4), ZIndex = 9, Parent = cell })
+	Kit.text("", 27, { Name = "Label", Size = px(530, 72), Position = px(94, 10), TextWrapped = true, ZIndex = 9, Parent = box })
+	local tag = Kit.block(T.Yellow, { Name = "Tag", Look = "plate", Size = px(150, 34), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, -6), Radius = 10, Stroke = 4, ZIndex = 10, Parent = box })
+	Kit.text("", 20, { Name = "N", Size = UDim2.fromScale(1, 1), ZIndex = 11, Parent = tag })
+	return box
+end
+function M.show(box: any, text: string, goal: string, n: number, all: number)
+	box.Label.Text = text
+	box.Tag.N.Text = "QUEST " .. n .. "/" .. all
+	Kit.clear(box.Cell.Pic)
+	Kit.icon(PIC[goal] or "Coin", { ZIndex = 9, Parent = box.Cell.Pic })
+end
+return M

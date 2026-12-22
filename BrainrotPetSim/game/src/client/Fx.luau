@@ -161,7 +161,8 @@ function Fx.number(at: Vector3, text: string, color: Color3, size: number)
 		local l = Instance.new("TextLabel")
 		l.Name, l.BackgroundTransparency, l.Size, l.AnchorPoint, l.Position, l.Font, l.TextScaled = "T", 1, UDim2.fromScale(1, 1), Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), Theme.Font, true
 		local st = Instance.new("UIStroke")
-		st.Thickness, st.Color, st.Parent = 2.5, Theme.Ink, l
+		st.Thickness, st.Color, st.Parent = 2, Theme.Ink, l
+		pcall(function() (st :: any).StrokeSizingMode = (Enum :: any).StrokeSizingMode.ScaledSize; st.Thickness = 0.06 end) -- far names keep thin outlines
 		l.Parent = b
 		g = b
 	end
@@ -212,19 +213,22 @@ local function get(class: string): any
 	return o
 end
 local C = Color3.fromRGB
+-- measured on screenshots of the real Studio: the sun, the ambient light and the sky add up there, more than this burns out white floors
 Fx.Sky = {
-	{ amb = C(178, 184, 200), out = C(186, 192, 206), top = C(255, 246, 224), fog = C(168, 210, 255), fogs = C(214, 235, 255), density = 0.16, clock = 14.2, bright = 3.2, tint = C(255, 252, 245), sat = 0.24 },
-	{ amb = C(150, 142, 196), out = C(158, 152, 204), top = C(214, 206, 255), fog = C(38, 24, 78), fogs = C(96, 60, 170), density = 0.15, clock = 0, bright = 2.7, tint = C(236, 232, 255), sat = 0.28 },
-	{ amb = C(176, 192, 212), out = C(184, 200, 220), top = C(232, 246, 255), fog = C(196, 224, 246), fogs = C(238, 248, 255), density = 0.2, clock = 10.5, bright = 2.8, tint = C(240, 250, 255), sat = 0.2 },
-	{ amb = C(190, 134, 122), out = C(196, 138, 122), top = C(255, 176, 128), fog = C(74, 18, 12), fogs = C(214, 72, 26), density = 0.22, clock = 17.6, bright = 2.7, tint = C(255, 232, 218), sat = 0.26 },
-	{ amb = C(188, 178, 180), out = C(200, 190, 190), top = C(255, 240, 206), fog = C(255, 226, 206), fogs = C(255, 246, 230), density = 0.16, clock = 9.2, bright = 3.1, tint = C(255, 248, 240), sat = 0.22 },
+	{ amb = C(112, 118, 132), out = C(122, 128, 142), top = C(255, 246, 224), fog = C(168, 210, 255), fogs = C(214, 235, 255), density = 0.16, clock = 14.2, bright = 2, tint = C(255, 253, 248), sat = 0.02 },
+	{ amb = C(112, 106, 146), out = C(120, 114, 154), top = C(214, 206, 255), fog = C(38, 24, 78), fogs = C(96, 60, 170), density = 0.15, clock = 0, bright = 1.8, tint = C(240, 237, 255), sat = 0.06 },
+	{ amb = C(108, 118, 132), out = C(116, 126, 142), top = C(232, 246, 255), fog = C(196, 224, 246), fogs = C(238, 248, 255), density = 0.2, clock = 10.5, bright = 1.7, tint = C(244, 251, 255), sat = 0 },
+	{ amb = C(134, 98, 90), out = C(140, 100, 90), top = C(255, 176, 128), fog = C(74, 18, 12), fogs = C(214, 72, 26), density = 0.22, clock = 17.6, bright = 1.8, tint = C(255, 238, 228), sat = 0.04 },
+	{ amb = C(118, 112, 114), out = C(128, 120, 120), top = C(255, 240, 206), fog = C(255, 226, 206), fogs = C(255, 246, 230), density = 0.16, clock = 9.2, bright = 1.85, tint = C(255, 250, 244), sat = 0.01 },
 } :: { any }
 function Fx.mood(w: number, t: number)
 	local m = Fx.Sky[w]
+	local q = Config.WorldLight
 	local cc, at, bloom = get("ColorCorrectionEffect"), get("Atmosphere"), get("BloomEffect")
-	bloom.Intensity, bloom.Size, bloom.Threshold = 0.45, 22, 1.7
-	Fx.tween(Lighting, t, { Ambient = m.amb, OutdoorAmbient = m.out, ColorShift_Top = m.top, Brightness = m.bright, ClockTime = m.clock }, Enum.EasingStyle.Sine)
-	Fx.tween(at, t, { Density = m.density, Color = m.fog, Decay = m.fogs, Haze = 0.6, Glare = 0.1 }, Enum.EasingStyle.Sine)
-	Fx.tween(cc, t, { TintColor = m.tint, Saturation = m.sat, Contrast = 0.1, Brightness = 0.02 }, Enum.EasingStyle.Sine)
+	bloom.Intensity, bloom.Size, bloom.Threshold = 0.12, 14, 2.4
+	local function k(c: Color3): Color3 return Color3.new(math.min(c.R * q, 1), math.min(c.G * q, 1), math.min(c.B * q, 1)) end
+	Fx.tween(Lighting, t, { Ambient = k(m.amb), OutdoorAmbient = k(m.out), ColorShift_Top = Color3.new(m.top.R * 0.1, m.top.G * 0.1, m.top.B * 0.1), Brightness = m.bright * q, ClockTime = m.clock }, Enum.EasingStyle.Sine)
+	Fx.tween(at, t, { Density = m.density, Color = m.fog, Decay = m.fogs, Haze = 0.6, Glare = 0 }, Enum.EasingStyle.Sine)
+	Fx.tween(cc, t, { TintColor = m.tint, Saturation = m.sat, Contrast = 0.04, Brightness = 0 }, Enum.EasingStyle.Sine)
 end
 return Fx

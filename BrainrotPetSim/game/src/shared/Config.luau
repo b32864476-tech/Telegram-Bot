@@ -54,6 +54,8 @@ return {
 	WheelCost = 25, WheelWait = 86400,
 	Settings = { { id = "music", name = "Music" }, { id = "sfx", name = "Sounds" }, { id = "fast", name = "Low Graphics" }, { id = "others", name = "Show Other Pets" }, { id = "auto", name = "Auto Farm" }, { id = "skip", name = "Short Egg Animation" } },
 	Boards = { { id = "Coins", name = "MOST COINS" }, { id = "Power", name = "STRONGEST TEAM" }, { id = "Rebirths", name = "MOST REBIRTHS" }, { id = "Donated", name = "TOP SUPPORTERS" } },
+	-- light of all worlds: 1 = normal, 0.9 = darker, 1.1 = brighter
+	WorldLight = 1,
 	-- how big the players are (1 = the usual Roblox size)
 	BodyScale = 1.5,
 	-- music ids: calm tracks of the official Roblox library (APM Music), free to use in every game. 0 = silent; you can put your own ids here

@@ -43,6 +43,7 @@ local function prism(a: Vector3, b: Vector3, c: Vector3, h: number)
 end
 
 -- h: font size in studs, width: the words are never wider than this
+local TextService = game:GetService("TextService")
 local function label(parent: Instance, cf: CFrame, text: string, h: number, color: Color3, width: number)
 	local p = solid(Vector3.new(width, h * 1.45, 0.05), cf)
 	p.CanCollide, p.Transparency = false, 1
@@ -51,8 +52,17 @@ local function label(parent: Instance, cf: CFrame, text: string, h: number, colo
 	local px = math.min(28, 96 / (h * 1.21)) -- Roblox draws text up to size 100
 	g.Face, g.SizingMode, g.PixelsPerStud, g.LightInfluence, g.MaxDistance, g.AlwaysOnTop = Enum.NormalId.Front, Enum.SurfaceGuiSizingMode.PixelsPerStud, px, 0, 420, false
 	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency, l.Font, l.Text, l.TextColor3, l.TextScaled, l.TextWrapped = 1, Theme.Font, text, color, true, false
-	l.AnchorPoint, l.Position, l.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.new(1, -h * px * 0.2, 1.21 / 1.45, 0)
+	l.BackgroundTransparency, l.Font, l.Text, l.TextColor3 = 1, Theme.Font, text, color
+	l.AnchorPoint, l.Position, l.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1)
+	-- the size is counted here: TextScaled without wrapping falls back to tiny letters, with wrapping it may break the line
+	local function fit()
+		local size, room = math.min(100, h * px), width * px * 0.94
+		local ok, b = pcall(function() return TextService:GetTextSize(l.Text, size, Theme.Font, Vector2.new(1e5, 1e5)) end)
+		local wide = if ok and b then b.X else #l.Text * size * 0.62
+		l.TextSize = math.floor(math.max(8, size * math.min(1, room / math.max(wide, 1))))
+	end
+	fit()
+	l:GetPropertyChangedSignal("Text"):Connect(fit)
 	local s = Instance.new("UIStroke")
 	s.Thickness, s.Color, s.Parent = h * px * 0.09, Theme.Ink, l
 	l.Parent = g

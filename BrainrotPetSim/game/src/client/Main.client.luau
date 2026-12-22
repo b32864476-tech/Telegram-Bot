@@ -209,7 +209,7 @@ local function refreshHud()
 	end
 	hud.zone.Text = ctx.zoneName
 	local bar = hud.goal
-	Fx.tween(bar.Fill, 0.35, { Size = UDim2.new(math.clamp(ctx.goal, 0.03, 1), 0, 1, 0) })
+	Kit.fill(bar, ctx.goal, 0.35)
 	bar.Label.Text = ctx.goalText
 	hud.event.Visible = ctx.event
 	hud.event.Label.Text = "BRAINROT HOUR   2x COINS   " .. ctx.eventLeft
@@ -876,11 +876,12 @@ local function tutorial(t: number, root: BasePart)
 		return
 	end
 	if not tutBox then
-		tutBox = Kit.block(Theme.Panel, { Size = px(620, 66), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -132), Radius = 18, Stroke = 4, ZIndex = 8, Parent = hudFull }, { Kit.text("", 26, { Name = "Label", Size = UDim2.new(1, -20, 1, 0), Position = px(10, 0), ZIndex = 9 }) })
+		tutBox = require(C.ui.Quest).build()
+		tutBox.Parent = hudFull
 	end
 	tutBox.Visible = win == nil
 	if tutBox.Label.Text ~= def.text then
-		tutBox.Label.Text = def.text
+		require(C.ui.Quest).show(tutBox, def.text, def.goal, step, #Tutorial.Steps)
 		local sc = tutBox:FindFirstChildOfClass("UIScale") or Kit.new("UIScale", { Parent = tutBox })
 		sc.Scale = 0.6
 		Fx.tween(sc, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
@@ -983,7 +984,7 @@ Fx.mood(w0, 0.1)
 local tipAt, tipN = os.clock(), math.random(6)
 task.spawn(function()
 	while load.Parent do
-		loadBar.Fill.Size = UDim2.new(math.clamp(World.progress, 0.03, 1), 0, 1, 0)
+		Kit.fill(loadBar, World.progress)
 		loadBar.Label.Text = math.floor(World.progress * 100) .. "%"
 		if os.clock() - tipAt > 4 then
 			tipAt = os.clock()

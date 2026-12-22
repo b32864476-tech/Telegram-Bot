@@ -217,17 +217,29 @@ function Kit.window(title: string, icon: string, color: Color3, w: number, h: nu
 	return { root = root, body = body, close = close }
 end
 
+-- progress bar: a dark groove with a glossy strip inside, like a tube of paint. Kit.fill(bar, 0..1, seconds?) moves it
 function Kit.bar(value: number, color: Color3, text: string, props: Props?): any
-	local b = Kit.block(Color3.fromRGB(28, 8, 44), { Radius = 10, Stroke = 3 })
+	local b = Kit.block(Color3.fromRGB(36, 14, 58), { Radius = 10, Stroke = 3 })
 	for k, v in props or {} do
 		b[k] = v
 	end
-	new("Frame", { Name = "Fill", BackgroundColor3 = color, Size = UDim2.new(math.clamp(value, 0.03, 1), 0, 1, 0), Parent = b }, {
-		Kit.corner(10),
-		new("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.78, Size = UDim2.new(1, -12, 0, 4), Position = UDim2.fromOffset(6, 4) }, { Kit.corner(3) }),
+	local tall = b.Size.Y.Offset
+	local track = new("Frame", { Name = "Track", BackgroundTransparency = 1, Size = UDim2.new(1, -8, 1, -8), Position = UDim2.fromOffset(4, 4), Parent = b })
+	local fill = new("Frame", { Name = "Fill", BackgroundColor3 = WHITE, Size = UDim2.fromScale(1, 1), Parent = track }, {
+		Kit.corner(7),
+		new("UIGradient", { Rotation = 90, Color = ramp({ { 0, color:Lerp(WHITE, 0.45) }, { 0.45, color }, { 1, Kit.shade(color, 0.66) } }) }),
+		new("UISizeConstraint", { MinSize = Vector2.new(math.max(tall - 8, 14), 0) }), -- never a thin splinter
+		new("Frame", { Name = "Shine", BackgroundColor3 = WHITE, BackgroundTransparency = 0.55, Size = UDim2.new(1, -10, 0.2, 0), Position = UDim2.new(0, 5, 0.12, 0) }, { Kit.corner(4) }),
 	})
+	local _ = fill
 	Kit.text(text, 17, { Name = "Label", Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = b })
+	Kit.fill(b, value)
 	return b
+end
+function Kit.fill(bar: any, value: number, time: number?)
+	local f, v = bar.Track.Fill, math.clamp(value, 0, 1)
+	f.Visible = v > 0.001
+	if time then game:GetService("TweenService"):Create(f, TweenInfo.new(time), { Size = UDim2.fromScale(v, 1) }):Play() else f.Size = UDim2.fromScale(v, 1) end
 end
 
 -- tabs row; returns the row, calls pick(name)

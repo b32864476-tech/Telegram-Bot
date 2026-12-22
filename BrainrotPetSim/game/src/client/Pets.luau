@@ -169,7 +169,8 @@ function M.info(at: BasePart | Attachment, lines: { { any } }, height: number, w
 		t.Size, t.Position = UDim2.fromScale(1, l[3]), UDim2.fromScale(0, y)
 		y += l[3]
 		local s = Instance.new("UIStroke")
-		s.Thickness, s.Color, s.Parent = 2.5, Theme.Ink, t
+		s.Thickness, s.Color, s.Parent = 2, Theme.Ink, t
+		pcall(function() (s :: any).StrokeSizingMode = (Enum :: any).StrokeSizingMode.ScaledSize; s.Thickness = 0.06 end) -- far names keep thin outlines
 		t.Parent = g
 	end
 	g.Parent = at
