@@ -54,7 +54,7 @@ return function(E: any, dir: string): any
 		if r.parent and not ROOT[r.parent] and not known[r.parent] then add(r.parent) end
 		local q: any = {}
 		for k, v in r.p do if not SKIP[k] and k ~= "Name" then q[k] = val(v) end end
-		if next(r.attr) then q.Attr = r.attr end
+		if next(r.attr) then q.Attr = {}; for k, v in r.attr do q.Attr[k] = val(v) end end
 		if r.m then q.Mesh = r.m end
 		
 		table.insert(ops, { "n", id(o), r.class, r.p.Name, id(r.parent), q })
@@ -69,12 +69,16 @@ return function(E: any, dir: string): any
 		p[k] = true
 	end
 	function R.emit(o, n)
-		local r = raw[o].p
-		local a = raw[o].parent
-		local at = a and (raw[a].p.Position or (raw[a].p.CFrame and raw[a].p.CFrame.Position))
-		if at then table.insert(emits, { n = n, at = val(at), Color = val(r.Color), Size = val(r.Size), Speed = val(r.Speed), Lifetime = val(r.Lifetime), Acceleration = val(r.Acceleration or roblox.Vector3.zero), Drag = r.Drag or 0, smoke = r.LightEmission < 0.5 }) end
+		local r, a = raw[o], raw[o].parent
+		if not a then return end
+		local q: any = { n = n, pic = r.p.Name, id = id(o) }
+		for k, v in r.p do if not SKIP[k] and k ~= "Name" and k ~= "Enabled" then q[k] = val(v) end end
+		local base = raw[a]
+		q.cf = { (if base.c.supers.BasePart then base.p.CFrame else E.world(a)):GetComponents() }
+		if base.c.supers.BasePart then q.box = val(base.p.Size) end
+		table.insert(emits, q)
 	end
-	function R.sound(o) local r = raw[o].p; if not r.Looped then table.insert(sounds, { R.name1 or r.Name, r.PlaybackSpeed, r.Volume }) end end
+	function R.sound(o) local r = raw[o].p; if r.Looped then r.loop = true elseif true then table.insert(sounds, { R.name1 or r.Name, r.PlaybackSpeed, r.Volume }) end end
 	-- tweens really move here
 	local pi = math.pi
 	local OUT: { [string]: (number) -> number } = {
@@ -139,7 +143,7 @@ return function(E: any, dir: string): any
 			for k in ks do
 				if k == "CFrame" and r.class ~= "Camera" then table.insert(moves, o) continue end
 				if k == "CFrame" or k == "FieldOfView" and r.class == "Camera" then continue end
-				q[k] = if k == "Attr" then r.attr else val(r.p[k])
+				if k == "Attr" then q.Attr = {}; for n, v in r.attr do q.Attr[n] = val(v) end else q[k] = val(r.p[k]) end
 				if q[k] == nil then q[k] = false end
 				any = true
 			end

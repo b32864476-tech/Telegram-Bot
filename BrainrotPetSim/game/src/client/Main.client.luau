@@ -70,6 +70,7 @@ do
 	if boot then boot:Destroy() end
 end
 task.spawn(Fx.preload)
+task.spawn(function() require(script.Parent.Mesh).get("Props", "Crack") end)
 pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false); StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false); StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) end)
 
 -- ---------- icons, buttons ----------
@@ -205,6 +206,41 @@ local function refreshCtx()
 	ctx.zoneName, ctx.goal, ctx.goalText = goal()
 	ctx.event, ctx.eventLeft = now() < eventEnd, L.clock(eventEnd - now())
 end
+-- films: the whole interface glides over the edge of the screen it is nearest to, and comes back when the film is over
+local SIDE = { Menu = { -1, 0, 300 }, coins = { -1, 0, 300 }, gems = { -1, 0, 300 }, Right = { 1, 0, 300 }, Goal = { 0, -1, 220 }, Event = { 0, -1, 260 }, Team = { 0, 1, 220 } } :: { [string]: { number } }
+local away, film = 0, 0
+local TOAST = UDim2.new(0.5, 0, 0.21, 0)
+local function slide()
+	toastList.Position = TOAST - UDim2.fromScale(0, 0.55 * away)
+	if not hud then return end
+	for _, x in hud.root:GetChildren() do
+		local d = x:IsA("GuiObject") and SIDE[x.Name]
+		if d then
+			local g = x :: GuiObject
+			if not g:GetAttribute("Home") then g:SetAttribute("Home", g.Position) end
+			g.Position = (g:GetAttribute("Home") :: UDim2) + px(d[1] * d[3] * away, d[2] * d[3] * away)
+		end
+	end
+end
+local function cinema(on: boolean, now_: boolean?)
+	film += 1
+	local mine, from = film, away
+	if not on then hudGui.Enabled = true end
+	if now_ then
+		away = if on then 1 else 0
+		slide()
+		hudGui.Enabled = not on
+		return
+	end
+	task.spawn(function()
+		Fx.run(if on then 0.5 else 0.7, function(k)
+			if film ~= mine then return end
+			away = from + ((if on then 1 else 0) - from) * (if on then k * k * (3 - 2 * k) else 1 - (1 - k) ^ 4)
+			slide()
+		end)
+		if film == mine and on then hudGui.Enabled = false end
+	end)
+end
 local shown = { coins = 0, gems = 0 } :: { [string]: number }
 local teamKey, boostKey = "", ""
 local function refreshHud()
@@ -214,6 +250,7 @@ local function refreshHud()
 		hud = Hud.build(ctx)
 		Gain.hud = hud
 		hud.root.Parent = hudFull
+		slide()
 	end
 	hud.zone.Text = ctx.zoneName
 	local bar = hud.goal
@@ -401,10 +438,11 @@ local function travel(w: number, z: number)
 	end
 	if not s.unlocked[w .. "1"] then note("Unlock it first", false) return end
 	locked = true
-	hudGui.Enabled = false
-	Pets.hidden = true
+	cinema(true)
+	Travel.show = function() Pets.hidden = false end -- the pets come running while the player stands up
 	local old = World.id
-	local fine, good = pcall(Travel.play, w, function()
+	local fine, good = pcall(Travel.play, old, w, function()
+		Pets.hidden = true
 		local ok = Act:InvokeServer("Travel", w, z)
 		if not ok then w = old end
 		enter(w)
@@ -420,7 +458,8 @@ local function travel(w: number, z: number)
 		note("The trip was cancelled", false)
 	end
 	Pets.hidden = false
-	hudGui.Enabled = true
+	refreshHud()
+	cinema(false)
 	locked = false
 	zone = -1
 	refreshHud()
@@ -447,14 +486,14 @@ act = function(name: string, ...: any): (boolean, any)
 			close()
 			ctx.ui.auto = auto
 			locked = true
-			hudGui.Enabled = false
+			cinema(true)
 			local fine, err = pcall(Hatch.play, args[1], extra, (if s.settings.skip then 0.45 else 1) * (if s.passes.Fast then 0.5 else 1))
 			if not fine then
 				warn(err)
 				Hatch.busy = false
 				workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
 			end
-			hudGui.Enabled = true
+			cinema(false)
 			locked = false
 			Pets.celebrate()
 			if auto then task.delay(0.25, function() act("Hatch", args[1], args[2]) end) else open("Egg") end
@@ -634,6 +673,10 @@ function On.State(st: any, t: number, session: number)
 	end
 	refreshHud()
 	if win and not spinning and not locked and win.name ~= "Codes" then build(win.name, false) end
+end
+Travel.tell = function(stage: string) task.spawn(function() Act:InvokeServer("Trip", stage) end) end
+function On.Trip(p: Player, stage: string, w: number)
+	if p ~= me and p.Character and World.id == w then Travel.watch(p.Character, stage, w) end
 end
 function On.Money(c: number, g: number, total: number)
 	if s then
@@ -829,6 +872,7 @@ local function toy(kind: string, i: number)
 end
 local function cannon(x: any, root: BasePart)
 	flying, locked = true, true
+	cinema(true)
 	root.Anchored = true
 	local cam = workspace.CurrentCamera
 	local mouth = x.cf * CFrame.new(0, 11 * x.sc.Y, 10 * x.sc.Z)
@@ -903,6 +947,7 @@ local function toys(dt: number, t: number, root: BasePart, hum: Humanoid)
 					root.Anchored = false -- whatever happens, the player can move again
 					workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
 					flying, locked = false, false
+					cinema(false)
 				end)
 				return
 			end
@@ -1199,7 +1244,7 @@ Water.set(w0)
 findSpots()
 drawBoards()
 task.spawn(function() Pets.fill(Data) end)
-hudGui.Enabled = false
+cinema(true, true)
 locked = true
 Fx.zoneMusic(w0, 0)
 Fx.sound("reveal", 1.1, 0.7)
@@ -1207,7 +1252,8 @@ Fx.tween(load, 0.7, { Position = UDim2.fromScale(0.5, -2.6) }, Enum.EasingStyle.
 task.delay(0.75, function() load:Destroy() end)
 local fresh = (s.tutorial or 0) == 0 and s.total == 0
 Tutorial.welcome(fresh, me.DisplayName, info.offline or 0)
-hudGui.Enabled = true
+refreshHud()
+cinema(false)
 locked = false
 refreshHud()
 Tutorial.step = if (s.tutorial or 0) >= #Tutorial.Steps then 0 else (s.tutorial or 0) + 1

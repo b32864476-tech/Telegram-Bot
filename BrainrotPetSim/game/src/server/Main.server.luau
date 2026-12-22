@@ -26,7 +26,7 @@ for w, world in Worlds do
 	pad.Parent = workspace
 end
 
-type P = { s: any, save: boolean, joined: number, target: { number }?, nextHit: number, toy: any, hatch: any, calls: number, callT: number, dirty: boolean, best: number }
+type P = { s: any, save: boolean, joined: number, target: { number }?, nextHit: number, toy: any, hatch: any, calls: number, callT: number, dirty: boolean, best: number, trip: number? }
 local all: { [Player]: P } = {}
 local boards: { [string]: { any } } = {}
 local eventEnd = 0
@@ -212,6 +212,14 @@ Act.OnServerInvoke = function(p: Player, name: any, ...: any): ...any
 	if name == "Hello" then -- what the client needs when it has just started
 		sync(p, d)
 		return true, nil, { boards = boards, offline = d.toy.offline or 0, event = eventEnd }
+	end
+	if name == "Trip" then -- the others in this world see how somebody flies away or lands
+		local stage = ...
+		if stage ~= "go" and stage ~= "land" then return false end
+		if t - (d.trip or -99) < 1.5 then return false end
+		d.trip = t
+		for q, e in all do if q ~= p and e.s.world == d.s.world then Push:FireClient(q, "Trip", p, stage, d.s.world) end end
+		return true
 	end
 	if name == "World" then -- health of everything in the current world
 		local out = {}

@@ -66,6 +66,7 @@ local JOINT = {
 	{ "Torso", "Right Hip", "Right Leg", cf(1, -1, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0), cf(0.5, 1, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0) },
 	{ "Torso", "Left Hip", "Left Leg", cf(-1, -1, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0), cf(-0.5, 1, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0) },
 }
+local SCALE = 1
 local function wrap(a) return (a + math.pi) % (2 * math.pi) - math.pi end
 local function actor()
 	local c = me.Character
@@ -133,7 +134,8 @@ local function tick()
 		for _, j in JOINT do
 			local a, b = c:FindFirstChild(j[1]), c:FindFirstChild(j[3])
 			local m = a:FindFirstChild(j[2])
-			b.CFrame = a.CFrame * j[4] * (m and m.Transform or CF()) * j[5]:Inverse()
+			local q = SCALE
+			b.CFrame = a.CFrame * (j[4].Rotation + j[4].Position * q) * (m and m.Transform or CF()) * (j[5].Rotation + j[5].Position * q):Inverse()
 		end
 	end
 	R.frame({ cam = { cam.CFrame:GetComponents() }, fov = cam.FieldOfView, cur = F.cursor, cap = F.cap, finger = M.Tutorial and M.Tutorial.point and raw[M.Tutorial.point].id or nil, w = M.World and M.World.id or 1, l = F.hum and F.hum() or {} })
@@ -201,8 +203,21 @@ E.task.spawn(function() E.run(srv, "") end)
 E.go(2)
 E.task.spawn(function() E.run(cli, "") end)
 local client = root.StarterPlayer.StarterPlayerScripts.Game.Client
-for _, k in { "World", "Pets", "Mesh", "Fx", "Tutorial", "Hatch", "Travel" } do M[k] = E.module(client[k]) end
+for _, k in { "World", "Pets", "Mesh", "Fx", "Tutorial", "Hatch", "Travel", "Sky" } do M[k] = E.module(client[k]) end
 local Kit = E.module(client.ui.Kit)
+M.Sky.Size = 32
+do -- the small pictures of particles for the painter
+	local Spark = E.module(client.Spark)
+	for n, f in Spark.shapes do
+		local b = buffer.create(48 * 48 * 2)
+		for y = 1, 46 do for x = 1, 46 do
+			local a, l = f((x + 0.5) / 24 - 1, (y + 0.5) / 24 - 1)
+			buffer.writeu8(b, y * 48 + x, math.clamp(a, 0, 1) * 255); buffer.writeu8(b, 2304 + y * 48 + x, math.clamp(l, 0, 1) * 255)
+		end end
+		fs.writeFile(OUT .. "/pic_" .. n .. ".raw", buffer.tostring(b))
+	end
+end
+SCALE = E.module(client.Parent.Shared.Config).BodyScale
 Kit.drawPet = function() end -- the painter shows ready pictures of the same models
 local get = M.Mesh.get
 M.Mesh.get = function(f, n, c) local m = get(f, n, c); if m then R.tag(m, f .. "/" .. n) end return m end
@@ -212,8 +227,8 @@ local Data = E.module(S("ReplicatedStorage").Data.Data)
 local play = M.Fx.sound
 M.Fx.sound = function(n, p, v, at) R.name1 = n .. ":" .. (p or 1) .. ":" .. (v or 1); local s = play(n, p, v, at); R.name1 = nil; return s end
 local loop0, loops = M.Fx.loop, {}
-M.Fx.loop = function(n)
-	local set, stop = loop0(n)
+M.Fx.loop = function(n, at)
+	local set, stop = loop0(n, at)
 	local x = { n = n, v = 0, p = 1 }
 	table.insert(loops, x)
 	return function(v, p) x.v, x.p = v, p; set(v, p) end, function(t) x.stop, x.t, x.v0 = E.now, t, x.v; stop(t) end
@@ -294,7 +309,7 @@ local function hud(on) gui.Hud.Enabled = on end
 local function on(name) return not ONLY or ONLY == name end
 local function scene(name, f) if on(name) then R.start(name); f(); R.stop(); F.cam, F.cap, F.cursor = nil, nil, nil end end
 local function closeWin() F.cursor = nil; E.fire(E.sig(S("UserInputService"), "InputBegan"), { UserInputType = E.Enum.UserInputType.Gamepad1, KeyCode = E.Enum.KeyCode.ButtonB }, false); go(0.35) end
-local function menu(name) return gui.Hud.Hud.Menu:FindFirstChild(name) end
+local function menu(name) for _, x in gui.Hud:GetDescendants() do if x.Name == name and x.Parent.Name == "Menu" then return x end end return nil end
 local function window() for _, c in gui.Windows.Full:GetChildren() do if c:IsA("Frame") then return c end end return nil end
 
 go(60, function() return M.World.progress >= 1 end)
@@ -444,7 +459,7 @@ if PART == 1 then
 		R.start("08_shop")
 		local function see(name, big, small, f, t)
 			cap(big, small, true)
-			click(menu(name) or gui.Hud.Hud.Right:FindFirstChild(name) or find(name), 0.9)
+			click(menu(name) or nil or find(name), 0.9)
 			if f then f() end
 			go(t or 0.7)
 			closeWin()
@@ -512,7 +527,7 @@ else
 	saved.unlocked["12"], saved.unlocked["13"], saved.unlocked["14"] = true, true, true
 	for v = 2, w - 1 do for z = 1, 4 do saved.unlocked[v .. "" .. z] = true end end
 	team({ { rare(w - 1, 4, 5), 1 }, { rare(w - 1, 4, 4), 2 }, { rare(w - 1, 3, 5), 1 }, { rare(w - 1, 3, 4), 3 }, { rare(w - 1, 2, 5), 1 }, { rare(w - 1, 2, 4), 1 } })
-	give(Data.worlds[w].price * 1.24, 900)
+	give((Data.worlds[w] or Data.worlds[5]).price * 1.24, 900)
 	-- the trip starts in the world before
 	if w > 2 then
 		server("Travel", w - 1, 1)
@@ -523,6 +538,33 @@ else
 	local O = Places.Offset[w - 1]
 	put(Places.spawn(M.World.data, w - 1), O)
 	go(2)
+	if ONLY == "look" then -- stills of the world before: waterfall, egg places, crystals and trees, a gate
+		E.module(client.Water).set(w - 1)
+		local W = M.World
+		hud(false)
+		scene("look", function()
+			local function shot(e, l, t, fov) F.cam = function() return E.lookAt(e, l), fov or 60 end; go(t) end
+			local O = Places.Offset[w - 1]
+			local f = W.falls[1]
+			for _, x in W.falls do if not x.edge and x.sc.X > f.sc.X * 0.8 then f = x end end
+			local p = f.cf.Position
+			shot((f.cf * CF(30, 22, 62)).Position, p + V(0, 26, 0), 1)
+			for _, z in { 3, 4, 2 } do
+				local e = W.data.eggs[z]
+				local a = O + V(e[2], e[3], e[4])
+				local d = A(0, math.rad(e[5]), 0) * V(0, 0, 1)
+				shot(a + d * 70 + V(0, 46, 0), a, 0.4)
+			end
+			local n = 0
+			for _, q in W.data.props do
+				local k = W.data.kinds[q[1]]
+				if string.find(k, "Crystal") and q[6] > 0.8 and n < 1 and q[3] < 60 then n += 1; local a = O + V(q[2], q[3], q[4]); shot(a + V(26, 14, 30), a + V(0, 5, 0), 0.4) end
+			end
+			local g = W.gates[2]
+			shot((g.cf * CF(16, 14, 40)).Position, (g.cf * CF(0, 8, 0)).Position, 0.4)
+		end)
+		print("done look") process.exit(0)
+	end
 	scene(w .. "0_trip", function()
 		cap("WORLD " .. w, "Opens for " .. L.fmt(Data.worlds[w].price) .. " coins", true)
 		go(0.8)
@@ -531,7 +573,7 @@ else
 		click(find(L.fmt(Data.worlds[w].price), window()), 0.1)
 		F.cursor = nil; cap(nil)
 		go(40, function() return M.World.id == w and M.World.progress >= 1 and gui.Hud.Enabled end)
-		go(1.6)
+		go(8)
 		R.stop(); R.start(w .. "1_world")
 		hud(false); M.Pets.hidden = true
 		cap(string.upper(Data.worlds[w].name), Data.worlds[w].tag)

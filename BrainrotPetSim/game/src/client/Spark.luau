@@ -88,8 +88,58 @@ function M.draw(name: string): buffer
 	end
 	return b
 end
+-- film quality sheets (gen/vfx.py), 4 x 4 frames or one picture; stored small, drawn twice as large with smooth steps between the points
+M.sheets = { smoke = 4, smoke2 = 4, flame = 4, shock = 4, bolt = 4, flare = 1, streak = 1, dot = 1, wind = 1 } :: { [string]: number }
+local function sheet(name: string): (number, buffer)
+	local src = (game:GetService("ReplicatedStorage"):WaitForChild("Assets"):WaitForChild("Vfx"):WaitForChild(name) :: StringValue).Value
+	local raw = require(script.Parent.Parent.Shared.Pack).base64(src)
+	local n = buffer.readu16(raw, 2)
+	local out = buffer.create(n * n * 16)
+	local clock = os.clock()
+	for y = 0, n * 2 - 1 do
+		local v = math.clamp((y - 0.5) / 2, 0, n - 1)
+		local y0 = math.floor(v)
+		local y1, fy = math.min(y0 + 1, n - 1), v - y0
+		for x = 0, n * 2 - 1 do
+			local u = math.clamp((x - 0.5) / 2, 0, n - 1)
+			local x0 = math.floor(u)
+			local x1, fx = math.min(x0 + 1, n - 1), u - x0
+			local a, b, c, d = 4 + y0 * n + x0, 4 + y0 * n + x1, 4 + y1 * n + x0, 4 + y1 * n + x1
+			local p, q, r, s = (1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy
+			local al = buffer.readu8(raw, a) * p + buffer.readu8(raw, b) * q + buffer.readu8(raw, c) * r + buffer.readu8(raw, d) * s
+			local m = n * n
+			local li = buffer.readu8(raw, a + m) * p + buffer.readu8(raw, b + m) * q + buffer.readu8(raw, c + m) * r + buffer.readu8(raw, d + m) * s
+			buffer.writeu32(out, (y * n * 2 + x) * 4, math.floor(al) * 16777216 + math.floor(li) * 65793)
+		end
+		if os.clock() - clock > 0.005 then task.wait() clock = os.clock() end
+	end
+	return n * 2, out
+end
+-- all sheets one after the other in the background, so that no effect ever waits for its picture
+function M.warm() task.spawn(function() for name in M.sheets do M.get(name) end end) end
 local done: { [string]: any } = {}
+local wait_: { [string]: { thread } } = {}
 function M.get(name: string): any
+	if wait_[name] then
+		table.insert(wait_[name], coroutine.running())
+		coroutine.yield()
+	elseif done[name] == nil and M.sheets[name] then
+		wait_[name] = {}
+		local ok, res = pcall(function()
+			local n, b = sheet(name)
+			local size = Vector2.new(n, n)
+			local img = AssetService:CreateEditableImage({ Size = size })
+			img:WritePixelsBuffer(Vector2.zero, size, b)
+			local c = Content.fromObject(img)
+			local ok2, r, light = pcall(function() return AssetService:CreateDataModelContentAsync(c) end)
+			return if ok2 and r == Enum.CreateContentResult.Success then light else c
+		end)
+		done[name] = if ok then res else false
+		if ok then require(script.Parent.Mesh).hold("spark_" .. name, res, "ParticleEmitter") end
+		local w = wait_[name]
+		wait_[name] = nil :: any
+		for _, th in w do task.spawn(th) end
+	end
 	if done[name] == nil then
 		done[name] = false
 		local ok, res = pcall(function()

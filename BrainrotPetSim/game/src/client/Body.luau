@@ -4,6 +4,8 @@
 local RunS, Players = game:GetService("RunService"), game:GetService("Players")
 local M = {}
 M.fly = nil :: any -- { arms, legs, head, wave, k } while a cinematic moves my own body
+M.stay = {} :: { [Model]: CFrame } -- where the pets of a player wait while the body is not on the ground
+M.others = {} :: { [Model]: any } -- the same for other players whose trip is shown here
 local me = Players.LocalPlayer
 local sin, A = math.sin, CFrame.Angles
 -- the same animations that the standard R6 "Animate" script plays
@@ -71,16 +73,21 @@ local function joint(from: Instance?, name: string, pose: CFrame, k: number)
 	local m = from and from:FindFirstChild(name)
 	if m and m:IsA("Motor6D") then m.Transform = m.Transform:Lerp(pose, k) end
 end
-RunS.PreSimulation:Connect(function()
-	local f, char = M.fly, me.Character
-	if not f or not char then return end
+local function apply(char: Model, f: any)
 	local t, w, k = os.clock(), f.wave, math.clamp(f.k, 0, 1)
 	local torso, root = char:FindFirstChild("Torso"), char:FindFirstChild("HumanoidRootPart")
-	joint(torso, "Right Shoulder", A(-0.25, 0, f.arms + sin(t * 7) * w), k)
-	joint(torso, "Left Shoulder", A(-0.25, 0, -f.arms + sin(t * 7 + 1.4) * w), k)
-	joint(torso, "Right Hip", A(-0.08, 0, f.legs + sin(t * 6) * w * 0.7), k)
-	joint(torso, "Left Hip", A(-0.08, 0, f.legs * 0.6 + sin(t * 6 + 2) * w * 0.7), k)
-	joint(root, "RootJoint", CFrame.identity, k)
+	-- low: 0 stands .. 1 kneels on one knee, the right hand goes to the ground when it lands (hand = 1)
+	-- power: a fighter who gathers strength: legs wide, a little lower, fists at the sides, the chest forward
+	local low, hand, pow = f.low or 0, f.hand or 0, f.power or 0
+	joint(torso, "Right Shoulder", A(-0.25 - 0.42 * pow, 0, f.arms + sin(t * 7) * w + (0.95 - f.arms) * hand - 0.45 * pow), k)
+	joint(torso, "Left Shoulder", A(-0.25 - 0.5 * hand - 0.42 * pow, 0, -f.arms + sin(t * 7 + 1.4) * w + (1.15 + f.arms) * hand + 0.9 * low * (1 - hand) + 0.45 * pow), k)
+	joint(torso, "Right Hip", A(-0.08 - 0.58 * pow, 0, f.legs + sin(t * 6) * w * 0.7 + 1.35 * low + 0.3 * pow), k)
+	joint(torso, "Left Hip", A(-0.08 - 0.58 * pow, 0, f.legs * 0.6 + sin(t * 6 + 2) * w * 0.7 + 1.15 * low + 0.26 * pow), k)
+	joint(root, "RootJoint", CFrame.new(0, 0, (-1.25 * low - 0.32 * pow) * char:GetScale()) * A(0.5 * low + 0.2 * pow, 0, 0), k)
 	joint(torso, "Neck", A(f.head, 0, 0), k)
+end
+RunS.PreSimulation:Connect(function()
+	if M.fly and me.Character then apply(me.Character, M.fly) end
+	for char, f in M.others do if char.Parent then apply(char, f) else M.others[char] = nil end end
 end)
 return M

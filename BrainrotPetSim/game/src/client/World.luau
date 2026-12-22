@@ -180,8 +180,9 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 	for _, b in data.br do used[b[1]] = true end
 	used[W.river.fall] = true
 	Mesh.sweep(function(folder, name)
+		if name == "Crack" then return true end
 		if folder == "Ground" then return starts(name, "W" .. id .. "_") end
-		return used[name] or used[(string.gsub(name, "_%d$", ""))] or starts(name, "Water") or starts(name, "Worm") or starts(name, "Guide") or false
+		return used[name] or used[(string.gsub(name, "_%d$", ""))] or starts(name, "Water") or starts(name, "Guide") or false
 	end)
 	local function live(): boolean return my == token end
 	-- floors

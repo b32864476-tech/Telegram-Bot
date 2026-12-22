@@ -230,6 +230,32 @@ for i, c in M.World.data.pens do go(Places.Offset[1] + V(c[1], c[2] + 3, c[3]), 
 local t = {}
 for _, k in { "Trampoline", "Cannon", "Treadmill", "Hoop", "JumpPad", "Pen", "Cave" } do table.insert(t, k .. "=" .. (paid[k] or 0)); if not paid[k] then E.errors["TEST: toy never paid: " .. k] = 1 end end
 say("toys paid:", table.concat(t, " "))
+-- 4b. another player flies away beside me: I see the cracks, the smoke and the pose, and everything is gone afterwards
+do
+	local raw = E.raw
+	local friend = E.join(202, "Friend")
+	E.fire(E.sig(S("Players"), "PlayerAdded"), friend)
+	E.go(2)
+	local c = friend.Character
+	local root = c.HumanoidRootPart
+	E.set(root, "CFrame", me.Character.HumanoidRootPart.CFrame * roblox.CFrame.new(20, 0, 0))
+	local y = root.Position.Y
+	local call = raw[S("ReplicatedStorage").Net.Act].p.OnServerInvoke
+	local function cracks() local n = 0; for _, x in E.workspace:GetChildren() do if x.Name == "Crack" then n += 1 end end return n end
+	local base = cracks()
+	E.task.spawn(function() call(friend, "Trip", "go") end)
+	E.go(3.2)
+	local mid, up = cracks() - base, 0
+	E.go(2, nil, function() up = math.max(up, root.Position.Y - y) return false end)
+	E.go(9)
+	local after = cracks() - base
+	E.task.spawn(function() call(friend, "Trip", "land") end)
+	E.go(1)
+	local land = cracks() - base
+	E.go(12)
+	say("friend's trip: cracks", mid, "height", math.floor(up), "left", after, "landing", land, "left", cracks() - base, "back on the ground", math.abs(root.Position.Y - y) < 3)
+	if mid ~= 1 or up < 500 or after ~= 0 or land ~= 1 or cracks() ~= base or math.abs(root.Position.Y - y) > 3 then E.errors["TEST: the trip of another player"] = 1 end
+end
 -- 5. all worlds
 local todo = {}
 for _, a in process.args do table.insert(todo, tonumber(a)) end

@@ -1,0 +1,146 @@
+--!strict
+-- Film effects made of the particle sheets of gen/vfx.py: rolling smoke with its own shadow, energy, pressed air, lightning, sparks.
+local Fx = require(script.Parent.Fx)
+local Debris = game:GetService("Debris")
+local M = {}
+local V, CF, A, R, C = Vector3.new, CFrame.new, CFrame.Angles, NumberRange.new, Color3.fromRGB
+local K, S = NumberSequenceKeypoint.new, NumberSequence.new
+local WHITE = Color3.new(1, 1, 1)
+local pi = math.pi
+local function seq(...: number): NumberSequence -- time, value, time, value ...
+	local q, out = { ... }, {}
+	for i = 1, #q, 2 do table.insert(out, K(q[i], q[i + 1])) end
+	return S(out)
+end
+local function many(n: number): number return if Fx.low then math.ceil(n * 0.35) else n end
+local function dye(a: Color3, b: Color3): ColorSequence return ColorSequence.new(a, b) end
+local function spot(parent: Instance, cf: CFrame): Attachment
+	local a = Instance.new("Attachment")
+	a.Parent = parent
+	a.WorldCFrame = cf
+	return a
+end
+-- everything that blows up once. foot: on the ground, color: the light, power 0..1.5, up: with a column of smoke into the sky
+function M.blast(foot: Vector3, color: Color3, power: number, up: boolean)
+	local box = Instance.new("Part")
+	box.Name, box.Anchored, box.CanCollide, box.CanQuery, box.CanTouch, box.Transparency, box.Size, box.CFrame = "Blast", true, false, false, false, 1, Vector3.one, CF(foot)
+	box.Parent = workspace.CurrentCamera
+	Debris:AddItem(box, 6)
+	local light, dust = color:Lerp(WHITE, 0.45), color:Lerp(C(244, 242, 248), 0.93)
+	-- a wall of smoke rolls away over the ground
+	for i = 1, 12 do
+		local a = i / 12 * pi * 2
+		local out = V(math.cos(a), 0.16, math.sin(a)).Unit
+		local at = spot(box, CFrame.lookAt(foot + V(0, 0.8, 0) + out * 1.5, foot + V(0, 0.8, 0) + out * 9) * A(-pi / 2, 0, 0))
+		local e = Fx.emitter(at, { Pic = if i % 2 == 0 then "smoke" else "smoke2", Color = dye(dust:Lerp(light, 0.12), dust), LightEmission = 0.08, LightInfluence = 0.7, Size = seq(0, 2.4 * power, 0.25, 7 * power, 1, 12 * power), Transparency = seq(0, 0.1, 0.5, 0.25, 1, 1), Speed = R(26 * power, 64 * power), Drag = 3.4, Lifetime = R(1.1, 2.3), SpreadAngle = Vector2.new(16, 16), Acceleration = V(0, 3.5, 0), Rotation = R(0, 360), RotSpeed = R(-50, 50) })
+		e:Emit(many(7))
+	end
+	local top = spot(box, CF(foot + V(0, 0.6, 0)))
+	if up then
+		Fx.emitter(top, { Pic = "smoke2", Color = dye(dust:Lerp(light, 0.2), dust), LightEmission = 0.15, LightInfluence = 0.6, Size = seq(0, 3, 0.3, 8, 1, 13), Transparency = seq(0, 0.1, 0.6, 0.35, 1, 1), Speed = R(30, 190), Drag = 3, Lifetime = R(1.2, 2.4), SpreadAngle = Vector2.new(7, 7), Rotation = R(0, 360), RotSpeed = R(-60, 60) }):Emit(many(40))
+	else
+		Fx.emitter(top, { Pic = "smoke", Color = dye(dust, dust), LightEmission = 0.12, LightInfluence = 0.6, Size = seq(0, 3, 0.3, 7, 1, 10), Transparency = seq(0, 0.15, 0.6, 0.4, 1, 1), Speed = R(8, 40), Drag = 3, Lifetime = R(1, 2), SpreadAngle = Vector2.new(50, 50), Rotation = R(0, 360), RotSpeed = R(-60, 60) }):Emit(many(20))
+	end
+	-- fronts of pressed air: two lie on the ground, one stands
+	for i = 1, 2 do
+		Fx.emitter(spot(box, CF(foot + V(0, 0.35 + 0.5 * i, 0))), { Pic = "shock", Orientation = Enum.ParticleOrientation.VelocityPerpendicular, Color = ColorSequence.new(if i == 1 then WHITE else light), LightEmission = 0.9, Brightness = 2, Size = seq(0, 10 * power, 0.35, 66 * power / i, 1, 96 * power / i), Speed = R(0.05, 0.05), Lifetime = R(0.75 + 0.2 * i), SpreadAngle = Vector2.zero, Rotation = R(0, 360) }):Emit(1)
+	end
+	Fx.emitter(top, { Pic = "shock", Color = ColorSequence.new(light), LightEmission = 1, Size = seq(0, 6 * power, 1, 44 * power), Transparency = S(0.35, 0.7), Speed = R(0), Lifetime = R(0.5), Rotation = R(0, 360) }):Emit(1)
+	Fx.emitter(top, { Pic = "flare", Color = dye(WHITE, light), LightEmission = 1, Brightness = 3, Size = seq(0, 16 * power, 0.2, 46 * power, 1, 0), Speed = R(0), Lifetime = R(0.32), Rotation = R(0, 360), ZOffset = 3 }):Emit(2)
+	Fx.emitter(top, { Pic = "streak", Orientation = Enum.ParticleOrientation.VelocityParallel, Color = dye(WHITE, color), LightEmission = 1, Brightness = 3, Size = seq(0, 2.4, 0.4, 1.7, 1, 0), Squash = S(0.8), Speed = R(40 * power, 120 * power), Drag = 2.4, Lifetime = R(0.35, 0.95), SpreadAngle = Vector2.new(82, 82), Acceleration = V(0, -70, 0) }):Emit(many(46))
+	Fx.emitter(top, { Pic = "dot", Color = dye(light, color), LightEmission = 1, Brightness = 2.5, Size = seq(0, 0.7, 0.5, 0.45, 1, 0), Speed = R(6, 34), Drag = 1.6, Lifetime = R(1.2, 3), SpreadAngle = Vector2.new(75, 75), Acceleration = V(0, 3, 0) }):Emit(many(40))
+end
+-- the gathering of power around a body: set(low, load) 0..1 every frame, bolt(n) = lightning, puff() = smoke out of the cracks; the second function lets the last particles die
+function M.charge(foot: Vector3, color: Color3, body: number): (any, () -> ())
+	local box = Instance.new("Part")
+	box.Name, box.Anchored, box.CanCollide, box.CanQuery, box.CanTouch, box.Transparency, box.Size, box.CFrame = "Charge", true, false, false, false, 1, V(3.4 * body, 0.4, 3.4 * body), CF(foot + V(0, 0.2, 0))
+	box.Parent = workspace.CurrentCamera
+	local wide = box:Clone()
+	wide.Size, wide.Parent = V(30, 0.3, 30), box
+	local light, dust = color:Lerp(WHITE, 0.5), color:Lerp(C(244, 242, 248), 0.93)
+	local mid = spot(box, CF(foot + V(0, 3 * body, 0)))
+	local bolt = Fx.emitter(mid, { Pic = "bolt", Color = dye(WHITE, light), LightEmission = 1, Brightness = 4, Size = seq(0, 4 * body, 1, 6.4 * body), Transparency = seq(0, 0, 0.6, 0.2, 1, 1), Speed = R(0), Lifetime = R(0.08, 0.17), Rotation = R(0, 360), ZOffset = 1.5 })
+	local low_ = Fx.emitter(wide, { Pic = "bolt", Color = dye(WHITE, light), LightEmission = 1, Brightness = 4, Size = seq(0, 3, 1, 4.5), Transparency = seq(0, 0, 0.6, 0.2, 1, 1), Speed = R(0), Lifetime = R(0.1, 0.2), Rotation = R(60, 120), ZOffset = 1 })
+	local smoke = Fx.emitter(wide, { Pic = "smoke", Color = dye(dust, dust), LightEmission = 0.12, LightInfluence = 0.7, Size = seq(0, 2, 0.3, 6, 1, 10), Transparency = seq(0, 0.2, 0.5, 0.4, 1, 1), Speed = R(6, 20), Drag = 2.5, Lifetime = R(0.8, 1.6), SpreadAngle = Vector2.new(20, 20), Rotation = R(0, 360), RotSpeed = R(-50, 50) })
+	local list: { { any } } = {
+		-- tongues of energy all around, bright at the feet
+		{ Fx.emitter(box, { Pic = "flame", Orientation = Enum.ParticleOrientation.FacingCameraWorldUp, Color = dye(light, color), LightEmission = 0.95, Brightness = 2.2, Size = seq(0, 6 * body, 0.4, 10 * body, 1, 12 * body), Transparency = seq(0, 0.7, 0.2, 0.42, 1, 0.9), Speed = R(9, 17), Lifetime = R(0.4, 0.7), SpreadAngle = Vector2.new(4, 4), ZOffset = -1 }), 26, 26 },
+		{ Fx.emitter(box, { Pic = "streak", Orientation = Enum.ParticleOrientation.VelocityParallel, Color = dye(WHITE, color), LightEmission = 1, Brightness = 3, Size = seq(0, 0, 0.3, 2.1, 1, 0), Speed = R(16, 46), Lifetime = R(0.4, 0.9), SpreadAngle = Vector2.new(4, 4), Acceleration = V(0, 22, 0) }), 16, 40 },
+		{ Fx.emitter(mid, { Pic = "flare", Color = dye(light, color), LightEmission = 1, Brightness = 1.4, Size = seq(0, 9 * body, 0.5, 13 * body, 1, 9 * body), Transparency = seq(0, 1, 0.5, 0.62, 1, 1), Speed = R(0), Lifetime = R(0.5), Rotation = R(0, 360), RotSpeed = R(-30, 30), ZOffset = -2 }), 5, 9 },
+		-- air is pulled in over the ground and turns up around the body
+		{ Fx.emitter(mid, { Pic = "wind", Orientation = Enum.ParticleOrientation.VelocityPerpendicular, Color = dye(WHITE, light), LightEmission = 0.8, Size = seq(0, 15 * body, 1, 5 * body), Transparency = seq(0, 1, 0.3, 0.3, 1, 1), Speed = R(2, 9), SpreadAngle = Vector2.new(9, 9), Lifetime = R(0.45, 0.8), Rotation = R(0, 360), RotSpeed = R(320, 560) }), 9, 12 },
+		{ Fx.emitter(wide, { Pic = "smoke2", Color = dye(dust, dust), LightEmission = 0.1, LightInfluence = 0.7, Size = seq(0, 2.5, 0.4, 7, 1, 10), Transparency = seq(0, 0.85, 0.3, 0.55, 1, 1), Speed = R(1, 4), Lifetime = R(0.9, 1.7), SpreadAngle = Vector2.new(30, 30), Acceleration = V(0, 5, 0), Rotation = R(0, 360), RotSpeed = R(-50, 50) }), 16, 14 },
+		{ Fx.emitter(wide, { Pic = "dot", Color = dye(light, color), LightEmission = 1, Brightness = 2.5, Size = seq(0, 0, 0.2, 0.5, 1, 0), Speed = R(2, 9), Lifetime = R(1, 2), SpreadAngle = Vector2.new(10, 10), Acceleration = V(0, 5, 0) }), 18, 26 },
+	}
+	local k = if Fx.low then 0.35 else 1
+	local me = {}
+	function me.set(low: number, load: number)
+		for _, q in list do q[1].Rate = (q[2] * low + q[3] * load * low) * k end
+	end
+	function me.bolt(n: number)
+		bolt:Emit(math.ceil(n * 2))
+		low_:Emit(many(math.ceil(n * 3)))
+	end
+	function me.puff() smoke:Emit(many(12)) end
+	return me, function()
+		for _, q in list do q[1].Rate = 0 end
+		Debris:AddItem(box, 2)
+	end
+end
+-- torn air behind a body that shoots away: smooth ribbons, a tail of smoke and sparks. returns stop()
+function M.wake(root: BasePart, color: Color3, body: number): (() -> (), (Vector3, number) -> ())
+	local own: { Instance } = {}
+	local light = color:Lerp(WHITE, 0.55)
+	for i = 1, 5 do
+		local a = i / 5 * pi * 2
+		local w = if i == 5 then 1 else 0.28
+		local c = if i == 5 then Vector3.zero else V(math.cos(a), 0, math.sin(a)) * 1.5
+		local p, q = Instance.new("Attachment"), Instance.new("Attachment")
+		p.Position, q.Position = (c + V(-w, -1.5, 0)) * body, (c + V(w, -1.5, 0)) * body
+		p.Parent, q.Parent = root, root
+		local t = Instance.new("Trail")
+		t.Attachment0, t.Attachment1, t.FaceCamera, t.LightEmission, t.LightInfluence, t.Brightness = p, q, true, 1, 0, 2
+		t.Color, t.Lifetime, t.Transparency = dye(WHITE, if i == 5 then light else color), if i == 5 then 0.28 else 0.2, seq(0, if i == 5 then 0.5 else 0.4, 0.3, if i == 5 then 0.72 else 0.6, 1, 1)
+		t.WidthScale = if i == 5 then seq(0, 0.5, 0.3, 1, 1, 2.6) else S(1, 0)
+		t.Parent = root
+		for _, x in { p, q, t } :: { Instance } do table.insert(own, x) end
+	end
+	local at = Instance.new("Attachment")
+	at.Position, at.Parent = V(0, -2.4 * body, 0), root
+	table.insert(own, at)
+	-- the body is faster than the frames: smoke is born along the whole way of the last moment
+	local way = Instance.new("Part")
+	way.Name, way.Anchored, way.CanCollide, way.CanQuery, way.CanTouch, way.Transparency, way.Size, way.CFrame = "Way", true, false, false, false, 1, V(1.4, 4, 1.4) * body, root.CFrame
+	way.Parent = workspace.CurrentCamera
+	table.insert(own, way)
+	local smoke = Fx.emitter(way, { Pic = "smoke", Color = dye(WHITE, C(240, 240, 248)), LightEmission = 0.2, LightInfluence = 0.5, Size = seq(0, 4, 1, 17), Transparency = seq(0, 0.15, 0.5, 0.4, 1, 1), Speed = R(1, 9), Lifetime = R(0.6, 1.3), SpreadAngle = Vector2.new(180, 180), Rotation = R(0, 360), RotSpeed = R(-60, 60) })
+	local sparks = Fx.emitter(at, { Pic = "streak", Orientation = Enum.ParticleOrientation.VelocityParallel, Color = dye(WHITE, color), LightEmission = 1, Brightness = 3, Size = seq(0, 2.6, 1, 0), Speed = R(-60, -20), Lifetime = R(0.25, 0.6), SpreadAngle = Vector2.new(24, 24) })
+	smoke.Rate, sparks.Rate = many(330), many(90)
+	return function()
+		smoke.Rate, sparks.Rate = 0, 0
+		task.delay(1.4, function() for _, x in own do x:Destroy() end end)
+	end, function(p, long)
+		way.Size = V(1.4 * body, long, 1.4 * body)
+		way.CFrame = CF(p - V(0, 2 * body + long / 2, 0))
+	end
+end
+-- lines of speed around the camera: set(where the camera is, strength 0..1), stop()
+function M.speed(): ((CFrame, number) -> (), () -> ())
+	local box = Instance.new("Part")
+	box.Name, box.Anchored, box.CanCollide, box.CanQuery, box.CanTouch, box.Transparency, box.Size = "Speed", true, false, false, false, 1, V(46, 2, 46)
+	box.Parent = workspace.CurrentCamera
+	local e = Fx.emitter(box, { Pic = "streak", EmissionDirection = Enum.NormalId.Bottom, Orientation = Enum.ParticleOrientation.VelocityParallel, LockedToPart = true, LightEmission = 1, Color = ColorSequence.new(WHITE), Size = seq(0, 7, 1, 7), Squash = S(1.4), Transparency = S(0.55), Speed = R(240, 340), Lifetime = R(0.3, 0.42), SpreadAngle = Vector2.zero })
+	return function(cf, k)
+		box.CFrame = cf * CF(0, 46, 0)
+		e.Rate = many(150) * k
+	end, function() box:Destroy() end
+end
+-- a ring of torn air that hangs where the body has broken through
+function M.ring(at: Vector3, color: Color3, size: number)
+	local a = Instance.new("Attachment")
+	a.Parent = workspace.Terrain
+	a.WorldPosition = at
+	Fx.emitter(a, { Pic = "shock", Orientation = Enum.ParticleOrientation.VelocityPerpendicular, Color = dye(WHITE, color), LightEmission = 1, Brightness = 2, Size = seq(0, size * 0.25, 1, size), Speed = R(0.05), Lifetime = R(0.7), SpreadAngle = Vector2.zero, Rotation = R(0, 360) }):Emit(2)
+	Debris:AddItem(a, 1.2)
+end
+return M

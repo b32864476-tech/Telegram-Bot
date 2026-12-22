@@ -15,6 +15,7 @@ M.enemy = {} :: { [Player]: { i: number, t: number } }
 M.hidden = false
 M.spar = nil :: any -- the champion of an arena my pets are training with
 local me = Players.LocalPlayer
+local Body = require(script.Parent.Body)
 local folder = Instance.new("Folder")
 folder.Name, folder.Parent = "Pets", workspace
 local SIZE = 2.3
@@ -158,13 +159,14 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 		if (not squads[p] or squads[p].key ~= key) and not loading[p] then
 			loading[p] = true
 			task.spawn(function()
-				loadSquad(p, key, r.Position)
+				loadSquad(p, key, (if c and Body.stay[c] then Body.stay[c] else r.CFrame).Position)
 				loading[p] = nil
 			end)
 		end
 		local s = squads[p]
 		if not s then continue end
-		local look = r.CFrame.LookVector
+		local rc = if c and Body.stay[c] then Body.stay[c] else r.CFrame
+		local look = rc.LookVector
 		look = Vector3.new(look.X, 0, look.Z)
 		look = if look.Magnitude > 0.01 then look.Unit else -Vector3.zAxis
 		local side = Vector3.new(-look.Z, 0, look.X)
@@ -198,7 +200,7 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 			else
 				local row, col = (i - 1) // COLS, (i - 1) % COLS
 				local inRow = math.min(COLS, n - row * COLS)
-				goal = r.Position - look * (4.5 + room + row * (room * 2 + 1)) + side * ((col - (inRow - 1) / 2) * (room * 2 + 1)) - Vector3.new(0, 3 * Config.BodyScale, 0)
+				goal = rc.Position - look * (4.5 + room + row * (room * 2 + 1)) + side * ((col - (inRow - 1) / 2) * (room * 2 + 1)) - Vector3.new(0, 3 * Config.BodyScale, 0)
 			end
 			local to = goal - x.pos
 			local flat = Vector3.new(to.X, 0, to.Z)
@@ -214,7 +216,7 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 				if enemy and not x.near then x.pos += apart(x.pos, enemy.cf.Position, foeR + x.rig.wide, dt) end
 			end
 			local v = x.vel.Magnitude
-			local y = M.ground(Vector3.new(x.pos.X, math.max(x.pos.Y, r.Position.Y - 4), x.pos.Z)) or math.max(goal.Y, (World.sea or -1e6) - 0.7)
+			local y = M.ground(Vector3.new(x.pos.X, math.max(x.pos.Y, rc.Position.Y - 4), x.pos.Z)) or math.max(goal.Y, (World.sea or -1e6) - 0.7)
 			if not World.river.lava and World.sea and M.ground(x.pos) then y = math.max(y, World.sea - math.min(World.WADE - 0.25, x.rig.height * 0.2)) end -- small ones swim, big ones wade
 			x.pos = Vector3.new(x.pos.X, x.pos.Y + (y - x.pos.Y) * (1 - math.exp(-dt * 14)), x.pos.Z)
 			-- close to the enemy: it stays "near" until the pet really leaves, so nothing flickers at the border
@@ -234,7 +236,7 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 					if M.onStrike then M.onStrike(enemy) end
 				end
 				if struck and enemy and enemy == M.spar then M.thud(x.pos, 1, x.rig.height) end
-				if struck and enemy and not Fx.low and (r.Position - cam).Magnitude < 120 then
+				if struck and enemy and not Fx.low and (rc.Position - cam).Magnitude < 120 then
 					local at = x.pos + (enemy.cf.Position - x.pos) * 0.62
 					Fx.burst(Vector3.new(at.X, x.pos.Y + x.rig.height * 0.55, at.Z), Color3.fromRGB(255, 240, 190), 3, 12, 0.9)
 				end

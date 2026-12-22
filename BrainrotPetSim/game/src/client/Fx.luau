@@ -40,7 +40,10 @@ local BASE: { [string]: { number } } = {
 	coin = { 127645268874265, 1, 0.55, 0.045, 0.6 }, hit = { 9120728815, 1.15, 0.35, 0.1, 0.4 }, crit = { 9114753510, 1.1, 0.4, 0.26, 0.8 }, smash = { 9120801590, 1, 0.35, 0, 0.9 },
 	crack = { 9113959343, 1, 2.4, 0.18, 0.65 }, reveal = { 15675043410, 1, 0.7 }, rare = { 1839997962, 1, 0.75, 0.06, 2.2 }, chime = { 9126073001, 1, 1.7, 0.105, 0.85 },
 	whoosh = { 9120718279, 1.1, 0.5, 0.44, 1.3 }, boom = { 9114224721, 1.1, 0.5, 0, 3 }, cannon = { 3149249837, 1, 0.5, 0, 1.8 }, splash = { 9120585252, 1.1, 0.9, 0.145, 2 }, jump = { 12222124, 1, 0.5, 0.095, 0.6 }, ice = { 9114858583, 1.1, 0.5, 0.19, 1.8 },
-	-- long ones for the trips
+	-- the trips: gathering power, lightning, smoke, stones, the sound barrier, the body that cuts the air
+	flame = { 9120009360, 1, 0.7, 0.12, 2.1 }, rise = { 9117297453, 1, 1.7, 0.28, 2.9 }, zap = { 9116280117, 1, 0.5, 0.14, 1.3 }, zap2 = { 9116281093, 1, 0.55, 0.12, 1.5 },
+	steam = { 9125579324, 1, 3, 0.05, 2.25 }, stones = { 9118693443, 1, 0.4, 0.62, 3 }, thunder = { 9120016021, 1, 1.3, 0.2, 6.5 }, sonic = { 9119382258, 1, 0.5, 0.06, 4.4 }, pass = { 9114377713, 1, 1.4, 0.95, 4.2 },
+	hum = { 9125636146, 1, 4, 1, 41 }, tear = { 9120742158, 1, 2.6, 3, 12 },
 	wind = { 9113287001, 1, 2.6, 2, 26.5 }, rumble = { 9112824733, 1.6, 0.8 },
 }
 local group = Instance.new("SoundGroup")
@@ -63,6 +66,7 @@ function Fx.preload()
 	for n in BASE do
 		for _ = 1, if n == "hit" or n == "coin" or n == "tick" or n == "hover" then 4 else 2 do table.insert(list, voice(n)) end
 	end
+	Spark.warm()
 	pcall(function() game:GetService("ContentProvider"):PreloadAsync(list) end)
 end
 function Fx.sound(name: string, pitch: number?, volume: number?, at: BasePart?): Sound?
@@ -86,15 +90,20 @@ function Fx.sound(name: string, pitch: number?, volume: number?, at: BasePart?):
 	assert(s)
 	s.PlaybackSpeed = (if mine then 1 else b[2]) * (pitch or 1)
 	s.Volume = (if mine then 0.5 else b[3]) * (volume or 1)
+	if at then -- a copy of its own in the world: it may disappear together with the place
+		s = s:Clone()
+		Debris:AddItem(s, 8)
+	end
 	s.Parent = at or SS
 	s:Play()
 	return s
 end
 -- a long sound that changes smoothly: returns set(volume, pitch) and stop(time)
-function Fx.loop(name: string): ((number, number) -> (), (number) -> ())
+function Fx.loop(name: string, at: Instance?): ((number, number) -> (), (number) -> ())
 	local b = BASE[name]
 	local s = Instance.new("Sound")
 	s.SoundId, s.Looped, s.Volume, s.SoundGroup, s.Parent = "rbxassetid://" .. b[1], true, 0, group, SS
+	if at then s.RollOffMaxDistance, s.Parent = 160, at end
 	if b[4] then s.PlaybackRegionsEnabled, s.LoopRegion = true, NumberRange.new(b[4], b[5]) end
 	if Fx.sfx then s:Play() end
 	return function(v, p) s.Volume, s.PlaybackSpeed = v * b[3], math.max(p * b[2], 0.05) end, function(t)
@@ -144,6 +153,15 @@ function Fx.emitter(parent: Instance, o: any): ParticleEmitter
 	e.LightEmission, e.Rate = 0.8, 0
 	local pic = Spark.get(o.Pic or "glint")
 	if pic then (e :: any).TextureContent = pic end
+	e.Name = o.Pic or "glint"
+	if Spark.sheets[e.Name] == 4 then
+		pcall(function()
+			e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
+			e.FlipbookMode = if e.Name == "bolt" then Enum.ParticleFlipbookMode.Random else Enum.ParticleFlipbookMode.OneShot
+			;(e :: any).FlipbookBlendFrames = e.Name ~= "bolt"
+			if e.Name == "bolt" then e.FlipbookFramerate, e.FlipbookStartRandom = NumberRange.new(20), true end
+		end)
+	end
 	for k, v in o do if k ~= "Pic" then (e :: any)[k] = v end end
 	e.Parent = parent
 	return e
@@ -159,14 +177,19 @@ function Fx.burst(at: Vector3, color: Color3, n: number, speed: number, size: nu
 	a.WorldPosition = at
 	a.Parent = workspace.Terrain
 	local dust = pic == true
-	local list = if dust then { "cloud" } elseif pic then { pic :: string } elseif n > 4 then { "glint", "stud" } else { "glint" }
+	local list = if dust then { "smoke", "smoke2" } elseif pic then { pic :: string } elseif n > 4 then { "glint", "stud", "streak" } else { "glint" }
 	for i, name in list do
+		if name == "streak" then -- thin sparks fly ahead
+			Fx.emitter(a, { Pic = "streak", Orientation = Enum.ParticleOrientation.VelocityParallel, Color = ColorSequence.new(Color3.new(1, 1, 1), color), LightEmission = 1, Brightness = 2, Size = NumberSequence.new(size * 0.9, 0), Speed = NumberRange.new(speed * 0.7, speed * 1.8), Drag = 2, Lifetime = NumberRange.new(0.2, 0.55), SpreadAngle = Vector2.new(180, 180), Acceleration = Vector3.new(0, -speed, 0) }):Emit(math.ceil(n * 0.4))
+			Fx.emitter(a, { Pic = "flare", Color = ColorSequence.new(Color3.new(1, 1, 1), color), LightEmission = 1, Brightness = 2, Size = NumberSequence.new(size * 3.4, 0), Speed = NumberRange.new(0), Lifetime = NumberRange.new(0.2), Rotation = NumberRange.new(0, 360), ZOffset = 1 }):Emit(1)
+			continue
+		end
 		local solid = name ~= "glint" and name ~= "ember"
 		local e = Fx.emitter(a, { Pic = name, Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), if solid then 0 else 0.35), color), Size = puff(if name == "stud" then size * 0.5 else size), Speed = NumberRange.new(speed * 0.4, speed), Lifetime = NumberRange.new(0.4, 0.9), SpreadAngle = Vector2.new(180, 180), Acceleration = Vector3.new(0, if dust then 2 else -speed * 1.4, 0), Drag = if dust then 3 else 1.5, Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-200, 200), LightEmission = if dust then 0 elseif solid then 0.25 else 0.9 })
-		if dust then e.Transparency = NumberSequence.new(0.25, 1) end
+		if dust then e.Transparency, e.Size, e.Lifetime, e.LightInfluence = NumberSequence.new(0.15, 0.9), NumberSequence.new(size * 0.8, size * 2.2), NumberRange.new(0.6, 1.2), 0.6 end
 		e:Emit(if #list == 1 then n elseif i == 1 then math.ceil(n * 0.6) else math.ceil(n * 0.4))
 	end
-	Debris:AddItem(a, 1.2)
+	Debris:AddItem(a, 1.6)
 end
 -- flat studs that fly out and fall: breaking things, confetti
 function Fx.chips(at: Vector3, color: Color3, n: number, speed: number, size: number)

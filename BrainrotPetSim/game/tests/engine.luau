@@ -103,9 +103,16 @@ local function child(o: any, k: string): any
 	for _, c in raw[o].kids do if raw[c].p.Name == k then return c end end
 	return nil
 end
+function M.world(o: any): any -- where an attachment is
+	local r = raw[o]
+	local q = r.parent and raw[r.parent]
+	local own = r.p.CFrame or roblox.CFrame.new(r.p.Position or DEF.Vector3)
+	return (if q and q.c.supers.BasePart then q.p.CFrame or DEF.CFrame else DEF.CFrame) * own
+end
 local COMPUTED: { [string]: (any, any) -> any } = {
 	Position = function(o, r) if r.c.supers.BasePart then return (r.p.CFrame or DEF.CFrame).Position end return r.p.Position end,
-	WorldPosition = function(o, r) return r.p.Position or DEF.Vector3 end,
+	WorldPosition = function(o, r) return M.world(o).Position end,
+	WorldCFrame = function(o, r) return M.world(o) end,
 	ClassName = function(_, r) return r.class end,
 	AbsoluteSize = function() return roblox.Vector2.new(100, 50) end,
 	ViewportSize = function() return M.viewport or roblox.Vector2.new(1280, 720) end,
@@ -163,10 +170,14 @@ I.__newindex = function(o, k, v)
 	local m = r.c.members[k]
 	if k == "OnServerInvoke" or k == "OnClientInvoke" or k == "ProcessReceipt" then r.p[k] = v return end
 	if not m or m[1] ~= "P" then error(k .. " is not a valid member of " .. r.class .. ' "' .. r.p.Name .. '"', 2) end
-	if m[3] == 1 and not (k == "WorldPosition") then error("cannot write read-only " .. r.class .. "." .. k, 2) end
+	if m[3] == 1 and not (k == "WorldPosition" or k == "WorldCFrame") then error("cannot write read-only " .. r.class .. "." .. k, 2) end
 	if k == "Parent" then if v ~= nil and not isInst(v) then error("bad Parent " .. tostring(v), 2) end setParent(o, v) return end
 	check(r, k, m, v)
-	if k == "WorldPosition" then k = "Position" end
+	if k == "WorldPosition" or k == "WorldCFrame" then -- an attachment keeps its place relative to the part
+		local q = r.parent and raw[r.parent]
+		local base = if q and q.c.supers.BasePart then q.p.CFrame or DEF.CFrame else DEF.CFrame
+		if k == "WorldPosition" then k, v = "Position", (base:Inverse() * roblox.CFrame.new(v)).Position else k, v = "CFrame", base:Inverse() * v end
+	end
 	if k == "Position" and r.c.supers.BasePart then local c = r.p.CFrame or DEF.CFrame; r.p.CFrame = c.Rotation + v if M.rec then M.rec.prop(o, "CFrame") end return end
 	r.p[k] = v
 	if M.rec then M.rec.prop(o, k) end
