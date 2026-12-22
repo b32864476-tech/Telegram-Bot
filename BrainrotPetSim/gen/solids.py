@@ -3,7 +3,7 @@ kind -> [[shape b|c, x,y,z, sx,sy,sz, r00..r22], ...] in Roblox axes, model unit
 import json,glob,sys,itertools,numpy as np
 from scipy.spatial import ConvexHull
 import props,themes
-OWN=('Stairs','Bridge','RopeBridge','Pen','Dock','Cave','CaveSand','CaveNeon','CaveLava','Portal','Arch','Rib','Boat','Trampoline','Treadmill','Oak','Pine','Palm','CubeTree','DeadTree','FireTree','SnowPine','PinkTree','GoldTree','Lamp','LampBlue','ObbyPad','ObbyPadBlue','Windmill','Hoop','Bush','Alien','AlienB','Lily','Waterfall','LavaFall')
+OWN=('Stairs','Bridge','RopeBridge','Pen','Dock',*[c+n for c in('Cave','CaveSand','CaveNeon','CaveLava') for n in('','2','3','4','5')],'Portal','Arch','Rib','Boat','Trampoline','Treadmill','Oak','Pine','Palm','CubeTree','DeadTree','FireTree','SnowPine','PinkTree','GoldTree','Lamp','LampBlue','ObbyPad','ObbyPadBlue','Windmill','Hoop','Bush','Alien','AlienB','Lily','Waterfall','LavaFall')
 SOFT=('#1fa8e8',)                                   # water in basins
 kinds=sorted({k for f in glob.glob('../game/data/World*.json') for k in json.load(open(f))['kinds']}|{'Chest'})
 Q=np.array([[1,0,0],[0,0,1],[0,-1,0]],float)          # Blender axes -> Roblox axes

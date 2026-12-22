@@ -22,7 +22,7 @@ local Block = require(script.Parent.Block)
 local folder = Instance.new("Folder")
 folder.Name, folder.Parent = "Pets", workspace
 local SIZE = 2.3
-type Pet = { ghost: number?, stuck: number?, turn: number?, trail: Trail?, tag: BillboardGui?, near: boolean, lunge: number, push: Vector3, kick: Vector3, hop: number, slot: number, rig: any, pos: Vector3, vel: Vector3, yaw: number, phase: number, seed: number, attack: number, joy: number, born: number, key: string }
+type Pet = { glass: number?, ghost: number?, stuck: number?, turn: number?, trail: Trail?, tag: BillboardGui?, near: boolean, lunge: number, push: Vector3, kick: Vector3, hop: number, slot: number, rig: any, pos: Vector3, vel: Vector3, yaw: number, phase: number, seed: number, attack: number, joy: number, born: number, key: string }
 type Squad = { key: string, pets: { Pet }, foe: any }
 local squads: { [Player]: Squad } = {}
 local ray = RaycastParams.new()
@@ -154,7 +154,23 @@ local function spread(dt: number, eye: Vector3)
 	end
 end
 function M.team(p: Player): { Pet } return if squads[p] then squads[p].pets else {} end
-local COLS = 3
+local LANE = 2.6 * Config.BodyScale -- half of the free lane behind the player: the camera looks through it
+-- pets that stand between the camera and me become glass
+local function veil(x: any, cam: Vector3, me_: Vector3, dt: number)
+	local mid = x.pos + Vector3.new(0, x.rig.height * 0.5, 0)
+	local way = me_ - cam
+	local long = way.Magnitude
+	local k = if long > 1 then (mid - cam):Dot(way) / (long * long) else 0
+	local off = (mid - (cam + way * math.clamp(k, 0, 1))).Magnitude
+	local want = if k > -0.1 and k < 0.92 and off < math.max(x.rig.wide, (x.rig.span or 0) * 0.9, x.rig.height * 0.5) * 1.05 + 1 then 0.78 else 0
+	local old = x.glass or 0
+	local new = old + (want - old) * (1 - math.exp(-dt * 9))
+	if math.abs(new - want) < 0.01 then new = want end
+	if new == old then return end
+	x.glass = new
+	for _, p in x.rig.parts do p.LocalTransparencyModifier = new end
+	for _, g in x.rig.gear or {} do g.part.LocalTransparencyModifier = new end
+end
 function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 	local cam = workspace.CurrentCamera.CFrame.Position
 	spread(dt, cam)
@@ -188,7 +204,9 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 		local n = #s.pets
 		-- everybody gets own room: the biggest pet of the team decides
 		local room = 2
-		for _, x in s.pets do room = math.max(room, x.rig.wide) end
+		local span = 0 -- wings reach further than the body
+		for _, x in s.pets do room, span = math.max(room, x.rig.wide), math.max(span, x.rig.span or 0) end
+		span = math.max(room, math.min(span, room * 1.7))
 		local foeR = if enemy then (enemy.r or 4.2 * enemy.s) else 0
 		local ringR = math.max(foeR + room + 2.6, n * (room * 2 + 0.8) / (2 * math.pi))
 		if s.foe ~= enemy then
@@ -211,9 +229,10 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 				goal = enemy.cf.Position + Vector3.new(math.cos(x.slot) * ringR, 0, math.sin(x.slot) * ringR)
 				face = enemy.cf.Position
 			else
-				local row, col = (i - 1) // COLS, (i - 1) % COLS
-				local inRow = math.min(COLS, n - row * COLS)
-				goal = rc.Position - look * (4.5 + room + row * (room * 2 + 1)) + side * ((col - (inRow - 1) / 2) * (room * 2 + 1)) - Vector3.new(0, 3 * Config.BodyScale, 0)
+				-- two on each side, the middle stays free
+				local row, col = (i - 1) // 4, (i - 1) % 4
+				local out = LANE + span + (col // 2) * (room * 2 + 1)
+				goal = rc.Position - look * (2.5 + room * 0.7 + row * (room * 2 + 1) + (col // 2) * room * 0.5) + side * (if col % 2 == 0 then -out else out) - Vector3.new(0, 3 * Config.BodyScale, 0)
 			end
 			local to = goal - x.pos
 			local flat = Vector3.new(to.X, 0, to.Z)
@@ -291,8 +310,10 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 			x.kick *= math.exp(-dt * 4)
 			x.hop = math.max(0, x.hop - dt * 2.4)
 			air += 4 * x.hop * (1 - x.hop) * 2.6
-			if x.tag then x.tag.Enabled = (x.pos - workspace.CurrentCamera.CFrame.Position).Magnitude > 14 end -- a name right before the eyes would cover everything
-			if x.trail then x.trail.Enabled = v > 3 or a > 0.3 and a < 0.6 or x.hop > 0 end
+			if p == me then veil(x, workspace.CurrentCamera.CFrame.Position, r.Position + Vector3.new(0, 1.5, 0), dt) end
+			local eye = (x.pos - workspace.CurrentCamera.CFrame.Position).Magnitude
+			if x.tag then x.tag.Enabled = eye > 14 end -- a name right before the eyes would cover everything
+			if x.trail then x.trail.Enabled = eye > 20 and (v > 3 or a > 0.3 and a < 0.6 or x.hop > 0) end
 			x.joy = math.max(0, x.joy - dt * 0.9)
 			local grow = math.clamp((os.clock() - x.born) / 0.45, 0.02, 1)
 			grow = 1 + 2.2 * (grow - 1) ^ 3 + 1.2 * (grow - 1) ^ 2

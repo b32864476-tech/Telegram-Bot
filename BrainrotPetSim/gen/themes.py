@@ -41,6 +41,13 @@ T={2:((-1,1),mp(('Alien','AlienB','Meteor','Alien','AlienB','Alien','Dish'),('Ro
  4:((-1,-1),mp(('FireTree','Spire','DeadTree'),('RockHell','RockRed'),('CrystalRed','RockHell'),('CrystalRed','CrystalOrange'),('MountHell','MountLava'),B('Spire','SkullRock','SkullRock','Oven','ChainPost','Rib','ChainPost','ChainPost','Spire','Pot','Spire')),[pal('#5a1c20','#6c262a','#5a2422','#a03a1c'),pal('#3f2a30','#503640','#46282c','#8a4a3a'),pal('#7a2a14','#8e361c','#64281a','#d9661c'),pal('#38102a','#4a1838','#46142e','#c2243a')],pal('#46262c','#5a3038','#1f0f14','#7a3a34'),'lava',('#ff5a0a','#ff7a14','#ffa01e','#ffe07a','#ff6a10','#ffc84a')),
  5:((1,1),mp(('GoldTree','PinkTree','CloudRock','GoldTree','PinkTree'),('CloudRock',),('FlowerWhite','FlowerPink','FlowerYellow'),('CrystalGold','CrystalPink','CrystalBlue'),('MountHeaven',),B('Column','Arch','BigHarp','Cherub','Column','CloudRock','Column','Cherub','PinkTree','Fountain','Column')),[pal('#fff0d0','#fff8e4','#e0b870','#ffd98a'),pal('#d8f0ff','#e8f8ff','#90bcdc','#ffe6a8'),pal('#ffdcf2','#ffe9f8','#d898c0','#fff4e0'),pal('#fff8e0','#ffffff','#e6c25a','#ffe08a')],pal('#fff4dc','#ffffff','#e0b870','#f4d79c'),'cloud',('#dceeff','#eaf5ff','#f6fbff','#ffffff','#7dd8ff','#ffffff'))}
 WAT=('#1484d8','#2aa4ea','#63c8f5','#e8f8ff','#1f9be6','#a9e4fb')
+# every world has its own four caves: the same rooms in the colours of the zones (stone, dark stone, crystals)
+CAVES={2:(('#6a6480','#3f3a54','#8dff3a'),('#9a5230','#5f3016','#ffb02e'),('#2f6494','#1a385a','#4fe3ff'),('#4f3090','#2a1850','#ff6ae0')),
+ 3:(('#9fc0de','#6a90b4','#4fe3ff'),('#7fb8d8','#477a9e','#7dffe0'),('#6a7f9c','#40526e','#ff8a2e'),('#8a94c8','#525a92','#c9a2ff')),
+ 4:(('#642a28','#3e1719','#ff5a14'),('#58404a','#33242b','#ff3a1a'),('#70301e','#421a12','#ffc02e'),('#541a38','#300e22','#ff3a6a')),
+ 5:(('#fbe6bc','#e2bf84','#ffe12e'),('#d4eafa','#9fc6e0','#7df0ff'),('#ffd6ef','#dda6cf','#ff7ad2'),('#fff2cc','#e6c25a','#7df0ff'))}
+for _w,_c in CAVES.items():
+    for _k,_q in zip(('Cave','CaveSand','CaveNeon','CaveLava'),_c): P_[_k+str(_w)]=lambda q=_q:props.cave(*q); T[_w][1][_k]=_k+str(_w)
 import style; style.install(P_)
 import trees; trees.install(P_)
 def arenas(J):

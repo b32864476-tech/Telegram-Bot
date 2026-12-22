@@ -95,9 +95,9 @@ function H.play(eggId: string, got: { { id: string, new: boolean, mut: string?, 
 		halves[i] = Puppet.new("Eggs", eggId .. "_open", 1.25, folder)
 		for _, p in halves[i].parts do p.CFrame = CFrame.new(0, -5000, 0) end
 		-- tall and wide pets are made smaller so that the whole pet is in the frame
-		local m = Mesh.get("Pets", Mut.key(g.id, g.mut))
-		local fit = if m then math.min(1.5, 5.9 / m.size.Y, (if n > 1 then 7.2 else 11) / m.size.X) else 1.5
-		pets[i] = { rig = Puppet.new("Pets", g.id, fit * (if n == 1 then 1 + 0.09 * select(2, Mut.size(g.size)) else 1), folder, 1, g.mut), at = at, cf = CFrame.new(0, -5000, 0) }
+		local wide, high = Puppet.reach(g.id, g.mut)
+		local fit = math.min(1.5, 5.7 / high, (if n > 1 then 9 else 12.5) / wide)
+		pets[i] = { rig = Puppet.new("Pets", g.id, fit * (if n == 1 then 1 + 0.05 * select(2, Mut.size(g.size)) else 1), folder, 1, g.mut), at = at, cf = CFrame.new(0, -5000, 0) }
 		for _, p in pets[i].rig.parts do p.CFrame = CFrame.new(0, -5000, 0) end
 	end
 	local dof = Instance.new("DepthOfFieldEffect")
@@ -178,7 +178,7 @@ function H.play(eggId: string, got: { { id: string, new: boolean, mut: string?, 
 	end
 	Fx.run(T * 0.44 + (if top >= 5 then 0.7 else 0), function(k)
 		local t = k * (T * 0.44)
-		cam.CFrame = shot * CFrame.new(0, 0, -1.6 * smooth(k * 1.4)) * CFrame.Angles(0, 0, 0)
+		cam.CFrame = shot * CFrame.new(0, (if n > 1 then -1.9 else -1.5) * smooth(k * 2.4), (if n > 1 then 6 else 8) * smooth(k * 2.4) - 0.8 * smooth(k)) -- back and down: the whole pet is seen above its card
 		for q, p in rays do
 			p.CFrame = CFrame.lookAt(center - from * 5, eye) * CFrame.Angles(0, 0, q / 9 * math.pi * 2 + os.clock() * 0.5) * CFrame.new(0, 14, 0)
 			p.Transparency = 0.72 + 0.28 * (1 - smooth(k * 4))
@@ -194,7 +194,8 @@ function H.play(eggId: string, got: { { id: string, new: boolean, mut: string?, 
 			local j = math.clamp(t / 0.7, 0, 1)
 			local pop = 1 + 2.70158 * (j - 1) ^ 3 + 1.70158 * (j - 1) ^ 2
 			local jump = 4 * j * (1 - j) * 3.2
-			x.cf = CFrame.new(x.at + Vector3.new(0, jump + 0.2, 0)) * CFrame.Angles(0, face + (1 - smooth(j)) * 7 + 0.25 * sin(t * 1.5), 0)
+			x.spot = x.at + side * ((i - (n + 1) / 2) * 2.3 * smooth(j)) -- as far apart as the cards
+			x.cf = CFrame.new(x.spot + Vector3.new(0, jump + 0.2, 0)) * CFrame.Angles(0, face + (1 - smooth(j)) * 7 + 0.25 * sin(t * 1.5), 0)
 			x.grow = math.max(pop, 0.05)
 			x.state = { t = t + i, speed = 0, phase = 0, seed = i * 1.7, joy = if t > 0.7 and t < 1.7 then t - 0.7 else nil }
 		end
@@ -214,7 +215,7 @@ function H.play(eggId: string, got: { { id: string, new: boolean, mut: string?, 
 		cam.FieldOfView = fov + (backFov - fov) * m
 		light.Brightness = 5 * (1 - m)
 		for _, x in pets do
-			x.cf = CFrame.new(x.at:Lerp(target, m) + Vector3.new(0, 4 * k * (1 - k) * 5, 0)) * CFrame.Angles(0, face + m * 5, 0)
+			x.cf = CFrame.new((x.spot or x.at):Lerp(target, m) + Vector3.new(0, 4 * k * (1 - k) * 5, 0)) * CFrame.Angles(0, face + m * 5, 0)
 			x.grow = math.max(1 - m, 0.03)
 		end
 		show(pets)

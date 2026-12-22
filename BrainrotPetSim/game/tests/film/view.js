@@ -40,7 +40,7 @@ function build(n){ // three.js object of a part
  const p=n.p,s=skin(n);if(n.o){S.remove(n.o);n.o=null}if(s=='HumanoidRootPart')return;let g,m;
  if(s&&BODY[s]){g=s=='Head'?head:box;m=s=='Head'?new T.MeshLambertMaterial({map:face}):new T.MeshLambertMaterial({color:col(BODY[s])});n.fix=s=='Head'?[1,1,1]:null}
  else if(p.Mesh){if(!packs.get(p.Mesh.slice(0,p.Mesh.lastIndexOf('/'))))throw Error('no mesh '+p.Mesh);g=geo(p.Mesh);n.unit=g.size}else g=p.Shape=='Cylinder'?cyl:p.Shape=='Ball'?ball:box;
- const o=n.o=new T.Mesh(g,m||mat(p.Material=='Neon',p.Color||[163,162,165],p.Transparency||0,p.Mesh,0,p.Material=='ForceField'));n.own=!!m;o.matrixAutoUpdate=false;o.castShadow=p.CastShadow!==false&&p.Material!='Neon'&&!(p.Mesh&&p.Mesh.startsWith('Ground'));o.receiveShadow=true;
+ const o=n.o=new T.Mesh(g,m||mat(p.Material=='Neon',p.Color||[163,162,165],Math.max(p.Transparency||0,p.LocalTransparencyModifier||0),p.Mesh,0,p.Material=='ForceField'));n.own=!!m;o.matrixAutoUpdate=false;o.castShadow=p.CastShadow!==false&&p.Material!='Neon'&&!(p.Mesh&&p.Mesh.startsWith('Ground'));o.receiveShadow=true;
  S.add(o);place(n)}
 const m4=new T.Matrix4();
 function place(n){const o=n.o;if(!o)return;const c=n.p.CFrame||[0,0,0,1,0,0,0,1,0,0,0,1],s=n.fix||n.p.Size||[4,1,2],u=n.unit||[1,1,1],b=n.k.find(x=>x.c=='BlockMesh');let[x,y,z]=[s[0]/u[0],s[1]/u[1],s[2]/u[2]];if(b){x*=b.p.Scale[0];y*=b.p.Scale[1];z*=b.p.Scale[2]}
@@ -56,7 +56,7 @@ export function apply(f,mv){for(const k of['o','p','e'])if(!Array.isArray(f[k]))
   else if(o[0]=='a'){const n=N.get(o[1]);if(!n)continue;if(isUi(n))uiDirty=true;if(n.par)n.par.k.splice(n.par.k.indexOf(n),1);n.par=N.get(o[2])||null;if(n.par)n.par.k.push(n);if(isUi(n))uiDirty=true}
   else{const n=N.get(o[1]);if(!n)continue;if(isUi(n))uiDirty=true;const g=under(n.par,x=>x.c=='BillboardGui'||x.c=='SurfaceGui');if(g)g.dirty=true;if(n.par)n.par.k.splice(n.par.k.indexOf(n),1);gone(n)}}
  for(const[i,p]of f.p){if(i==0){Object.assign(mood,p);continue}const n=N.get(i);if(!n)continue;Object.assign(n.p,p);if(n.c=='Atmosphere')Object.assign(mood,p);
-  if(isPart(n)){if(!n.o)build(n);if(n.o&&!n.own&&('Transparency'in p||'Color'in p||'Material'in p))n.o.material=mat(n.p.Material=='Neon',n.p.Color||[163,162,165],n.p.Transparency||0,n.p.Mesh,0,n.p.Material=='ForceField');place(n)}
+  if(isPart(n)){if(!n.o)build(n);if(n.o&&!n.own&&('Transparency'in p||'LocalTransparencyModifier'in p||'Color'in p||'Material'in p))n.o.material=mat(n.p.Material=='Neon',n.p.Color||[163,162,165],Math.max(n.p.Transparency||0,n.p.LocalTransparencyModifier||0),n.p.Mesh,0,n.p.Material=='ForceField');place(n)}
   else if(isUi(n))uiDirty=true;else{const g=under(n,x=>x.c=='BillboardGui'||x.c=='SurfaceGui');if(g)g.dirty=true}}
  const D=new DataView(mv.buffer,mv.byteOffset);for(let i=0;i<f.m;i++){const n=N.get(D.getUint32(i*52,true));if(!n)continue;const c=n.p.CFrame=new Array(12);for(let k=0;k<12;k++)c[k]=D.getFloat32(i*52+4+k*4,true);place(n)}
  for(const e of f.e)burst(e);step(1/30)}

@@ -99,9 +99,23 @@ function P.new(folder: string, name: string, scale: number, parent: Instance, ti
 			self.tall = math.max(self.height, top * scale) -- with the tips of its wings
 		end
 	end
+	if folder == "Pets" then self.span = P.reach(name, look and look.id) * 0.5 * scale end
 	folderI.Parent = parent
 	self.folder = folderI
 	return self
+end
+-- how wide and how high a pet is with everything its mutation adds, in the units of its model
+function P.reach(id: string, mut: string?): (number, number)
+	local look = Mut.get(mut)
+	local m: any = Mesh.get("Pets", Mut.key(id, mut))
+	if not m then return 4, 4 end
+	local w, h, s = m.size.X, m.size.Y, m.seat
+	if s and look and look.chance > 0 then
+		if look.id == "Silver" or look.id == "Candy" or look.id == "Toxic" or look.id == "Galaxy" then w = math.max(w, 2 * s.wide + 0.3 * s.grow)
+		elseif s.free then w, h = math.max(w, 2 * (s.at.X + 0.98 * s.grow)), math.max(h, s.at.Y + 0.95 * s.grow) end
+		if look.id == "Divine" then h = math.max(h, s.top.Y + 0.35 * s.halo) elseif look.id == "Galaxy" then h = math.max(h, s.top.Y + 0.6 * s.halo) end
+	end
+	return w, h
 end
 -- fills the shared lists used by one BulkMoveTo call per frame
 function P.pose(self: any, cf: CFrame, state: any, parts: { BasePart }, frames: { CFrame }, grow: number?)

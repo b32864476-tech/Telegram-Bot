@@ -326,6 +326,7 @@ local function on(name) return not ONLY or ONLY == name end
 local function scene(name, f) if on(name) then R.start(name); f(); R.stop(); for k, v in later do fs.writeFile(k, v) end; F.cam, F.cap, F.cursor = nil, nil, nil end end
 local function closeWin() F.cursor = nil; E.fire(E.sig(S("UserInputService"), "InputBegan"), { UserInputType = E.Enum.UserInputType.Gamepad1, KeyCode = E.Enum.KeyCode.ButtonB }, false); go(0.35) end
 local function menu(name) for _, x in gui.Hud:GetDescendants() do if x.Name == name and x.Parent.Name == "Menu" then return x end end return nil end
+local function press(key) E.fire(E.sig(S("UserInputService"), "InputBegan"), { UserInputType = E.Enum.UserInputType.Keyboard, KeyCode = E.Enum.KeyCode[key] }, false); go(0.5) end
 local function window() for _, c in gui.Windows.Full:GetChildren() do if c:IsA("Frame") then return c end end return nil end
 
 if ONLY == "load" then -- the loading screen, then the menu and the start
@@ -427,11 +428,13 @@ if PART == 1 then
 		cap("OPEN EGGS", "Every pet has its own boost", true)
 		walk({ egg.pos + dir * 15 }, 26)
 		go(0.9)
+		if not window() then press("E") end
 		lucky = 0.995
+		if process.env.LUCK1 then F.luckList = {}; for x in string.gmatch(process.env.LUCK1, "[%d%.]+") do table.insert(F.luckList, tonumber(x)) end end
 		click(find("100", window()), 0.2)
 		cap(nil)
 		F.cursor = nil
-		go(9, function() return gui.Hud.Enabled and window() ~= nil end)
+		go(1); go(9, function() return not E.module(client.Hatch).busy and window() ~= nil end)
 		go(1.2)
 		closeWin()
 		-- three at once from the most expensive egg of the island
@@ -440,15 +443,17 @@ if PART == 1 then
 		give(9.5e6, 60)
 		local e4 = M.Pets.eggs[4]
 		local d4 = way(e4.pos, 24)
-		put(e4.pos + d4 * 15, e4.pos)
-		go(0.8)
+		put(e4.pos + d4 * 14, e4.pos)
+		go(1.6)
+		if not window() then press("E") end
 		R.stop(); R.start("05_triple")
 		cap("TRIPLE HATCH", "From Common to Mythic", true)
 		go(0.7)
 		F.luckList = { 0.93, 0.999999, 0.8 }
+		if process.env.LUCK3 then F.luckList = {}; for x in string.gmatch(process.env.LUCK3, "[%d%.]+") do table.insert(F.luckList, tonumber(x)) end end
 		click(find("x3   " .. L.fmt(Data.eggs[4].price * 3), window()), 0.2)
 		cap(nil); F.cursor = nil
-		go(10, function() return gui.Hud.Enabled and window() ~= nil end)
+		go(1); go(10, function() return not E.module(client.Hatch).busy and window() ~= nil end)
 		go(0.8)
 		closeWin()
 	end)
@@ -706,6 +711,7 @@ else
 			local Pack = E.module(client.Parent.Shared.Pack)
 			local MUTS = string.split(process.env.MUT, ",")
 			local bad, all = 0, 0
+			local T0 = os.clock()
 			for _, id in list do
 				local p = P.new("Pets", id, 1, E.workspace, 1, MUTS[1])
 				local layers = select(2, Pack.read(require("@lune/fs").readFile("assets/Pets/" .. id .. ".txt"), function(s) return require("@lune/serde").decode("json", s) end))
@@ -758,6 +764,7 @@ else
 					all += 1
 					if worst < 0.02 then bad += 1; print("TOUCH", id, mut, string.format("%.2f", worst), what) end
 					P.destroy(p)
+					if process.env.TIME then print(id, mut, string.format("%.1f", os.clock() - T0)); T0 = os.clock() end
 				end
 			end
 			print("audit", all, "touching", bad) process.exit(0)
@@ -788,6 +795,34 @@ else
 			end
 		end)
 		print("done zoo") process.exit(0)
+	end
+	if ONLY == "caves" then -- the four caves of the world from their mouths
+		local O = Places.Offset[M.World.id]
+		scene("caves", function()
+			hud(false)
+			for _, p in M.World.data.props do
+				local kind = M.World.data.kinds[p[1]]
+				if string.sub(kind, 1, 4) ~= "Cave" then continue end
+				local cf = CF(O + V(p[2], p[3], p[4])) * A(0, math.rad(p[5]), 0)
+				put(cf * V(0, 5, 34), cf.Position)
+				F.cam = function() return E.lookAt(cf * V(26, 26, 74), cf * V(0, 8, 0)) end
+				go(0.8)
+			end
+		end)
+		print("done caves") process.exit(0)
+	end
+	if ONLY == "team" then -- six pets of all sizes follow the player, the camera of the player behind them
+		local list = process.env.PETS or "VolpinoLampadino:1:Divine:Huge,CapybarelloTosterino:1::,DragoPentolago:1:Galaxy:Large,LeonePizzaione:2::,GattinoCactusini:1:Frozen:Big,PinguinoGelatoni:1:Magma:"
+		local at = Places.spawn(M.World.data, w - 1)
+		put(at + V(-10, 0, 6), at + V(30, 0, -30))
+		scene("team", function()
+			F.set = true
+			E.task.spawn(function() while F.set do if me:GetAttribute("Pets") ~= list then me:SetAttribute("Pets", list) end; E.task.wait() end end)
+			go(3)
+			walk({ at + V(30, 0, -20), at + V(60, 0, -60) }, 24); go(1.5)
+			walk({ at + V(20, 0, -80) }, 24); go(1.5)
+		end)
+		print("done team") process.exit(0)
 	end
 	if ONLY == "mut" then -- pets with mutations, sizes and names of every rarity
 		hud(false)
@@ -938,7 +973,7 @@ else
 			lucky = 0.9999999
 			click(find(L.fmt(Data.eggs[20].price), window()), 0.2)
 			cap(nil); F.cursor = nil
-			go(10, function() return gui.Hud.Enabled and window() ~= nil end)
+			go(1); go(10, function() return not E.module(client.Hatch).busy and window() ~= nil end)
 			go(0.4)
 		end)
 	end

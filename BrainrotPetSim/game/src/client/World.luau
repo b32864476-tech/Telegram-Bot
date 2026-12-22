@@ -93,7 +93,7 @@ W.label = label
 
 local TRUNK = { Oak = 2.2, Pine = 2, Palm = 1.8, CubeTree = 2.4, DeadTree = 1.8, FireTree = 1.8, SnowPine = 2, PinkTree = 2, GoldTree = 2, Lamp = 1.6, LampBlue = 1.6 } :: { [string]: number }
 local Solids: any = require(RS:WaitForChild("Data"):WaitForChild("Solids") :: ModuleScript)
-local EXACT = { Bridge = true, RopeBridge = true, Pen = true, Dock = true, Cave = true, CaveSand = true, CaveNeon = true, CaveLava = true, Portal = true, Arch = true, Rib = true, Boat = true, Trampoline = true, Treadmill = true }
+local EXACT = { Bridge = true, RopeBridge = true, Pen = true, Dock = true, Portal = true, Arch = true, Rib = true, Boat = true, Trampoline = true, Treadmill = true }
 local LEAN = { Oak = 0.02, Pine = 0.016, Palm = 0.035, CubeTree = 0.018, PinkTree = 0.024, GoldTree = 0.02, FlowerBlue = 0.09, FlowerPink = 0.09, FlowerYellow = 0.09, FlowerWhite = 0.09, FlowerGlow = 0.09, Bush = 0.03, SnowPine = 0.012, FireTree = 0.03, Banner = 0.05, BannerBlue = 0.05 } :: { [string]: number }
 -- every tree has four forms (gen/trees.py), an own height, lean and tone, so neighbours never look like copies
 local FORMS = { Oak = true, Pine = true, CubeTree = true, Palm = true, DeadTree = true, Mushroom = true, SnowPine = true, FireTree = true, GoldTree = true, PinkTree = true, Alien = true, AlienB = true } :: { [string]: boolean }
@@ -335,7 +335,7 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 		if fall then kind = style.fall end -- lava in the inferno, star light in space
 		local cf = CFrame.new(O + Vector3.new(p[2], p[3], p[4])) * CFrame.Angles(0, math.rad(p[5]), 0)
 		local sc = Vector3.new(p[6], p[7], p[8])
-		local exact = EXACT[kind]
+		local exact = EXACT[kind] or string.sub(kind, 1, 4) == "Cave" -- one walks into a cave
 		local model, tone = kind, nil :: Color3?
 		if FORMS[kind] then
 			local form = math.floor(dice(p[2], p[4]) * 4) + 1
