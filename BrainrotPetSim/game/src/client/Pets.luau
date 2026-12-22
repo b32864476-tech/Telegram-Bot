@@ -21,7 +21,7 @@ local Block = require(script.Parent.Block)
 local folder = Instance.new("Folder")
 folder.Name, folder.Parent = "Pets", workspace
 local SIZE = 2.3
-type Pet = { ghost: number?, stuck: number?, turn: number?, trail: Trail?, near: boolean, lunge: number, push: Vector3, kick: Vector3, hop: number, slot: number, rig: any, pos: Vector3, vel: Vector3, yaw: number, phase: number, seed: number, attack: number, joy: number, born: number, key: string }
+type Pet = { ghost: number?, stuck: number?, turn: number?, trail: Trail?, tag: BillboardGui?, near: boolean, lunge: number, push: Vector3, kick: Vector3, hop: number, slot: number, rig: any, pos: Vector3, vel: Vector3, yaw: number, phase: number, seed: number, attack: number, joy: number, born: number, key: string }
 type Squad = { key: string, pets: { Pet }, foe: any }
 local squads: { [Player]: Squad } = {}
 local ray = RaycastParams.new()
@@ -57,6 +57,7 @@ local function loadSquad(p: Player, key: string, at: Vector3)
 		local a = math.random() * 6.28
 		-- a light ribbon in the colours of the pet
 		local trail: Trail? = nil
+		local tag: BillboardGui? = nil
 		local core = rig.parts[1]
 		if core then
 			local info = L.pet(id)
@@ -71,9 +72,9 @@ local function loadSquad(p: Player, key: string, at: Vector3)
 			q.Parent = core
 			trail = q
 			local boost = info.boost
-			Sign.tag(core, rig.height - rig.off[1].Y * SIZE + 1.9, info.name, "+" .. boost.value .. "% " .. boost.title, Theme.Boost[boost.kind] or Theme.Yellow, if p == me then 130 else 60)
+			tag = Sign.tag(core, rig.height - rig.off[1].Y * SIZE + 1.9, info.name, "+" .. boost.value .. "% " .. boost.title, Theme.Boost[boost.kind] or Theme.Yellow, if p == me then 130 else 60)
 		end
-		table.insert(squad.pets, { trail = trail, near = false, lunge = 0, push = Vector3.zero, kick = Vector3.zero, hop = 0, slot = 0, rig = rig, pos = at + Vector3.new(math.cos(a) * 5, 0, math.sin(a) * 5), vel = Vector3.zero, yaw = 0, phase = math.random() * 6, seed = math.random() * 100, attack = 0, joy = 1, born = os.clock(), key = w })
+		table.insert(squad.pets, { trail = trail, tag = tag, near = false, lunge = 0, push = Vector3.zero, kick = Vector3.zero, hop = 0, slot = 0, rig = rig, pos = at + Vector3.new(math.cos(a) * 5, 0, math.sin(a) * 5), vel = Vector3.zero, yaw = 0, phase = math.random() * 6, seed = math.random() * 100, attack = 0, joy = 1, born = os.clock(), key = w })
 		if squads[p] ~= squad then return end
 	end
 	for _, l in keep do
@@ -279,6 +280,7 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 			x.kick *= math.exp(-dt * 4)
 			x.hop = math.max(0, x.hop - dt * 2.4)
 			air += 4 * x.hop * (1 - x.hop) * 2.6
+			if x.tag then x.tag.Enabled = (x.pos - workspace.CurrentCamera.CFrame.Position).Magnitude > 14 end -- a name right before the eyes would cover everything
 			if x.trail then x.trail.Enabled = v > 3 or a > 0.3 and a < 0.6 or x.hop > 0 end
 			x.joy = math.max(0, x.joy - dt * 0.9)
 			local grow = math.clamp((os.clock() - x.born) / 0.45, 0.02, 1)

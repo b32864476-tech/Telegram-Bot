@@ -135,6 +135,24 @@ function M.speed(): ((CFrame, number) -> (), () -> ())
 		e.Rate = many(150) * k
 	end, function() box:Destroy() end
 end
+-- light that wells up out of an open chest: a soft glow, long thin rays and gold dust. cf: the opening, long: seconds
+function M.treasure(cf: CFrame, color: Color3, s: number, long: number)
+	local box = Instance.new("Part")
+	box.Name, box.Anchored, box.CanCollide, box.CanQuery, box.CanTouch, box.Transparency, box.CFrame = "Treasure", true, false, false, false, 1, cf
+	box.Size = V(5.5, 0.4, 3.4) * s
+	box.Parent = workspace.CurrentCamera
+	Debris:AddItem(box, long + 3)
+	local light = color:Lerp(WHITE, 0.5)
+	local mid = spot(box, cf)
+	Fx.emitter(mid, { Pic = "flare", Color = dye(WHITE, light), LightEmission = 1, Brightness = 2.5, Size = seq(0, 4 * s, 0.2, 19 * s, 1, 0), Speed = R(0), Lifetime = R(0.45), Rotation = R(0, 360), ZOffset = 2 }):Emit(2)
+	Fx.emitter(mid, { Pic = "shock", Color = ColorSequence.new(light), LightEmission = 1, Size = seq(0, 3 * s, 1, 20 * s), Transparency = S(0.45, 1), Speed = R(0), Lifetime = R(0.5), Rotation = R(0, 360) }):Emit(1)
+	local on = {
+		Fx.emitter(mid, { Pic = "dot", Color = ColorSequence.new(light), LightEmission = 1, Brightness = 1.6, Rate = 9, Size = seq(0, 5 * s, 0.4, 9 * s, 1, 6 * s), Transparency = seq(0, 1, 0.3, 0.45, 1, 1), Speed = R(1, 3), Lifetime = R(0.5, 0.8), Rotation = R(0, 360) }),
+		Fx.emitter(mid, { Pic = "streak", Orientation = Enum.ParticleOrientation.VelocityParallel, Color = dye(WHITE, light), LightEmission = 1, Brightness = 2, Rate = many(34), Size = seq(0, 2 * s, 0.3, 5.5 * s, 1, 4 * s), Squash = S(1.6), Transparency = seq(0, 1, 0.2, 0.35, 1, 1), Speed = R(9 * s, 24 * s), Drag = 1.6, Lifetime = R(0.35, 0.8), SpreadAngle = Vector2.new(48, 34) }),
+		Fx.emitter(box, { Pic = "dot", Color = dye(WHITE, color), LightEmission = 1, Brightness = 2.5, Rate = many(60), Size = seq(0, 0.2 * s, 0.2, 0.6 * s, 1, 0), Speed = R(5 * s, 17 * s), Drag = 1.1, Lifetime = R(0.7, 1.7), SpreadAngle = Vector2.new(34, 34), Acceleration = V(0, 2, 0) }),
+	}
+	task.delay(long, function() for _, e in on do if e.Parent then e.Enabled = false end end end)
+end
 -- a ring of torn air that hangs where the body has broken through
 function M.ring(at: Vector3, color: Color3, size: number)
 	local a = Instance.new("Attachment")

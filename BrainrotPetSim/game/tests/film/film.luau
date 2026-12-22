@@ -502,6 +502,44 @@ if PART == 1 then
 		server("Setting", "sfx", true)
 		place(59, 7, -76, -11, 19, "FUSION", "Five pets make one golden", function() click(find("Fuse", window()), 1.8) end)
 	end)
+	if on("extra") then -- the chests of the world and of the daily gift, a closed gate with its price
+		local ch = nil
+		for _, x in M.World.breaks do if (x.kind == "Chest" or x.kind == "ChestSecret") and x.alive and x.zone == 1 then ch = x end end
+		local O = Places.Offset[1]
+		M.Tutorial.step = 0
+		team({ { rare(1, 4, 5), 1 }, { rare(1, 4, 4), 1 } })
+		if ch then put(ch.cf.Position + V(0, 0, 16), ch.cf.Position); go(1.5) end
+		local dc = M.World.chest
+		hud(false)
+		scene("extra", function()
+			if ch then
+				local look = E.lookAt(ch.cf.Position + V(13, 9, 17), ch.cf.Position + V(0, 4, 0))
+				F.cam = function() return look, 60 end
+				go(0.1)
+				E.aim = (ch.cf.Position + V(0, 2.5, 0) - cam.CFrame.Position).Unit
+				E.fire(E.sig(S("UserInputService"), "InputBegan"), { UserInputType = E.Enum.UserInputType.MouseButton1, KeyCode = E.Enum.KeyCode.Space }, false)
+				go(12, function() return not ch.alive end)
+				go(3)
+			end
+			F.cam = nil
+			local cp = dc.cf.Position
+			put((dc.cf * CF(0, 0, 9)).Position, cp); go(0.8)
+			local l2 = E.lookAt((dc.cf * CF(12, 9, 19)).Position, cp + V(0, 4, 0))
+			F.cam = function() return l2, 60 end
+			go(0.4)
+			E.fire(E.sig(S("UserInputService"), "InputBegan"), { UserInputType = E.Enum.UserInputType.Keyboard, KeyCode = E.Enum.KeyCode.E }, false)
+			go(5)
+			for i = 2, 4 do
+				local g = M.World.gates[i]
+				local c = ((O - g.cf.Position) * V(1, 0, 1)).Unit
+				put(g.cf.Position + c * 40, g.cf.Position)
+				local l3 = E.lookAt(g.cf.Position + c * 46 + V(12, 12, 0), g.cf.Position + V(0, 8, 0))
+				F.cam = function() return l3, 60 end
+				go(1.2)
+			end
+		end)
+		print("done extra") process.exit(0)
+	end
 	scene("09_toys", function()
 		cap("THINGS TO PLAY WITH", "Trampolines, cannons, hoops, treadmills", true)
 		local t = {}

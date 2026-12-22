@@ -184,8 +184,9 @@ function M.death(b: any, mine: boolean, prize: any?)
 		if mine then
 			local T = b.top -- the whole head with its horns stays in the picture
 			local a = best - 0.35 + 0.9 * smooth(two)
-			local close = CFrame.lookAt(eye(best - 0.35, 1.32 * T / s, 0.6 * T / s), foot + V(0, 0.68 * T + up, 0))
-			local low = CFrame.lookAt(eye(a, (1.55 + 0.12 * two) * T / s, 0.16 * T / s), foot + V(0, 0.52 * T + up * 0.85, 0))
+			local R = math.max(T * 1.75, b.wide * 1.5) / s -- how far the camera stands
+			local close = CFrame.lookAt(eye(best - 0.35, R, 0.6 * T / s), foot + V(0, 0.64 * T + up, 0))
+			local low = CFrame.lookAt(eye(a, R * (1.12 + 0.1 * two), 0.16 * T / s), foot + V(0, 0.56 * T + up * 0.85, 0))
 			local want = close:Lerp(low, smooth((t - 0.8) / 0.9))
 			film(back, want, smooth(t / 0.6))
 			cam.FieldOfView = fov0 + (52 - fov0) * smooth(t / 0.6) - 8 * two

@@ -1,13 +1,13 @@
 --!strict
 -- Opening of a chest: it trembles, hops, lands, the lid flies open, light shines out and coins jump like a fountain.
 -- The model has two pieces (gen/props.py chest): Body and Lid, the lid turns around the hinge at the back.
-local Fx, Mob = require(script.Parent.Fx), require(script.Parent.Mob)
+local Fx, Mob, Vfx = require(script.Parent.Fx), require(script.Parent.Mob), require(script.Parent.Vfx)
 local M = {}
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local sin, clamp, smooth = math.sin, math.clamp, Fx.smooth
 local HINGE = V(0, 4.8, -3)
 M.LID = 0.78 -- seconds until the lid is open: the reward waits for it
-local GOLD, WHITE = Color3.fromRGB(255, 208, 60), Color3.new(1, 1, 1)
+local WHITE = Color3.new(1, 1, 1)
 
 local function shape(size: Vector3, color: Color3, kind: Enum.PartType?): Part
 	local p = Instance.new("Part")
@@ -54,29 +54,6 @@ function M.fountain(at: Vector3, ground: number, n: number, gems: number, s: num
 		for _, c in list do c.p:Destroy() end
 	end)
 end
--- rays that fan out of the open chest
-local function rays(cf: CFrame, s: number, color: Color3, long: number)
-	task.spawn(function()
-		local list = {}
-		for i = 1, if Fx.low then 4 else 9 do
-			local p = shape(V(0.5, 1, 0.12), color:Lerp(WHITE, 0.3))
-			p.Material, p.Transparency = Enum.Material.Neon, 1
-			list[i] = p
-		end
-		Fx.run(long, function(k)
-			local on = smooth(k * 6) * (1 - smooth((k - 0.6) / 0.4))
-			for i, p in list do
-				local lean = ((i - 0.5) / #list - 0.5) * 1.9 + 0.12 * sin(k * 9 + i)
-				local tall = (9 + 3.5 * sin(i * 2.6)) * s * (0.3 + 0.7 * on)
-				p.Size = V((0.55 + 0.3 * sin(i * 4)) * s * on + 0.05, tall, 0.1)
-				p.CFrame = cf * CF(lean * 1.6 * s, 5 * s, (0.6 * sin(i * 1.7) - 0.4) * s) * A(0.18 * sin(i * 3), 0, -lean) * CF(0, tall / 2, 0)
-				p.Transparency = 1 - 0.55 * on
-			end
-		end)
-		for _, p in list do p:Destroy() end
-	end)
-end
-
 -- parts: pieces of the model in the order of items. stay: the chest closes again, otherwise it vanishes.
 -- alive: false as soon as the chest is gone; seen: called when the lid is open
 function M.open(parts: { BasePart }, items: { any }, cf: CFrame, s: number, color: Color3, stay: boolean, loud: number, seen: () -> ())
@@ -112,7 +89,7 @@ function M.open(parts: { BasePart }, items: { any }, cf: CFrame, s: number, colo
 	Fx.burst(V(cf.Position.X, base + 0.6, cf.Position.Z), Color3.fromRGB(236, 230, 216), 8, 12, 2.4 * s, true)
 	Fx.sound("smash", 1.3, loud * 0.7)
 	Fx.sound("reveal", 1.1, loud)
-	rays(cf, s, color, if stay then 2.2 else 1)
+	Vfx.treasure(cf * CF(0, 4.6 * s, 0), color, s, if stay then 2 else 0.8)
 	seen()
 	Fx.run(0.55, function(k)
 		local lid = 1 - math.exp(-6.5 * k) * math.cos(15 * k)
