@@ -16,7 +16,7 @@ function M.build(): any
 end
 function M.show(box: any, text: string, goal: string, n: number, all: number)
 	box.Label.Text = text
-	box.Tag.N.Text = "QUEST " .. n .. "/" .. all
+	box.Tag.N.Text = if all > 1 then "QUEST " .. n .. "/" .. all else "QUEST"
 	Kit.clear(box.Cell.Pic)
 	Kit.icon(PIC[goal] or "Coin", { ZIndex = 9, Parent = box.Cell.Pic })
 end

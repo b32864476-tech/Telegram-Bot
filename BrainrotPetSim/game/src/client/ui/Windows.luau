@@ -329,14 +329,13 @@ function W.Wheel(ctx)
 	icon("Rebirth", { Size = px(66, 66), Position = px(189, 202), ZIndex = 5, Parent = w.body })
 	icon("WheelArrow", { Name = "Pointer", Size = px(80, 95), Position = px(182, -24), ZIndex = 6, Parent = w.body })
 	local free = ctx.now - s.spin >= Config.WheelWait
-	text("One free spin", 25, { Position = px(454, 84), Size = px(228, 30), Parent = w.body })
-	text("every day", 25, { Position = px(454, 114), Size = px(228, 30), Parent = w.body })
-	text(if free then "Ready now!" else "Next in " .. L.clock(Config.WheelWait - (ctx.now - s.spin)), 20, { Position = px(454, 152), Size = px(228, 28), TextColor3 = if free then Color3.fromRGB(130, 255, 140) else T.Dim, Parent = w.body })
-	button("Free Spin", if free then T.Green else T.Grey, { Size = px(222, 70), Position = px(457, 198), TextSize = 28, Parent = w.body }, function() ctx.act("Spin", false) end)
-	button(tostring(Config.WheelCost), T.Blue, { Size = px(222, 66), Position = px(457, 284), Icon = "Gem", TextSize = 26, Parent = w.body }, function() ctx.act("Spin", true) end)
+	text("One free spin", 25, { Position = px(454, 118), Size = px(228, 30), Parent = w.body })
+	text("every hour", 25, { Position = px(454, 148), Size = px(228, 30), Parent = w.body })
+	text(if free then "Ready now!" else "Next free spin in", 20, { Position = px(454, 192), Size = px(228, 28), TextColor3 = if free then Color3.fromRGB(130, 255, 140) else T.Dim, Parent = w.body })
+	button(if free then "Free Spin" else L.clock(Config.WheelWait - (ctx.now - s.spin)), if free then T.Green else T.Grey, { Size = px(222, 76), Position = px(457, 230), TextSize = 28, Parent = w.body }, function() ctx.act("Spin") end)
 	local sum = 0
 	for _, p in Config.Wheel do sum += p.w end
-	text("Best prize: 250 gems, " .. string.format("%.0f%%", 100 * Config.Wheel[8].w / sum), 17, { Position = px(454, 364), Size = px(228, 24), TextColor3 = T.Dim, Parent = w.body })
+	text("Best prize: 250 gems, " .. string.format("%.0f%%", 100 * Config.Wheel[8].w / sum), 17, { Position = px(454, 326), Size = px(228, 24), TextColor3 = T.Dim, Parent = w.body })
 	return w
 end
 

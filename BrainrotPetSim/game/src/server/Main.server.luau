@@ -69,6 +69,10 @@ local function look(p: Player, d: P)
 	if h then h.WalkSpeed = math.min(26 * L.boost(d.s, "walk", d.s.world, d.s.zone, now()), 90) end
 end
 local function sync(p: Player, d: P)
+	if Store.rich then
+		if d.s.coins < Config.StudioCoins / 1000 then d.s.coins = Config.StudioCoins end
+		if d.s.gems < Config.StudioGems / 1000 then d.s.gems = Config.StudioGems end
+	end
 	d.dirty = false
 	Push:FireClient(p, "State", d.s, now(), now() - d.joined)
 	look(p, d)

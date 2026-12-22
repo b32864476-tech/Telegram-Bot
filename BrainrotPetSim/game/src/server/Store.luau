@@ -3,6 +3,7 @@
 local DSS = game:GetService("DataStoreService")
 local Run = game:GetService("RunService")
 local L = require(script.Parent.Parent.Shared.Logic)
+local Config = require(script.Parent.Parent.Shared.Config)
 local M = {}
 local LOCK = 240
 local ME = if game.JobId ~= "" then game.JobId else "studio"
@@ -11,6 +12,9 @@ do
 	local ok, r = pcall(function() return DSS:GetDataStore("Brainrot_v1") end)
 	if ok then store = r else offline = true end
 end
+-- rich test players are never written into the real saves and leaderboards
+M.rich = Run:IsStudio() and Config.StudioCoins > 0
+if M.rich then offline = true end
 M.memory = {} :: { [string]: any }
 local function try(n: number, f: () -> any): (boolean, any)
 	local ok, r

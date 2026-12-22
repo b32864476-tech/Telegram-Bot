@@ -175,14 +175,11 @@ def ground():
     for i,(z,p,t,b,k) in enumerate(FL): F.tri('Floor',flat(p,t),hexc(ZC[z][k])); cliff(m,p,t,b,ZC[z]['c'],ZC[z][k],i+1)
     for i,(z,p,t) in enumerate(DECO): 
         own=[q for zz,q,tt,_,_ in FL if tt==t]; hi=[q for _,q,tt,bb,_ in FL if tt>t]; p=p.intersection(unary_union(own).buffer(-1.2)).difference(unary_union(hi).buffer(1)); F.tri('Floor',flat(p,t+.12),hexc(ZC[z]['p'])); None
-    F.tri('Water',flat(rect(-14000,-7000,14000,16000),SEA),hexc('#1484d8')); allp=unary_union([p for _,p,t,b,_ in FL if b<0]); W=0; near=[(20,'#2aa4ea',.08),(8,'#63c8f5',.16),(4,'#e8f8ff',.24)]
-    for r,c,d in near: F.tri('Water',flat(allp.buffer(r+2,join_style=2).difference(allp),SEA+d),hexc(c))
+    F.tri('Water',flat(rect(-14000,-7000,14000,16000),SEA),hexc('#1484d8')); allp=unary_union([p for _,p,t,b,_ in FL if b<0]); W=0; near=[(4.5,'#63c8f5',.14),(.7,'#e8f8ff',.2)]
+    for r,c,d in near: F.tri('Water',flat(allp.buffer(r+.6,join_style=2).difference(allp),SEA+d),hexc(c))
     for p,h in LAVA: F.tri('Lava',flat(p,h+.3),hexc('#ff5a0a')); F.tri('Lava',flat(p.buffer(-5),h+.36),hexc('#ffa01e')); r=p.buffer(2.2,join_style=2).difference(p); F.tri('Floor',flat(r,h+.5),hexc('#1a0e10'))
     for p,h in RING: F.tri('Floor',flat(p,h+.2),hexc('#5a6275'))
     for p,h in POOLS: F.tri('Water',flat(p,h+.3),hexc('#1f9be6')); F.tri('Water',flat(p.difference(p.buffer(-2.4)),h+.36),hexc('#a9e4fb')); F.tri('Floor',flat(p.buffer(2.4,join_style=2).difference(p),h+.55),hexc('#59606f')); None
-    q=random.Random(9)   # drifting foam strokes on rivers
-    for w in(RN,RS,RW,RE,MOAT):
-        for _ in range(60): x0,y0,x1,y1=w.bounds; x,y=q.uniform(x0,x1),q.uniform(y0,y1); e=LineString([(x-8,y),(x+8,y+1)]) if w in(RW,RE) else LineString([(x,y-8),(x+1,y+8)]); (WATER.buffer(-7).contains(e) or 0) and F.tri('Water',flat(e.buffer(.7,cap_style=2),SEA+.1),hexc('#a9e4fb'))
     return m,F
 def rbx(x,y,z): return [round(float(v),2) for v in(x,z,-y)]
 def layout():

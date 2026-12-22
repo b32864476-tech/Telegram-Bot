@@ -16,6 +16,7 @@ W.move = {} :: { (number, number) -> () }
 W.gates = {} :: { any }
 W.boards = {} :: { any }
 W.progress = 0
+W.WADE = 1.75 -- depth of the water: up to the knees
 W.sea = nil :: number? -- height of the water, lava or ice
 
 local function solid(size: Vector3, cf: CFrame, class: string?): BasePart
@@ -186,10 +187,10 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 		W.progress = 0.12 + 0.3 * n / #ground
 		breathe(30)
 	end
-	-- sea. The surface is one picture, the water in it is real (Terrain): players swim there and do not drown
+	-- sea. The surface is one picture; under water lies a floor, so it is only knee deep
 	W.sea = nil
 	if data.sea ~= "void" and data.sea ~= "cloud" then
-		local top = O.Y + data.seaY - 0.7
+		local top = O.Y + data.seaY - (if data.sea == "water" then 0.25 else 0.7)
 		W.sea = top
 		local waves = {}
 		for x = -2, 1 do
@@ -201,9 +202,9 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 				if data.sea == "ice" then sea.CustomPhysicalProperties = PhysicalProperties.new(1, 0.08, 0, 100, 1) end
 				local c = if type(data.seaColor) == "string" then Color3.fromHex(data.seaColor) else Color3.new(data.seaColor[1], data.seaColor[2], data.seaColor[3])
 				local h, sat, v = c:ToHSV()
-				sea.Color = if data.sea == "lava" then c else Color3.fromHSV(h, sat * 0.82, v)
+				sea.Color = if data.sea == "lava" then c elseif data.sea == "water" then Color3.fromRGB(34, 172, 246) else Color3.fromHSV(h, sat * 0.82, v)
 				sea.Material = if data.sea == "lava" then Enum.Material.Neon else Enum.Material.SmoothPlastic
-				sea.Transparency = if data.sea == "water" then 0.12 else 0
+				sea.Transparency = if data.sea == "water" then 0.4 else 0
 				sea.Reflectance = if data.sea == "lava" then 0 else 0.06
 				local img = Mesh.waves()
 				if img then
@@ -223,17 +224,23 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 			end)
 		end
 		if data.sea == "water" then
-			local T = workspace.Terrain
-			pcall(function()
-				T.WaterTransparency, T.WaterReflectance, T.WaterWaveSize, T.WaterWaveSpeed = 1, 0, 0.05, 8
-				T.WaterColor = Color3.fromRGB(60, 150, 220)
-			end)
-			for x = -3, 2 do
-				for z = -3, 2 do
-					T:FillBlock(CFrame.new(O.X + x * 512 + 256, top - 12, O.Z + z * 512 + 256), Vector3.new(512, 24, 512), Enum.Material.Water)
+			-- knee deep: a real light floor under the water, players and pets walk on it
+			local floor = O.Y + data.seaY - W.WADE
+			for x = -2, 1 do
+				for z = -2, 1 do
+					local sand = solid(Vector3.new(2048, 4, 2048), CFrame.new(O.X + x * 2048 + 1024, floor - 2, O.Z + z * 2048 + 1024))
+					sand.Name, sand.Transparency, sand.CanQuery = "Sand", 0, true
+					sand.Color, sand.Material = Color3.fromRGB(150, 226, 236), Enum.Material.SmoothPlastic
+					local img = Mesh.fieldImage()
+					if img then
+						pcall(function()
+							local tex = Instance.new("Texture") :: any
+							tex.Face, tex.StudsPerTileU, tex.StudsPerTileV = Enum.NormalId.Top, Mesh.Field, Mesh.Field
+							tex.ColorMapContent, tex.Color3 = img, sand.Color
+							tex.Parent = sand
+						end)
+					end
 				end
-				breathe(30)
-				if not live() then return end
 			end
 		end
 	end

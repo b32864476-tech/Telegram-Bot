@@ -212,7 +212,8 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 				if enemy and not x.near then x.pos += apart(x.pos, enemy.cf.Position, foeR + x.rig.wide, dt) end
 			end
 			local v = x.vel.Magnitude
-			local y = M.ground(Vector3.new(x.pos.X, math.max(x.pos.Y, r.Position.Y - 4), x.pos.Z)) or math.max(goal.Y, (World.sea or -1e6) - 0.7) -- they swim on the water
+			local y = M.ground(Vector3.new(x.pos.X, math.max(x.pos.Y, r.Position.Y - 4), x.pos.Z)) or math.max(goal.Y, (World.sea or -1e6) - 0.7)
+			if World.data.sea == "water" and World.sea then y = math.max(y, World.sea - math.min(World.WADE - 0.25, x.rig.height * 0.2)) end -- small ones swim, big ones wade
 			x.pos = Vector3.new(x.pos.X, x.pos.Y + (y - x.pos.Y) * (1 - math.exp(-dt * 14)), x.pos.Z)
 			-- close to the enemy: it stays "near" until the pet really leaves, so nothing flickers at the border
 			x.near = enemy ~= nil and d < (if x.near then 7 else 2.4)

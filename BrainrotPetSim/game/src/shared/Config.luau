@@ -46,18 +46,20 @@ return {
 		{ min = 10, coins = 200, gems = 15 }, { min = 15, boost = "coins", gems = 10 }, { min = 25, boost = "luck", gems = 40 },
 	} :: { { min: number, coins: number?, gems: number, boost: string? } },
 	Daily = { coins = 300, gems = 25, wait = 86400 },
-	-- lucky wheel: one free spin a day, more for gems
+	-- lucky wheel: one free spin an hour, it cannot be bought
 	Wheel = {
 		{ text = "Coins", icon = "Coin", coins = 100, w = 30 }, { text = "10 Gems", icon = "Gem", gems = 10, w = 22 }, { text = "2x Coins", icon = "PotionCoins", boost = "coins", w = 14 }, { text = "Big Coins", icon = "Chest", coins = 500, w = 10 },
 		{ text = "2x Luck", icon = "PotionLuck", boost = "luck", w = 10 }, { text = "50 Gems", icon = "GemPile", gems = 50, w = 8 }, { text = "2x Damage", icon = "PotionDamage", boost = "damage", w = 5 }, { text = "250 Gems", icon = "GemChest", gems = 250, w = 1 },
 	} :: { { text: string, icon: string, coins: number?, gems: number?, boost: string?, w: number } },
-	WheelCost = 25, WheelWait = 86400,
+	WheelWait = 3600,
 	Settings = { { id = "music", name = "Music" }, { id = "musicVol", name = "Music Volume" }, { id = "sfx", name = "Sounds" }, { id = "fast", name = "Low Graphics" }, { id = "others", name = "Show Other Pets" }, { id = "auto", name = "Auto Farm" }, { id = "skip", name = "Short Egg Animation" } },
 	Boards = { { id = "Coins", name = "MOST COINS" }, { id = "Power", name = "STRONGEST TEAM" }, { id = "Rebirths", name = "MOST REBIRTHS" }, { id = "Donated", name = "TOP SUPPORTERS" } },
 	-- black outline around pets and things of the map: true = back again
 	Outline = false,
 	-- light of all worlds: 1 = normal, 0.9 = darker, 1.1 = brighter
 	WorldLight = 1,
+	-- for testing: only inside Roblox Studio you start with this much and it is filled up again. Players of the published game never get it. 0 = off (then Studio saves progress as usual)
+	StudioCoins = 1e27, StudioGems = 1e7,
 	-- how big the players are (1 = the usual Roblox size)
 	BodyScale = 1.5,
 	-- music ids: calm tracks of the official Roblox library (APM Music), free to use in every game. 0 = silent; you can put your own ids here

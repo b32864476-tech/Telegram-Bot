@@ -287,7 +287,6 @@ local function build(name: string, animate: boolean)
 end
 local function open(name: string)
 	if locked or not s or not Windows[name] then return end
-	if name == "Inventory" then Tutorial.opened = true end
 	if name == "Teleport" then ctx.ui.world = World.id end
 	ctx.ui.codeMsg = nil
 	build(name, win == nil or win.name ~= name)
@@ -576,7 +575,7 @@ local hpGui = Instance.new("BillboardGui")
 hpGui.Size, hpGui.StudsOffsetWorldSpace, hpGui.AlwaysOnTop, hpGui.LightInfluence, hpGui.Enabled = UDim2.fromScale(9, 1.5), Vector3.new(0, 0, 0), true, 0, false
 hpGui.Size = UDim2.fromScale(9, 2.9)
 local FOE = { PiggyBank = "Angry Piggy", Coins = "Coin Pile", Crate = "Wooden Crate", Chest = "Treasure Chest", ChestSecret = "Secret Chest" } :: { [string]: string }
-local hpName = Kit.new("TextLabel", { BackgroundTransparency = 1, FontFace = Theme.Face, TextScaled = true, Text = "", TextColor3 = Color3.new(1, 1, 1), Size = UDim2.fromScale(1, 0.42), Parent = hpGui }, { Kit.stroke(3) })
+local hpName = Kit.new("TextLabel", { BackgroundTransparency = 1, FontFace = Theme.Face, TextScaled = true, Text = "", TextColor3 = Color3.new(1, 1, 1), Size = UDim2.fromScale(1, 0.42), Parent = hpGui }, { Kit.stroke(3, nil, true) })
 pcall(function() hpName.UIStroke.StrokeSizingMode = (Enum :: any).StrokeSizingMode.ScaledSize; hpName.UIStroke.Thickness = 0.1 end)
 local hpAt = Instance.new("Attachment")
 hpAt.Parent = workspace.Terrain
@@ -933,7 +932,7 @@ end
 
 -- ---------- safety: sea, void, closed zones ----------
 local safe: CFrame? = nil
-local tossed, swimming, ripple, leap = false, false, 0, 0
+local tossed, wading, ripple, leap = false, false, 0, 0
 local warned = 0
 local function guard(t: number, root: BasePart, hum: Humanoid)
 	if locked or World.id == 0 or World.progress < 0.4 then return end
@@ -972,9 +971,9 @@ local function guard(t: number, root: BasePart, hum: Humanoid)
 	if tossed then return end
 	local kind = World.data.sea
 	local feet = root.Position.Y - FEET
-	local wet = kind == "water" and World.sea ~= nil and feet < World.sea - 1
-	if wet ~= swimming then
-		swimming = wet
+	local wet = kind == "water" and World.sea ~= nil and feet < World.sea - 0.4
+	if wet ~= wading then
+		wading = wet
 		Fx.sound("splash", if wet then 1 else 1.3, if wet then 1 else 0.6)
 		local at = Vector3.new(root.Position.X, World.sea or 0, root.Position.Z)
 		Fx.burst(at + Vector3.new(0, 1, 0), Color3.fromRGB(215, 240, 255), if wet then 34 else 14, 24, 2, "drop")
@@ -984,10 +983,12 @@ local function guard(t: number, root: BasePart, hum: Humanoid)
 	if onSea and World.sea then
 		local go = Vector3.new(hum.MoveDirection.X, 0, hum.MoveDirection.Z)
 		if wet and go.Magnitude > 0.1 and t > ripple then
-			ripple = t + 0.45
+			ripple = t + 0.34 -- every step splashes a little
+			Fx.sound("splash", 1.5 + 0.2 * math.random(), 0.16)
+			Fx.burst(Vector3.new(root.Position.X, World.sea + 0.3, root.Position.Z), Color3.fromRGB(215, 240, 255), 5, 9, 1, "drop")
 			Mob.ring(Vector3.new(root.Position.X, World.sea + 0.25, root.Position.Z), Color3.fromRGB(225, 244, 255), 9)
 		end
-		-- the shore is high: whoever swims against it jumps out by himself
+		-- the shore is high: whoever walks against it jumps out by himself
 		if go.Magnitude > 0.1 and t > leap then
 			local ahead = Pets.ground(root.Position + go.Unit * 5 + Vector3.new(0, 6, 0))
 			if ahead and ahead > feet + 2.5 then
@@ -998,7 +999,7 @@ local function guard(t: number, root: BasePart, hum: Humanoid)
 			end
 		end
 	end
-	local deep = if kind == "void" or kind == "cloud" then 45 elseif kind == "lava" then 1 else 26
+	local deep = if kind == "void" or kind == "cloud" then 45 elseif kind == "lava" then 1 else 12
 	if rel.Y < World.data.seaY - 0.5 - deep then
 		-- lava, the void and the clouds throw the player back in a high arc
 		tossed = true
@@ -1077,7 +1078,7 @@ local function tutorial(t: number, root: BasePart)
 		Fx.sound("reveal", 1.3)
 		Tutorial.step += 1
 		task.spawn(function() Act:InvokeServer("Tutorial", step) end)
-		if not Tutorial.Steps[Tutorial.step] then note("You know everything now. Have fun!", true) end
+		if not Tutorial.Steps[Tutorial.step] then note("Great! Tap the coins - your pet will attack them", true) end
 	end
 end
 

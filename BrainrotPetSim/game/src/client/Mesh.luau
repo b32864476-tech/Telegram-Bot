@@ -46,6 +46,7 @@ local function fieldImage(): any
 	if ok then field = res end
 	return field
 end
+M.fieldImage = fieldImage
 local stud: any = nil
 local function studImage(): any
 	if stud ~= nil then return stud end
@@ -212,7 +213,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 			if ok then
 				part = res
 				local img = if folder == "Ground" then fieldImage() else studImage()
-				if img and not g.neon then pcall(function() (part :: any).TextureContent = img end) end
+				if img and not g.neon and g.name ~= "Water" then pcall(function() (part :: any).TextureContent = img end) end
 			else
 				M.broken = tostring(res)
 				warn("[Brainrot Pet Simulator] Meshes are switched off, showing simple blocks. Turn on: Game Settings > Security > Allow Mesh / Image APIs. Reason: " .. tostring(res))
@@ -228,7 +229,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 		part.Material = if g.neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
 		if g.neon then part.Color = g.layers[1].colors[1] end
 		if g.name == "Glass" then part.Transparency = 0.65 end
-		if g.name == "Water" then part.Transparency, part.Reflectance = 0.2, 0.08 end
+		if g.name == "Water" then part.Transparency, part.Reflectance = 0.4, 0.05 end
 		part.Name = if g.neon then "Neon" else g.name
 		dress(part, g.neon)
 		table.insert(model.items, { part = part, offset = shape.center, limb = g.limb, neon = g.neon })

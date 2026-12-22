@@ -61,7 +61,7 @@ for _, b in Config.Boosts do ok("boost", (act("Boost", b.id)) and s.boosts[b.id]
 for _, c in { "RELEASE", " brainrot ", "lucky", "studs" } do ok("code " .. c, (act("Code", c)) and not (act("Code", c))) end
 for i, g in Config.Gifts do ok("gift early", not (act("Gift", i))); ok("gift", (Core.act(env(g.min * 60), s, "Gift", i))) end
 ok("daily", (act("Daily")) and not (act("Daily")))
-ok("spin", (act("Spin", false)) and not (act("Spin", false)) and (act("Spin", true)))
+ok("spin", (act("Spin", false)) and not (act("Spin", false)) and not (act("Spin", true)))
 for w = 1, 5 do
 	for z = 1, 4 do
 		if w > 1 and z == 1 then s.coins = E.data.worlds[w].price * 0.999; ok("world needs all coins", not (act("Unlock", w, z))) end

@@ -241,7 +241,7 @@ function Methods.AddItem(_, o, t) assert(isInst(o)); task.delay(t or 10, functio
 function Methods.JSONDecode(_, s) return serde.decode("json", s) end
 local gid = 0
 function Methods.GenerateGUID() gid += 1; return string.format("%08x-aaaa-bbbb-cccc-000000000000", gid) end
-function Methods.IsStudio() return false end
+function Methods.IsStudio() return M.studio == true end
 function Methods.BindToRenderStep(_, n, p, f) assert(type(p) == "number"); M.bound = M.bound or {}; table.insert(M.bound, f) end
 function Methods.SetCoreGuiEnabled(_, t, b) assert(kindOf(t) == "EnumItem" and type(b) == "boolean") end
 function Methods.GetMouseLocation() return M.mouse or roblox.Vector2.new(640, 360) end

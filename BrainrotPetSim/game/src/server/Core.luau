@@ -83,14 +83,9 @@ function A.Daily(env, s)
 	s.daily = env.now
 	return true, prize(env, s, Config.Daily)
 end
-function A.Spin(env, s, paid)
-	if paid == true then
-		if s.gems < Config.WheelCost then return false, "Not enough gems" end
-		s.gems -= Config.WheelCost
-	else
-		if env.now - s.spin < Config.WheelWait then return false, "Next free spin in " .. L.clock(Config.WheelWait - (env.now - s.spin)) end
-		s.spin = env.now
-	end
+function A.Spin(env, s)
+	if env.now - s.spin < Config.WheelWait then return false, "Next free spin in " .. L.clock(Config.WheelWait - (env.now - s.spin)) end
+	s.spin = env.now
 	s.spins += 1
 	local i = L.wheelPick(env.random())
 	return true, prize(env, s, Config.Wheel[i]), i
@@ -163,7 +158,7 @@ end
 function A.Tutorial(_, s, step)
 	local n = int(step, 0, 20)
 	if not n then return false end
-	if n == 7 and (s.tutorial or 0) < 7 then s.gems += 25 end -- a present for finishing
+	if n >= 1 and (s.tutorial or 0) < 1 then s.gems += 25 end -- a present for finishing
 	s.tutorial = math.max(s.tutorial or 0, n)
 	return true
 end

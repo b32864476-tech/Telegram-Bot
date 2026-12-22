@@ -178,15 +178,9 @@ end
 
 -- ---------- steps ----------
 -- { text, goal(state) -> world point or nil, done(state) -> bool, button = hud button name }
+-- one step: the tutorial is over as soon as the first egg is bought
 T.Steps = {
-	{ text = "Go to the spinning egg and open it!", goal = "egg", done = function(s: any) return #s.pets > 0 end },
-	{ text = "Tap the coins - your pet will attack them!", goal = "coins", done = function(s: any) return s.total > 0 end },
-	{ text = "Collect 100 coins for one more egg", goal = "coins", done = function(s: any) return s.coins >= 100 or #s.pets > 1 end },
-	{ text = "Turn on Auto Farm - your pets fight for you", goal = "auto", done = function(s: any) return s.settings.auto end },
-	{ text = "Open one more egg to make the team stronger", goal = "egg", done = function(s: any) return #s.pets > 1 end },
-	{ text = "Equip your best pets in the PETS menu", goal = "menu", done = function(_: any) return T.opened end },
-	{ text = "Save 6.3K coins and open the gate to Pasta Beach!", goal = "gate", done = function(s: any) return s.unlocked["12"] == true end, soft = 14 },
+	{ text = "Go to the spinning egg and open it!", goal = "egg", done = function(s: any) return #s.pets > 0 or (s.eggs or 0) > 0 end },
 }
-T.opened = false
 T.since = nil :: number?
 return T

@@ -80,7 +80,7 @@ end
 do
 	local q = E.load("src/client/ui/Quest")
 	local b = q.build()
-	q.show(b, "Tap the coins to break them!", "coins", 1, 7)
+	q.show(b, "Go to the spinning egg and open it!", "egg", 1, 1)
 	out.Quest = dump(b)
 end
 do
