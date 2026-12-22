@@ -48,7 +48,9 @@ RunS.PreAnimation:Connect(function()
 	if not root then return end
 	local v, state, size = root.AssemblyLinearVelocity, r.hum:GetState(), r.char:GetScale()
 	local flat = Vector3.new(v.X, 0, v.Z).Magnitude
-	if state == Enum.HumanoidStateType.Seated then
+	if state == Enum.HumanoidStateType.Swimming then
+		play(r, "idle", 0.25) -- the strokes are added below
+	elseif state == Enum.HumanoidStateType.Seated then
 		play(r, "sit", 0.3)
 	elseif state == Enum.HumanoidStateType.Climbing then
 		play(r, "climb", 0.1)
@@ -71,8 +73,32 @@ local function joint(from: Instance?, name: string, pose: CFrame, k: number)
 	local m = from and from:FindFirstChild(name)
 	if m and m:IsA("Motor6D") then m.Transform = m.Transform:Lerp(pose, k) end
 end
+local wet, crawl = 0, 0
+local last = os.clock()
+local function swim(char: Model) -- crawl while moving, treading water while still
+	local now = os.clock()
+	local dt = math.min(now - last, 0.1)
+	last = now
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local on = hum ~= nil and hum:GetState() == Enum.HumanoidStateType.Swimming
+	wet += ((if on then 1 else 0) - wet) * (1 - math.exp(-dt * 7))
+	if wet < 0.01 or not hum then return end
+	local go = if hum.MoveDirection.Magnitude > 0.1 then 1 else 0
+	crawl += (go - crawl) * (1 - math.exp(-dt * 5))
+	local c, a = crawl, now * 6.5
+	local torso, root = char:FindFirstChild("Torso"), char:FindFirstChild("HumanoidRootPart")
+	joint(root, "RootJoint", A(0.15 + 1.05 * c, 0, 0.12 * sin(a) * c), wet)
+	joint(torso, "Neck", A(-0.75 * c, 0, 0), wet)
+	local calm = 0.55 + 0.35 * sin(now * 3)
+	joint(torso, "Right Shoulder", A(-0.9 * (1 - c), 0, (if c > 0.5 then -a % (2 * math.pi) else calm)), wet)
+	joint(torso, "Left Shoulder", A(-0.9 * (1 - c), 0, (if c > 0.5 then (a + math.pi) % (2 * math.pi) else -calm)), wet)
+	local kick = sin(now * (5 + 8 * c)) * 0.42
+	joint(torso, "Right Hip", A(0, 0, kick), wet)
+	joint(torso, "Left Hip", A(0, 0, kick), wet)
+end
 RunS.PreSimulation:Connect(function()
 	local f, char = M.fly, me.Character
+	if char and not f then swim(char) end
 	if not f or not char then return end
 	local t, w, k = os.clock(), f.wave, math.clamp(f.k, 0, 1)
 	local torso, root = char:FindFirstChild("Torso"), char:FindFirstChild("HumanoidRootPart")

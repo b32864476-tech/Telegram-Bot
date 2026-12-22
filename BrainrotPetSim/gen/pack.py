@@ -48,5 +48,7 @@ if __name__=='__main__':
         import world as w; tot=0
         if what=='icons': import icons; D={k:f for k,f in icons.I.items()}
         else: D=w.PROPS
-        for k,f in D.items(): s,t=save(('Icons/' if what=='icons' else 'Props/')+k,fromM(f().L)); tot+=s
+        for k,f in D.items():
+            if a and k not in a: continue
+            m=f(); L=[(q+'@'+n,T,c) for n,o in m.limbs.items() for q,T,c in fromM(o.L)] if hasattr(m,'limbs') else fromM(m.L); s,t=save(('Icons/' if what=='icons' else 'Props/')+k,L); tot+=s; print(k,s,t)
         print(len(D),what,tot//1024,'KB')

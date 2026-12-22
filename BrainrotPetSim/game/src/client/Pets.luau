@@ -15,7 +15,7 @@ local me = Players.LocalPlayer
 local folder = Instance.new("Folder")
 folder.Name, folder.Parent = "Pets", workspace
 local SIZE = 1.15
-type Pet = { rig: any, pos: Vector3, vel: Vector3, yaw: number, phase: number, seed: number, attack: number, joy: number, born: number, key: string }
+type Pet = { trail: Trail?, near: boolean, lunge: number, push: Vector3, kick: Vector3, hop: number, rig: any, pos: Vector3, vel: Vector3, yaw: number, phase: number, seed: number, attack: number, joy: number, born: number, key: string }
 local squads: { [Player]: { key: string, pets: { Pet } } } = {}
 local ray = RaycastParams.new()
 ray.FilterType = Enum.RaycastFilterType.Include
@@ -48,7 +48,23 @@ local function loadSquad(p: Player, key: string, at: Vector3)
 		local rig = Puppet.new("Pets", id, SIZE, folder, tonumber(tier))
 		if not rig then continue end
 		local a = math.random() * 6.28
-		table.insert(squad.pets, { rig = rig, pos = at + Vector3.new(math.cos(a) * 5, 0, math.sin(a) * 5), vel = Vector3.zero, yaw = 0, phase = math.random() * 6, seed = math.random() * 100, attack = 0, joy = 1, born = os.clock(), key = w })
+		-- a light ribbon in the colours of the pet
+		local trail: Trail? = nil
+		local core = rig.parts[1]
+		if core then
+			local info = L.pet(id)
+			local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+			a0.Position, a1.Position = Vector3.new(0, rig.height * 0.17, 0), Vector3.new(0, -rig.height * 0.17, 0)
+			a0.Parent, a1.Parent = core, core
+			local q = Instance.new("Trail")
+			q.Attachment0, q.Attachment1, q.FaceCamera, q.Lifetime, q.MinLength = a0, a1, true, 0.42, 0.12
+			q.Color = ColorSequence.new(Color3.fromHex(info.c[1]):Lerp(Color3.new(1, 1, 1), 0.25), Color3.fromHex(info.c[3] or info.c[1]))
+			q.Transparency, q.WidthScale = NumberSequence.new(0.35, 1), NumberSequence.new(1, 0.1)
+			q.LightEmission, q.LightInfluence, q.Enabled = 0.55, 0, false
+			q.Parent = core
+			trail = q
+		end
+		table.insert(squad.pets, { trail = trail, near = false, lunge = 0, push = Vector3.zero, kick = Vector3.zero, hop = 0, rig = rig, pos = at + Vector3.new(math.cos(a) * 5, 0, math.sin(a) * 5), vel = Vector3.zero, yaw = 0, phase = math.random() * 6, seed = math.random() * 100, attack = 0, joy = 1, born = os.clock(), key = w })
 		if squads[p] ~= squad then return end
 	end
 	for _, l in keep do
@@ -78,6 +94,14 @@ local function hitNow(p: Player): any
 	if p == me then return M.target end
 	local e = M.enemy[p]
 	return if e and os.clock() - e.t < 1.2 then World.breaks[e.i] else nil
+end
+-- one of the pets that attack this breakable: { pos, push, hop }
+function M.foe(b: any, n: number): any
+	local list = {}
+	for p, s in squads do
+		if hitNow(p) == b then for _, x in s.pets do if x.near then table.insert(list, x) end end end
+	end
+	return list[n % math.max(#list, 1) + 1]
 end
 local COLS = 3
 function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
@@ -114,6 +138,7 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 			if enemy then
 				local a = i / n * math.pi * 2 + 0.6
 				local d = 5.2 * enemy.s + 1.5
+				d += x.rig.height * 0.35 -- big pets need more room
 				goal = enemy.cf.Position + Vector3.new(math.cos(a) * d, 0, math.sin(a) * d)
 				face = enemy.cf.Position
 			else
@@ -126,6 +151,7 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 			local d = flat.Magnitude
 			if d > 90 then
 				x.pos, x.vel = goal, Vector3.zero -- the player was teleported
+				if x.trail then x.trail:Clear() end
 			else
 				-- soft spring with a dead zone: pets do not twitch when the player only turns around
 				local want = if d > 1.1 then flat.Unit * math.min((d - 0.9) * 4.2, 70) else Vector3.zero
@@ -133,25 +159,47 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 				x.pos += x.vel * dt
 			end
 			local v = x.vel.Magnitude
-			local y = M.ground(Vector3.new(x.pos.X, math.max(x.pos.Y, r.Position.Y - 4), x.pos.Z)) or goal.Y
+			local y = M.ground(Vector3.new(x.pos.X, math.max(x.pos.Y, r.Position.Y - 4), x.pos.Z)) or math.max(goal.Y, (World.sea or -1e6) - 0.7) -- they swim on the water
 			x.pos = Vector3.new(x.pos.X, x.pos.Y + (y - x.pos.Y) * (1 - math.exp(-dt * 14)), x.pos.Z)
-			local dir = if v > 1.5 then x.vel elseif face then face - x.pos elseif v < 0.4 then look else x.vel
+			-- close to the enemy: it stays "near" until the pet really leaves, so nothing flickers at the border
+			x.near = enemy ~= nil and d < (if x.near then 7 else 2.4)
+			local dir = if x.near and face then face - x.pos elseif v > 1.5 then x.vel elseif face then face - x.pos elseif v < 0.4 then look else x.vel
 			local old = x.yaw
 			x.yaw = angle(x.yaw, math.atan2(-dir.X, -dir.Z), 1 - math.exp(-dt * (if v > 1.5 then 10 else 4)))
 			local size = math.max(x.rig.height, 2)
 			x.phase += v * dt / (size * (0.9 + 1.7 * math.clamp(v / 24, 0, 1))) -- longer strides when running
-			local near = enemy and d < 3
-			if near then
-				x.attack += dt * 2
-				if x.attack >= 1 then x.attack -= 1 end
-			else
-				x.attack = 0
+			-- the blow: slowly back, fast forward into the enemy, softly home. A blow that has begun is always finished
+			if x.near or x.attack > 0 then
+				local was = x.attack
+				x.attack += dt * (1.55 + 0.25 * math.sin(x.seed))
+				if was < 0.46 and x.attack >= 0.46 and enemy and x.near and not Fx.low and (r.Position - cam).Magnitude < 120 then
+					local at = x.pos + (enemy.cf.Position - x.pos) * 0.62
+					Fx.burst(Vector3.new(at.X, x.pos.Y + x.rig.height * 0.55, at.Z), Color3.fromRGB(255, 240, 190), 3, 12, 0.9)
+				end
+				if x.attack >= 1 then x.attack = if x.near then x.attack - 1 else 0 end
 			end
+			local a = x.attack
+			local lunge = 0
+			if a > 0 then
+				local reach = 2.6 + 0.25 * x.rig.height
+				if a < 0.32 then lunge = -1.1 * Fx.smooth(a / 0.32)
+				elseif a < 0.46 then lunge = -1.1 + (reach + 1.1) * Fx.smooth((a - 0.32) / 0.14)
+				else lunge = reach * (1 - Fx.smooth((a - 0.46) / 0.54)) end
+			end
+			x.lunge = lunge
+			local air = if a > 0.3 and a < 0.7 then math.sin((a - 0.3) / 0.4 * math.pi) * 0.9 else 0
+			-- thrown back by the enemy: slides away, hops and comes home
+			x.kick += x.push * dt
+			x.push *= math.exp(-dt * 7)
+			x.kick *= math.exp(-dt * 4)
+			x.hop = math.max(0, x.hop - dt * 2.4)
+			air += 4 * x.hop * (1 - x.hop) * 2.6
+			if x.trail then x.trail.Enabled = v > 3 or a > 0.3 and a < 0.6 or x.hop > 0 end
 			x.joy = math.max(0, x.joy - dt * 0.9)
 			local grow = math.clamp((os.clock() - x.born) / 0.45, 0.02, 1)
 			grow = 1 + 2.2 * (grow - 1) ^ 3 + 1.2 * (grow - 1) ^ 2
 			local turn = math.clamp((x.yaw - old) / math.max(dt, 1e-3) / 5, -1, 1)
-			x.rig:pose(CFrame.new(x.pos) * CFrame.Angles(0, x.yaw, 0), { t = t + x.seed, speed = math.clamp(v / 24, 0, 1), phase = x.phase, seed = x.seed, turn = turn, joy = if x.joy > 0 then 1 - x.joy else nil, attack = if near then x.attack else nil }, parts, frames, grow)
+			x.rig:pose(CFrame.new(x.pos + x.kick + Vector3.new(0, air, 0)) * CFrame.Angles(0, x.yaw, 0) * CFrame.new(0, 0, -x.lunge), { t = t + x.seed, speed = math.clamp(v / 24, 0, 1), phase = x.phase, seed = x.seed, turn = turn, joy = if x.joy > 0 then 1 - x.joy else nil, attack = if x.attack > 0 then x.attack else nil }, parts, frames, grow)
 		end
 	end
 end

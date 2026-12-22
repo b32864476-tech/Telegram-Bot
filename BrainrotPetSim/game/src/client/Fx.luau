@@ -32,24 +32,34 @@ end
 -- id, speed, volume (evens out the loudness of the recordings), from, to (seconds: silence is cut off)
 local BASE: { [string]: { number } } = {
 	-- interface
-	click = { 15675059323, 1, 0.45 }, tab = { 15675032796, 1, 1.8 }, hover = { 15675032796, 1.25, 0.7 }, open = { 15675024286, 1.1, 0.4, 0.06, 0.6 }, close = { 15675012262, 1, 0.4 },
-	buy = { 9113728049, 1, 1.5, 0.05, 1 }, error = { 17208372272, 1, 0.32, 0, 0.9 }, notice = { 17208361335, 1, 0.24, 0, 0.8 }, tick = { 15675032796, 0.85, 1.8 }, pop = { 15675055424, 1, 0.35, 0, 0.3 },
+	click = { 15675059323, 1, 0.45 }, tab = { 15675032796, 1, 1.8 }, hover = { 15675032796, 1.25, 0.7 }, open = { 15675024286, 1.1, 0.4, 0.16, 0.7 }, close = { 15675012262, 1, 0.4, 0.025, 0.35 },
+	buy = { 9113728049, 1, 1.5, 0.51, 1.5 }, error = { 17208372272, 1, 0.32, 0, 0.9 }, notice = { 17208361335, 1, 0.24, 0, 0.8 }, tick = { 15675032796, 0.85, 1.8 }, pop = { 15675055424, 1, 0.35, 0, 0.3 },
 	-- the world
-	coin = { 127645268874265, 1, 0.55, 0, 0.6 }, hit = { 9120728815, 1.15, 0.35, 0.07, 0.4 }, crit = { 9114753510, 1.1, 0.4, 0.22, 0.75 }, smash = { 9120801590, 1, 0.35, 0, 0.9 },
-	crack = { 9113959343, 1, 2.4, 0.14, 0.6 }, reveal = { 15675043410, 1, 0.7 }, rare = { 1839997962, 1, 0.75, 0.03, 2.2 }, chime = { 9126073001, 1, 1.7, 0.08, 0.8 },
-	whoosh = { 9120718279, 1.1, 0.5, 0.35, 1.2 }, boom = { 9114224721, 1.1, 0.5, 0, 3 }, cannon = { 3149249837, 1, 0.5, 0, 1.8 }, splash = { 9120585252, 1.1, 0.9, 0.12, 2 }, jump = { 12222124, 1, 0.5, 0.07, 0.5 }, ice = { 9114858583, 1.1, 0.5, 0.15, 1.8 },
+	coin = { 127645268874265, 1, 0.55, 0.045, 0.6 }, hit = { 9120728815, 1.15, 0.35, 0.1, 0.4 }, crit = { 9114753510, 1.1, 0.4, 0.26, 0.8 }, smash = { 9120801590, 1, 0.35, 0, 0.9 },
+	crack = { 9113959343, 1, 2.4, 0.18, 0.65 }, reveal = { 15675043410, 1, 0.7 }, rare = { 1839997962, 1, 0.75, 0.06, 2.2 }, chime = { 9126073001, 1, 1.7, 0.105, 0.85 },
+	whoosh = { 9120718279, 1.1, 0.5, 0.44, 1.3 }, boom = { 9114224721, 1.1, 0.5, 0, 3 }, cannon = { 3149249837, 1, 0.5, 0, 1.8 }, splash = { 9120585252, 1.1, 0.9, 0.145, 2 }, jump = { 12222124, 1, 0.5, 0.095, 0.6 }, ice = { 9114858583, 1.1, 0.5, 0.19, 1.8 },
 	-- long ones for the trips
 	wind = { 9113287001, 1, 2.6, 2, 26.5 }, rumble = { 9112824733, 1.6, 0.8 },
 }
 local group = Instance.new("SoundGroup")
 group.Name, group.Parent = "Sfx", SS
--- all effects are fetched while the loading screen is shown, so the first click is not silent
+-- every effect has ready players that stay loaded: a new Sound has to be fetched and unpacked first, and that is heard as a delay
+local voices: { [string]: { Sound } } = {}
+local function voice(name: string): Sound
+	local b, own = BASE[name], Config.Sounds[name]
+	local mine = own ~= nil and own ~= 0
+	local s = Instance.new("Sound")
+	s.Name, s.SoundId = name, "rbxassetid://" .. (if mine then own else b[1])
+	if b[4] and not mine then s.PlaybackRegionsEnabled, s.PlaybackRegion = true, NumberRange.new(b[4], b[5]) end
+	s.SoundGroup, s.RollOffMaxDistance, s.Parent = group, 160, SS
+	voices[name] = voices[name] or {}
+	table.insert(voices[name], s)
+	return s
+end
 function Fx.preload()
 	local list = {}
-	for n, b in BASE do
-		local s = Instance.new("Sound")
-		s.SoundId = "rbxassetid://" .. (if (Config.Sounds[n] or 0) ~= 0 then Config.Sounds[n] else b[1])
-		table.insert(list, s)
+	for n in BASE do
+		for _ = 1, if n == "hit" or n == "coin" or n == "tick" or n == "hover" then 4 else 2 do table.insert(list, voice(n)) end
 	end
 	pcall(function() game:GetService("ContentProvider"):PreloadAsync(list) end)
 end
@@ -57,19 +67,25 @@ function Fx.sound(name: string, pitch: number?, volume: number?, at: BasePart?):
 	if not Fx.sfx then return nil end
 	local b = BASE[name]
 	if not b then return nil end
-	local s = Instance.new("Sound")
 	local own = Config.Sounds[name]
 	local mine = own ~= nil and own ~= 0
-	s.SoundId = "rbxassetid://" .. (if mine then own else b[1])
+	local s: Sound? = nil
+	for i, v in voices[name] or {} do
+		if not v.IsPlaying then s = table.remove(voices[name], i); table.insert(voices[name], s :: Sound) break end
+	end
+	if not s then
+		if voices[name] and #voices[name] >= 6 then -- all are busy: the oldest one starts again
+			s = table.remove(voices[name], 1)
+			table.insert(voices[name], s :: Sound)
+		else
+			s = voice(name)
+		end
+	end
+	assert(s)
 	s.PlaybackSpeed = (if mine then 1 else b[2]) * (pitch or 1)
-	if b[4] and not mine then s.PlaybackRegionsEnabled, s.PlaybackRegion = true, NumberRange.new(b[4], b[5]) end
 	s.Volume = (if mine then 0.5 else b[3]) * (volume or 1)
-	s.SoundGroup = group
-	s.RollOffMaxDistance = 160
 	s.Parent = at or SS
 	s:Play()
-	s.Ended:Once(function() s:Destroy() end)
-	Debris:AddItem(s, 12)
 	return s
 end
 -- a long sound that changes smoothly: returns set(volume, pitch) and stop(time)
@@ -215,11 +231,11 @@ end
 local C = Color3.fromRGB
 -- measured on screenshots of the real Studio: the sun, the ambient light and the sky add up there, more than this burns out white floors
 Fx.Sky = {
-	{ amb = C(112, 118, 132), out = C(122, 128, 142), top = C(255, 246, 224), fog = C(168, 210, 255), fogs = C(214, 235, 255), density = 0.16, clock = 14.2, bright = 2, tint = C(255, 253, 248), sat = 0.02 },
-	{ amb = C(112, 106, 146), out = C(120, 114, 154), top = C(214, 206, 255), fog = C(38, 24, 78), fogs = C(96, 60, 170), density = 0.15, clock = 0, bright = 1.8, tint = C(240, 237, 255), sat = 0.06 },
-	{ amb = C(108, 118, 132), out = C(116, 126, 142), top = C(232, 246, 255), fog = C(196, 224, 246), fogs = C(238, 248, 255), density = 0.2, clock = 10.5, bright = 1.7, tint = C(244, 251, 255), sat = 0 },
-	{ amb = C(134, 98, 90), out = C(140, 100, 90), top = C(255, 176, 128), fog = C(74, 18, 12), fogs = C(214, 72, 26), density = 0.22, clock = 17.6, bright = 1.8, tint = C(255, 238, 228), sat = 0.04 },
-	{ amb = C(118, 112, 114), out = C(128, 120, 120), top = C(255, 240, 206), fog = C(255, 226, 206), fogs = C(255, 246, 230), density = 0.16, clock = 9.2, bright = 1.85, tint = C(255, 250, 244), sat = 0.01 },
+	{ amb = C(112, 118, 132), out = C(122, 128, 142), top = C(255, 246, 224), fog = C(168, 210, 255), fogs = C(214, 235, 255), density = 0.27, clock = 14.2, bright = 2, tint = C(255, 253, 248), sat = -0.06 },
+	{ amb = C(112, 106, 146), out = C(120, 114, 154), top = C(214, 206, 255), fog = C(38, 24, 78), fogs = C(96, 60, 170), density = 0.25, clock = 0, bright = 1.8, tint = C(240, 237, 255), sat = -0.03 },
+	{ amb = C(108, 118, 132), out = C(116, 126, 142), top = C(232, 246, 255), fog = C(196, 224, 246), fogs = C(238, 248, 255), density = 0.31, clock = 10.5, bright = 1.7, tint = C(244, 251, 255), sat = -0.05 },
+	{ amb = C(134, 98, 90), out = C(140, 100, 90), top = C(255, 176, 128), fog = C(74, 18, 12), fogs = C(214, 72, 26), density = 0.32, clock = 17.6, bright = 1.8, tint = C(255, 238, 228), sat = -0.05 },
+	{ amb = C(118, 112, 114), out = C(128, 120, 120), top = C(255, 240, 206), fog = C(255, 226, 206), fogs = C(255, 246, 230), density = 0.27, clock = 9.2, bright = 1.85, tint = C(255, 250, 244), sat = -0.05 },
 } :: { any }
 function Fx.mood(w: number, t: number)
 	local m = Fx.Sky[w]
@@ -228,7 +244,7 @@ function Fx.mood(w: number, t: number)
 	bloom.Intensity, bloom.Size, bloom.Threshold = 0.12, 14, 2.4
 	local function k(c: Color3): Color3 return Color3.new(math.min(c.R * q, 1), math.min(c.G * q, 1), math.min(c.B * q, 1)) end
 	Fx.tween(Lighting, t, { Ambient = k(m.amb), OutdoorAmbient = k(m.out), ColorShift_Top = Color3.new(m.top.R * 0.1, m.top.G * 0.1, m.top.B * 0.1), Brightness = m.bright * q, ClockTime = m.clock }, Enum.EasingStyle.Sine)
-	Fx.tween(at, t, { Density = m.density, Color = m.fog, Decay = m.fogs, Haze = 0.6, Glare = 0 }, Enum.EasingStyle.Sine)
+	Fx.tween(at, t, { Density = m.density, Color = m.fog, Decay = m.fogs, Haze = 1.5, Glare = 0 }, Enum.EasingStyle.Sine)
 	Fx.tween(cc, t, { TintColor = m.tint, Saturation = m.sat, Contrast = 0.04, Brightness = 0 }, Enum.EasingStyle.Sine)
 end
 return Fx

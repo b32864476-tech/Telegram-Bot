@@ -8,10 +8,11 @@ def rot(rx=0,ry=0,rz=0):
 INK=.2   # map outline is much thinner than the pets' one
 class M:
     """triangle soup in three layers: Body, Neon, Outline"""
-    def __init__(s,ink=.28): s.L={'Body':[],'Neon':[],'Outline':[]}; s.ink=ink*INK; s.solid=[]
+    def __init__(s,ink=.28): s.L={'Body':[],'Neon':[],'Outline':[]}; s.ink=ink*INK; s.solid=[]; s.prims=[]; s.tag=None
     def tri(s,k,T,c): s.L[k].append((np.asarray(T,float).reshape(-1,3,3),np.broadcast_to(c,(np.asarray(T).reshape(-1,3,3).shape[0],3)).copy()))
     def hull(s,pts,col,top=None,neon=False,ink=None,var=.05):
         """convex piece with crisp facets and its own outline shell"""
+        s.prims.append((s.tag,np.asarray(pts,float),col)); s.tag=None
         P=np.asarray(pts,float); h=ConvexHull(P,qhull_options='QJ Pp' if len(P)>8 and var else 'Qt Pp'); T=P[h.simplices].copy(); N=h.equations[:,:3]; n=np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0]); fl=(n*N).sum(1)<0; T[fl]=T[fl][:,::-1]
         key=np.round(N,2); rnd=random.Random(len(P)*7+int(abs(P.sum())*13)%9973); mp={}; c=np.array([hexc(top) if top and q[2]>.6 else hexc(col) for q in N])
         if not neon: c=c*np.array([mp.setdefault(tuple(q),1+rnd.uniform(-var,var)) for q in key])[:,None]
@@ -25,17 +26,17 @@ class M:
         return s
     def box(s,c,sz,col,r=(0,0,0),bev=.0,**k):
         x,y,z=[q/2 for q in sz]; b=min(bev,min(sz)*.3); P=[(a*(x-i*b),e*(y-j*b),f*(z-l*b)) for a in(1,-1) for e in(1,-1) for f in(1,-1) for i,j,l in (((0,1,1),(1,0,1),(1,1,0)) if b else ((0,0,0),))]
-        return s.hull(np.array(P)@rot(*r).T+c,col,**k)
+        s.tag=('box',np.array(c,float),np.array(sz,float),rot(*r)); return s.hull(np.array(P)@rot(*r).T+c,col,**k)
     def cone(s,c,r0,r1,h,col,n=7,r=(0,0,0),jit=0,**k):
         q=random.Random(n*31+int(h*10)); P=[(rr*(1+q.uniform(-jit,jit))*C(360*i/n+15*z),rr*(1+q.uniform(-jit,jit))*S(360*i/n+15*z),z*h) for z,rr in((0,r0),(1,r1)) for i in range(n if rr>.02 else 1)]
-        return s.hull(np.array(P)@rot(*r).T+c,col,**k)
+        s.tag=('cone',np.array(c,float),np.array(c,float)+rot(*r)@np.array((0,0,h)),r0,r1); return s.hull(np.array(P)@rot(*r).T+c,col,**k)
     def ball(s,c,r,col,sq=(1,1,1),seed=1,n=22,jit=.0,**k):
         g=math.pi*(3-5**.5); q=random.Random(seed); P=[]
         for i in range(n): z=1-2*(i+.5)/n; w=math.sqrt(1-z*z); f=1+q.uniform(-jit,jit); P.append((w*math.cos(g*i)*f*sq[0]*r,w*math.sin(g*i)*f*sq[1]*r,z*f*sq[2]*r))
-        return s.hull(np.array(P)+c,col,**k)
+        s.tag=('ball',np.array(c,float),r,sq); return s.hull(np.array(P)+c,col,**k)
     def rod(s,a,b,r,col,r1=None,n=6,**k):
         a,b=np.array(a,float),np.array(b,float); d=b-a; d/=np.linalg.norm(d); u=np.cross(d,(0,0,1) if abs(d[2])<.9 else (1,0,0)); u/=np.linalg.norm(u); v=np.cross(d,u); r1=r if r1 is None else r1
-        return s.hull([p+(u*C(360*i/n)+v*S(360*i/n))*q for p,q in((a,r),(b,max(r1,.02))) for i in range(n)],col,**k)
+        s.tag=('cone',a,b,r,r1); return s.hull([p+(u*C(360*i/n)+v*S(360*i/n))*q for p,q in((a,r),(b,max(r1,.02))) for i in range(n)],col,**k)
     def tube(s,P,r,col,n=6,close=False,**k):
         P=list(P)+([P[0]] if close else []); [s.rod(a,b,r,col,n=n,**k) for a,b in zip(P,P[1:])]; return s
     def ring(s,c,R,r,col,n=12,ax='z',**k): return s.tube([np.array(c)+((C(a)*R,S(a)*R,0) if ax=='z' else (C(a)*R,0,S(a)*R)) for a in np.arange(n)*360/n],r,col,close=True,**k)
@@ -114,13 +115,14 @@ def sign(m,c,w,h,b='#1b2030',g=GO,n='#ffe12e',bulbs=True):
     return m
 def shingles(m,x0,x1,y0,z0,y1,z1,c,c2,rows=5,cols=7):
     """roof slope of overlapping tiles, eave (y0,z0) to ridge (y1,z1)"""
-    d=np.array((y1-y0,z1-z0)); L=np.linalg.norm(d); d/=L; nn=np.array((-d[1],d[0])); nn=nn if nn[1]>0 else -nn
+    d=np.array((y1-y0,z1-z0)); L=np.linalg.norm(d); d/=L; n0=len(m.prims); nn=np.array((-d[1],d[0])); nn=nn if nn[1]>0 else -nn
     for r in range(rows):
         a=np.array((y0,z0))+d*L*r/rows; b=a+d*L/rows*1.12; o=.5*(r%2)
         for q in range(cols+(r%2)):
             u,w=max(x0,x0+(x1-x0)*(q-o)/cols),min(x1,x0+(x1-x0)*(q+1-o)/cols)
             if w-u<.4: continue
             m.hull([(x,*(t+nn*k)) for x in(u+.06,w-.06) for t,k in((a,.75),(a,.05),(b,.35),(b,0))],c if (q+r)%2 else c2,ink=.5)
+    del m.prims[n0:]; m.prims.append((None,np.array([(x,*(np.array(t)+nn*k)) for x in(x0,x1) for t in((y0,z0),(y1,z1)) for k in(0,.6)]),c))   # one slab is enough to stand on
 def shop(c='#c22431',c2='#f1e9d8',kind='shop',wall='#8a5226',roof='#3a2a78',roof2='#4b389a',n='#ffe12e'):
     """detailed market house 34x26"""
     m=M(.4); m.box((0,0,.7),(36,28,1.4),'#454c5b',bev=.4); [m.box((x,y,1.7),(6.6,5.4,.7),(ST,ST2,'#666e80')[int(x*3+y)%3],bev=.2,ink=.4) for x in np.linspace(-14,14,5) for y in np.linspace(-11.2,11.2,5)]
@@ -202,7 +204,64 @@ def gate(c='#4fe3ff',b=IR):
     m=M(.45); [m.box((x,0,10),(5,5,20),b,bev=.6).box((x,0,21),(7,7,2.4),GO,bev=.5).gem((x,0,22),(0,0,1),7,2,c).box((x,-2.7,10),(1.2,.5,13),c,neon=True,ink=.2) for x in(-16,16)]; m.hull([(x,y,z) for y in(-2,2) for x,z in((-14,17),(-14,22),(14,17),(14,22),(0,25),(0,20))],b); [m.box((x,-2.6,z),(3,.4,.7),GO,ink=.4) for x in(-16,16) for z in(2.6,17.6)]; [m.rod((x,-1,17),(x,-1,18.4),.3,IR) for x in(-8,8)]; return sign(m,(0,-1.8,21),24,5.2,b,n=c)
 def coins(): m=M(.2); [m.cone((x,y,z),1.7,1.7,.7,'#ffc21a',9,(0,0,k*13)) for k,(x,y,z) in enumerate([(0,0,.75*i) for i in range(4)]+[(3.2,.6,.75*i) for i in range(2)]+[(-2.6,1.4,.75*i) for i in range(3)]+[(.8,-3,0)])]; return m
 def crate(): m=M(.28); m.box((0,0,3),(6,6,6),W2,bev=.3); [m.box((x,y,3),(1,1,6.4),W_) for x in(-2.8,2.8) for y in(-2.8,2.8)]; return m.box((0,-3.1,3),(5,.4,1),'#ffd23a',(0,40,0))
-def pig(): m=M(.3); m.ball((0,0,4),4,'#e0508f',(.9,1.15,.9),3,24,.03).ball((0,-4.4,4),1.5,'#ff86bd',(1,.6,.8),n=14); [m.cone((x,y,0),1,1,2,'#b83a70',6) for x in(-2,2) for y in(-2.4,2.4)]; [m.spike((x*2,-2.4,7),(x*.4,0,1),1.8,.8,'#b83a70') for x in(-1,1)]; [m.box((x*1.3,-4.1,5.6),(1.2,.4,.6),'#ffe12e',(0,x*18,0),neon=True,ink=.15) for x in(-1,1)]; return m.box((0,0,7.6),(.6,2.4,.3),IR,ink=0)
+class Limbs(M):
+    """a model of several moving pieces: limbs[name] is its own M, the game turns every piece around its joint"""
+    def __init__(s): s.limbs={}; s.ink=.2*INK
+    L=property(lambda s:{k:[q for m in s.limbs.values() for q in m.L[k]] for k in('Body','Neon','Outline')})
+    solid=property(lambda s:[q for m in s.limbs.values() for q in m.solid])
+    prims=property(lambda s:[q for n,m in s.limbs.items() if n!='Cloth' for q in m.prims])
+    def add(s,name,m): s.limbs[name]=m; return m
+def pig():
+    """angry iron-bound piggy bank. joints of the pieces are in game/src/client/Mob.luau"""
+    P,P2,P3,DK='#e85f96','#f58ab4','#ffb3cf','#a8336a'; HF='#33202c'; IV='#f3e6c4'; w=Limbs()
+    b=w.add('Body',M(.26)); b.ball((0,.7,5),3.7,P,(1,1.24,.96),n=64,var=.035)
+    b.ball((0,.5,3.75),2.9,P3,(.92,1.3,.86),n=36,var=.03)                                        # pale belly
+    def hoop(y,r,h,t,c,ink=None): b.cone((0,y+h/2,5),r,r,h,c,16,(90,0,0),ink=ink)
+    hoop(1.7,3.84,1.15,.2,IR); hoop(1.7,3.9,.35,.2,GO,0)                                           # iron belt with a golden line
+    [b.cone((C(a)*3.84,1.7,5+S(a)*3.84),.42,.2,.4,GO,6,(0,90-a,0),ink=.12) for a in(20,160,55,125,-20,200)]
+    b.box((0,-.75,8.5),(1.5,3.3,.7),GO,bev=.2); b.box((0,-.75,8.88),(.62,2.5,.12),'#120c14',ink=0)     # slot
+    b.cone((-.17,-.75,9.35),1.25,1.25,.34,'#ffc21a',12,(0,90,0),ink=.14)                            # coin stuck in the slot
+    for y,z,l in((3.05,8.0,1.7),(4.35,6.9,1.5),(5.1,5.6,1.1)): b.spike((0,y,z-.3),(0,.62,1),l+.5,.75,DK,5,ink=.16)
+    for x in(-1,1): b.spike((x*1.5,3.1,7.6),(x*.5,.5,1),1.5,.55,DK,5,ink=.14)
+    h=w.add('Head',M(.24)); h.ball((0,-4.1,6),2.75,P,(1.06,.94,.95),n=54,var=.035)
+    h.ball((0,-5.3,4.5),1.75,P2,(1.02,1,.62),n=26,var=.03)                                       # jaw
+    [h.ball((x*1.85,-4.9,5.15),1.2,P2,(1,1,.95),n=22,var=.03) for x in(-1,1)]
+    h.cone((0,-5.9,5.6),1.55,1.3,1.35,P2,12,(90,0,0)); h.cone((0,-7.1,5.6),1.52,1.42,.6,P3,12,(90,0,0))      # snout
+    [h.ball((x*.56,-7.68,5.62),.36,'#4a1530',(.8,.35,1.25),n=14,ink=0,var=0) for x in(-1,1)]
+    for x in(-1,1):
+        h.box((x*1.18,-6.2,6.98),(1.35,.7,.95),'#1a0d16',(18,x*16,-x*20),bev=.15,ink=.08)                  # eye socket
+        h.box((x*1.12,-6.52,6.9),(.95,.3,.5),'#ffd21a',(18,x*22,-x*20),neon=True,ink=0)
+        h.box((x*1.2,-6.35,7.62),(1.75,.85,.5),DK,(18,x*24,-x*20),bev=.12,ink=.14)                          # heavy brow
+        h.spike((x*1.15,-6.5,4.75),(x*.42,-.55,1),1.75,.36,IV,5,ink=.13)                                 # tusk
+        e=np.array([(0,0,0),(1.7,0,.2),(1.5,-.2,1.9),(2.2,-.95,2.5),(.35,-.2,1.6),(.2,.55,.1),(1.5,.55,.3),(1.2,.4,1.7)]); q=e*(x,1,1)+(x*1.05,-3.6,7.7)
+        h.hull(q,P2,var=.03,ink=.2); i=np.array([(.45,-.34,.5),(1.35,-.36,.6),(1.3,-.5,1.65),(1.9,-1.05,2.15),(.6,-.44,1.45)])*(x,1,1)+(x*1.05,-3.62,7.7)
+        h.hull(np.concatenate([i,i+(0,.25,0)]),DK,var=0,ink=0)
+    h.ring((2.75,-4.35,8.3),.55,.13,GO,8,'x',ink=.08)                                                    # ear ring
+    def leg(x,y,hind):
+        m=M(.22); r=1.75 if hind else 1.5; m.ball((x*2.15,y,3.7),r,P,(.8,1.05,1.12),n=30,var=.03)
+        k=.35 if hind else -.1; m.rod((x*2.3,y,3),(x*2.35,y+k,1),1.12,P2,.86,9)
+        m.cone((x*2.35,y+k,.75),1.0,.98,.42,GO,9,ink=.12)
+        [m.hull([(x*2.35+o*s_,y+k+q,z) for o,q,z in((.06,-1.2,0),(.95,-1.0,0),(1.0,.75,0),(.06,.85,0),(.06,-.85,.85),(.75,-.75,.85),(.8,.6,.85),(.06,.65,.85))],HF,var=.03,ink=.14) for s_ in(-1,1)]; return m
+    for n,x,y,hd in(('FL',1,-2.1,0),('FR',-1,-2.1,0),('BL',1,3.3,1),('BR',-1,3.3,1)): w.add(n,leg(x,y,hd))
+    t=w.add('Tail',M(.16)); T=[(0,5.1,5.4)]+[(math.sin(a*.9)*.62,5.5+a*.17,5.6+(1-math.cos(a*.9))*.62) for a in np.arange(0,8.2,.8)]
+    [t.rod(a,c,.32-.016*i,DK,.31-.018*i,6,ink=.13) for i,(a,c) in enumerate(zip(T,T[1:]))]
+    return w
+# ---------- arrows of the guide: golden, thick, with a dark outline
+def _arrow(m,P,d,c,**k): return m.hull([(x*q,y,z*q+(1-q)*.1) for x,z in P for y,q in((-d,.88),(-d*.6,1),(d*.6,1),(d,.9))],c,**k)
+def guide():
+    m=M(.42); m.box((0,0,4.9),(2.3,1.7,3.4),'#ffb81a',bev=.3); _arrow(m,[(-3.1,3.9),(3.1,3.9),(3.1,3.3),(.35,0),(-.35,0),(-3.1,3.3)],.95,'#ffc926',var=.03)
+    m.box((0,0,6.1),(2.4,1.8,.5),'#ff8a14',ink=0,bev=.1)
+    for y in(-1,1): m.box((-.62,y*.8,4.9),(.42,.16,2.4),'#fff3b0',ink=0)
+    return m
+def mark():
+    m=M(.24)
+    for x in(-1,1): m.hull([(x*a,b,z) for a,b in((0,-1.5),(0,-.3),(1.9,.5),(1.9,1.45)) for z in(0,.4)],'#ffc926',var=.02)
+    return m
+def target():
+    m=M(.0); R0=[(C(a),S(a)) for a in range(0,360,15)]
+    for i in range(24):
+        if i%6<4: a,b=R0[i],R0[(i+1)%24]; m.hull([(p[0]*r,p[1]*r,z) for p in(a,b) for r in(4.5,5.3) for z in(0,.22)],'#ffc926',neon=True,ink=0)
+    return m
 # ---------- zones
 def fusilli():
     m=M(.4); [m.box((C(i*28)*1.6,S(i*28)*1.6,1.6+i*1.5),(9,2.6,2),'#e0a92e' if i%2 else '#f2c14a',(0,0,i*28),bev=.4) for i in range(16)]; return m
@@ -232,11 +291,38 @@ def fall(c='#2f9fe8',c2='#bfeaff',w=22,h=30):
     for i in range(7): x=-w/2+w/7*(i+.5); d=q.uniform(-.6,.6); m.hull([(x+a*w/14.2,y+d*(z<h),z) for a in(-1,1) for y,z in((-2,-2),(1.5,-2),(-1.2,h*.6),(.2,h),(3.5,h+.6),(3.5,h-1))],('#4db3f0','#2f9fe8','#6cc6f6')[i%3] if c=='#2f9fe8' else (c,'#ef6a12','#ff8a1e')[i%3],ink=0,var=.03,neon=c!='#2f9fe8'); m.hull([(x+a*.45*w/22+(i%2-.5)*1.2,y+d-.25,z) for a in(-1,1) for y,z in((-2.1,-1),(-1.8,-1),(-1.35,h*.6))]+[(x,.05+d*.3,h*.97)],c2,ink=0,neon=True)
     [m.ball((x,-3.2+q.uniform(-1,1),.6),q.uniform(2,3.2),'#f2fbff',(1,1,.7),i+1,14,.08,ink=.25) for i,x in enumerate(np.linspace(-w/2,w/2,7))]; return m
 def lavafall(): return fall('#d63a0a','#ffb01e',18,30)
-def bench(): return M(.25).box((0,0,1.7),(8,2.4,.5),W2,bev=.15).box((0,1.2,3.2),(8,.5,1.9),W2,(-8,0,0),bev=.15).box((-3,0,.8),(.7,2.2,1.6),IR,bev=.1).box((3,0,.8),(.7,2.2,1.6),IR,bev=.1)
+def bench():
+    m=M(.25); [m.box((0,y,1.85),(8,.72,.4),W2,bev=.1,ink=.16) for y in(-.85,0,.85)]
+    for x in(-3,3):
+        m.box((x,-.7,.85),(.6,.6,1.7),IR,bev=.08).box((x,.8,.85),(.6,.6,1.7),IR,bev=.08).box((x,0,1.5),(.55,2.2,.4),IR,ink=.12)
+        m.box((x,1.42,2.9),(.55,.4,3.0),IR,(-9,0,0),bev=.08)                                   # posts that hold the back
+    [m.box((0,1.12+.16*k,3.0+.95*k),(8,.32,.75),W2,(-9,0,0),bev=.1,ink=.16) for k in(0,1)]; return m
 def planter():
-    m=M(.25); m.box((0,0,1),(9,4,2),ST,bev=.3).box((0,0,2.1),(8,3,.5),'#3a2414',ink=0); [m.ball((x,y,2.9),1,k,n=12) for x,y,k in((-3,.4,'#ff4f8a'),(-1,-.4,'#ffd23a'),(1,.4,'#3f8cff'),(3,-.3,'#ff4f8a'))]; return m
-def banner(c='#b3202e'): m=M(.25); m.cone((0,0,0),1.4,1,1,ST,8).rod((0,0,.8),(0,0,17),.4,IR).ball((0,0,17.4),.8,GO,n=12).rod((-3,0,15.6),(3,0,15.6),.25,GO); return m.hull([(x,y,z) for y in(-.15,.15) for x,z in((-2.7,15.4),(2.7,15.4),(2.7,7.6),(-2.7,7.6))],c).hull([(x,-.3+y,11.8+z) for y in(-.05,.05) for x,z in((0,2.2),(1.6,0),(0,-2.2),(-1.6,0))],'#ffd23a',ink=0)
-def cart(c='#2fae4e'): m=M(.28); m.box((0,0,3),(9,5,2),W2,bev=.3); [m.hull([(x+d,y*2.7-0,0) for d in(0,) for y in(1,)]+[(x+C(a)*1.7,y*2.8+e,1.7+S(a)*1.7) for a in range(0,360,40) for e in(-.25,.25)],W_) for x in(-2.8,2.8) for y in(-1,1)]; [m.rod((x,y,4),(x,y,10),.25,W_) for x in(-4.1,4.1) for y in(-2.1,2.1)]; [m.hull([(-5+2*i+a,y,z) for a in(0,2) for y,z in((-3.4,9.4),(3.4,9.4),(0,11.6))],c if i%2 else '#f1e9d8',ink=.5) for i in range(5)]; [m.ball((-3+1.5*i,(-1)**i*.9,4.6),.9,('#e23b3b','#ffb414','#7dd84a')[i%3],n=12) for i in range(5)]; return m
+    m=M(.25); m.box((0,0,1),(9,4,2),ST,bev=.3).box((0,0,2),(9.5,4.5,.5),ST2,bev=.15,ink=.16).box((0,0,2.2),(8,3.1,.3),'#3a2414',ink=0)
+    [m.ball((x,y,2.5),.8,'#1d7f33',(1.25,1,.7),n=14,ink=.14) for x,y in((-3,.3),(-1,-.5),(1.1,.4),(3,-.3))]
+    for x,y,h,k in((-3.1,.3,4.1,'#ff4f8a'),(-1.6,-.6,3.7,'#ffd23a'),(0,.5,4.3,'#3f8cff'),(1.6,-.5,3.8,'#ff4f8a'),(3.1,.2,4.1,'#ffd23a')):
+        m.rod((x,y,2.2),(x,y,h),.13,'#1d7f33',ink=.1); [m.ball((x+C(a)*.52,y+S(a)*.52,h),.4,k,(1,1,.5),n=10,ink=.12) for a in range(0,360,72)]; m.ball((x,y,h+.12),.34,'#fff3b0' if k!='#ffd23a' else '#8a4a12',(1,1,.7),n=10,ink=0)
+    return m
+def banner(c='#b3202e',c2='#7a1420'):
+    """street flag: the cloth hangs on an arm beside the pole, so both sides are free; only the cloth moves in the wind"""
+    w=Limbs(); m=w.add('Body',M(.22)); m.cone((0,0,0),1.5,1.2,.7,ST,8).cone((0,0,.7),1.1,.7,.8,ST2,8).rod((0,0,1),(0,0,17.2),.36,IR,n=8).ball((0,0,17.8),.75,GO,n=14)
+    m.cone((0,0,15.5),.62,.62,1,GO,8,ink=.12).rod((-.9,0,16),(5.9,0,16),.24,GO,n=8,ink=.14).ball((6,0,16),.42,GO,n=10,ink=.12).rod((0,0,13.2),(2.6,0,15.9),.17,IR,ink=.12)
+    k=w.add('Cloth',M(.16)); x0,x1,xm=.95,5.45,3.2
+    k.hull([(x,y,z) for y in(-.14,.14) for x,z in((x0,15.7),(x1,15.7),(x1,8.4),(x0,8.4))],c,var=0)
+    [k.hull([(x,y,z) for y in(-.14,.14) for x,z in((a,8.4),(xm,8.4),(a,6.6))],c,var=0) for a in(x0,x1)]                   # two tails
+    k.box((xm,0,15.35),(4.7,.42,.5),c2,ink=.08); [k.box((xm+q*1.95,0,11.8),(.22,.36,6.6),GO,ink=0) for q in(-1,1)]
+    k.hull([(xm+x,y,11.9+z) for y in(-.26,.26) for x,z in((0,1.7),(1.2,0),(0,-1.7),(-1.2,0))],'#ffd23a',ink=.08,var=0).hull([(xm+x,y,11.9+z) for y in(-.32,.32) for x,z in((0,.8),(.56,0),(0,-.8),(-.56,0))],c2,ink=0,var=0)
+    return w
+def cart(c='#2fae4e'):
+    m=M(.26); m.box((0,0,3.3),(9,5,1.7),W2,bev=.25); [m.box((0,y*2.55,4.35),(9.4,.4,.5),W_,ink=.12) for y in(-1,1)]; [m.box((x*4.55,0,4.35),(.4,5.3,.5),W_,ink=.12) for x in(-1,1)]
+    for x in(-2.75,2.75):
+        m.rod((x,-3.2,1.75),(x,3.2,1.75),.26,IR,ink=.1); m.box((x,0,2.3),(.9,4.4,.6),W_,ink=.1)
+        for y in(-1,1):
+            q=y*3.02; m.ring((x,q,1.75),1.42,.3,W_,14,'x',ink=.12); [m.rod((x+C(a)*.2,q,1.75+S(a)*.2),(x+C(a)*1.35,q,1.75+S(a)*1.35),.15,W2,ink=.07) for a in range(0,360,45)]      # real wheels: rim, spokes, hub
+            m.rod((x,q-.36,1.75),(x,q+.36,1.75),.44,GO,n=8,ink=.1)
+    [m.rod((x,y,4),(x,y,10),.25,W_) for x in(-4.1,4.1) for y in(-2.1,2.1)]; [m.hull([(-5+2*i+a,y,z) for a in(0,2) for y,z in((-3.4,9.4),(3.4,9.4),(0,11.6))],c if i%2 else '#f1e9d8',ink=.35) for i in range(5)]
+    [m.hull([(-5+2*i+a,y*3.4+b,z) for a in(.05,1.95) for b in(-.12,.12) for z in(9.5,8.7)]+[(-4+2*i,y*3.4+b,8.2) for b in(-.12,.12)],c if i%2 else '#f1e9d8',ink=.14) for i in range(5) for y in(-1,1)]
+    m.box((0,0,4.2),(8.6,4.6,.3),'#3a2414',ink=0); [m.ball((-3.2+1.6*(i%5),(-1.1,1.1)[i//5]+.2*(-1)**i,4.75),.82,('#e23b3b','#ffb414','#7dd84a')[i%3],n=16,ink=.13) for i in range(10)]; return m
 def player():
     m=M(.2); [m.box((x*.52,0,1),(1,1,2),'#2f5fd0',bev=.08) for x in(-1,1)]; m.box((0,0,3),(2,1,2),'#e23b3b',bev=.08); [m.box((x*1.5,0,3),(.96,1,2),'#f2c14a',bev=.08) for x in(-1,1)]; return m.box((0,0,4.65),(1.25,1.25,1.25),'#f2c14a',bev=.25)
 Z=dict(m='#1f8a34',b='#e0a92e',a='#c02bff',l='#ff6a14')
@@ -245,8 +331,8 @@ PROPS={'Player':player,'Pine':pine,'Oak':oak,'CubeTree':cube_tree,'Palm':palm,'R
 'CrystalBlue':crystal,'CrystalPink':lambda:crystal('#ff4fc4'),'CrystalOrange':lambda:crystal('#ff6a14'),'Mushroom':mushroom,'Bush':bush,'FlowerPink':flower,'FlowerYellow':lambda:flower('#ffb414'),'FlowerBlue':lambda:flower('#3f8cff'),'Lily':lily,'Cloud':cloud,'Sun':sun,
 'Bridge':bridge,'RopeBridge':ropebridge,'Stairs':stairs,'Lamp':lamp,'LampBlue':lambda:lamp('#4fe3ff'),'Fountain':fountain,'Shop':shop,'EggShop':lambda:shop('#6a2bc8','#f1e9d8','fuse','#5b4a86','#1f5f6b','#2a7c86','#7dffb0'),'UpgradeShop':lambda:shop('#1f7fd0','#f1e9d8','up','#6b4a3a','#7a2430','#97303c','#4fe3ff'),'Altar':altar,'Portal':portal,'Board':board,'Wheel':wheel,
 'Chest':chest,'ChestSecret':lambda:chest('#3a1f6e',GO,'#ff4fc4'),'EggMeadow':egg,'EggBeach':lambda:egg('#d99a2a','#b3202e','#4fe3ff'),'EggArcade':lambda:egg('#3a2a8a','#ff4fc4','#4fe3ff'),'EggLava':lambda:egg('#5a1418','#ffc21a','#ff6a14'),
-'PedestalMeadow':pedestal,'PedestalBeach':lambda:pedestal(GO,'#4fe3ff','#7a4a22'),'PedestalArcade':lambda:pedestal('#c02bff','#4fe3ff','#2b2458'),'PedestalLava':lambda:pedestal(GO,'#ff6a14','#2a1a1c'),'StandMeadow':stand,'StandBeach':lambda:stand(GO,'#4fe3ff','#7a4a22'),'StandArcade':lambda:stand('#c02bff','#4fe3ff','#2b2458'),'StandLava':lambda:stand(GO,'#ff6a14','#2a1a1c'),'Bench':bench,'Planter':planter,'Banner':banner,'BannerBlue':lambda:banner('#1f56c8'),'StallGreen':cart,'StallRed':lambda:cart('#c22431'),'Cave':cave,'CaveSand':lambda:cave('#a8854a','#8c6a34','#ffd23a'),'CaveNeon':lambda:cave('#3d3470','#2a2450','#ff4fc4'),'CaveLava':lambda:cave('#4a2a2c','#2a1a1c','#ff6a14'),'Pen':pen,'Trampoline':trampoline,'JumpPad':jump,'Cannon':cannon,'Boat':boat,'Dock':dock,'Lighthouse':lighthouse,'Windmill':windmill,'WaterWheel':waterwheel,'ObbyPad':obby,'ObbyPadBlue':lambda:obby('#4fe3ff'),'Hoop':hoop,'Treadmill':treadmill,
-'GateMeadow':lambda:gate('#c7ff2e'),'GateBeach':lambda:gate('#ffd23a','#7a4a22'),'GateArcade':lambda:gate('#ff4fc4','#2b2458'),'GateLava':lambda:gate('#ff6a14','#2a1a1c'),'Coins':coins,'Crate':crate,'PiggyBank':pig,
+'PedestalMeadow':pedestal,'PedestalBeach':lambda:pedestal(GO,'#4fe3ff','#7a4a22'),'PedestalArcade':lambda:pedestal('#c02bff','#4fe3ff','#2b2458'),'PedestalLava':lambda:pedestal(GO,'#ff6a14','#2a1a1c'),'StandMeadow':stand,'StandBeach':lambda:stand(GO,'#4fe3ff','#7a4a22'),'StandArcade':lambda:stand('#c02bff','#4fe3ff','#2b2458'),'StandLava':lambda:stand(GO,'#ff6a14','#2a1a1c'),'Bench':bench,'Planter':planter,'Banner':banner,'BannerBlue':lambda:banner('#1f56c8','#12337e'),'StallGreen':cart,'StallRed':lambda:cart('#c22431'),'Cave':cave,'CaveSand':lambda:cave('#a8854a','#8c6a34','#ffd23a'),'CaveNeon':lambda:cave('#3d3470','#2a2450','#ff4fc4'),'CaveLava':lambda:cave('#4a2a2c','#2a1a1c','#ff6a14'),'Pen':pen,'Trampoline':trampoline,'JumpPad':jump,'Cannon':cannon,'Boat':boat,'Dock':dock,'Lighthouse':lighthouse,'Windmill':windmill,'WaterWheel':waterwheel,'ObbyPad':obby,'ObbyPadBlue':lambda:obby('#4fe3ff'),'Hoop':hoop,'Treadmill':treadmill,
+'GateMeadow':lambda:gate('#c7ff2e'),'GateBeach':lambda:gate('#ffd23a','#7a4a22'),'GateArcade':lambda:gate('#ff4fc4','#2b2458'),'GateLava':lambda:gate('#ff6a14','#2a1a1c'),'Coins':coins,'Crate':crate,'PiggyBank':pig,'GuideArrow':guide,'GuideMark':mark,'GuideRing':target,
 'Fusilli':fusilli,'Fork':fork,'Umbrella':umbrella,'SandCastle':castle,'ArcadeA':arcade,'ArcadeB':lambda:arcade('#1f56c8','#39ff88'),'Joystick':joystick,'NeonTower':tower,'Pot':pot,'Oven':oven,'DeadTree':deadtree,'Waterfall':fall,'LavaFall':lavafall}
 # words on boards: prop -> [(text, x, y, z, font size, colour, max width)]; sizes are measured so that nothing touches the frame
 def tw(t):

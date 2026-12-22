@@ -16,6 +16,7 @@ W.move = {} :: { (number, number) -> () }
 W.gates = {} :: { any }
 W.boards = {} :: { any }
 W.progress = 0
+W.sea = nil :: number? -- height of the water, lava or ice
 
 local function solid(size: Vector3, cf: CFrame, class: string?): BasePart
 	local p = Instance.new(class or "Part") :: any
@@ -105,7 +106,9 @@ function W.breakable(i: number, alive: boolean, quick: boolean?)
 		b.hp = 1
 		local m = Mesh.get("Props", b.kind)
 		if not m or b.parts then return end
-		b.parts = Mesh.place(m, b.cf, Vector3.one * b.s, W.folder)
+		b.parts, b.items = Mesh.place(m, b.cf, Vector3.one * b.s, W.folder), m.items
+		b.grow = not quick
+		if b.grow then task.delay(0.6, function() b.grow = false end) end
 		if not quick then
 			local parts = b.parts
 			for q, p in parts do
@@ -125,6 +128,7 @@ function W.clear()
 	token += 1
 	if W.folder then W.folder:Destroy() end
 	W.folder = nil
+	workspace.Terrain:Clear()
 	W.breaks, W.toys, W.sway, W.move, W.gates, W.boards = {}, {}, {}, {}, {}, {}
 end
 -- yields while it builds; done near the spawn first. progress goes 0..1
@@ -166,16 +170,56 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 		W.progress = 0.12 + 0.3 * n / #ground
 		breathe(30)
 	end
-	-- sea
+	-- sea. The surface is one picture, the water in it is real (Terrain): players swim there and do not drown
+	W.sea = nil
 	if data.sea ~= "void" and data.sea ~= "cloud" then
-		local sea = solid(Vector3.new(2048, 1, 2048), CFrame.new(O + Vector3.new(0, data.seaY - 1.2, 0)))
-		sea.CanCollide, sea.CanQuery = false, false
-		sea.Color = if type(data.seaColor) == "string" then Color3.fromHex(data.seaColor) else Color3.new(data.seaColor[1], data.seaColor[2], data.seaColor[3])
-		sea.Material = if data.sea == "lava" then Enum.Material.Neon else Enum.Material.SmoothPlastic
-		sea.Transparency = 0
-		local m = Instance.new("BlockMesh")
-		m.Scale = Vector3.new(4, 1, 4)
-		m.Parent = sea
+		local top = O.Y + data.seaY - 0.7
+		W.sea = top
+		local waves = {}
+		for x = -2, 1 do
+			for z = -2, 1 do
+				local sea = solid(Vector3.new(2048, 1, 2048), CFrame.new(O.X + x * 2048 + 1024, top - 0.5, O.Z + z * 2048 + 1024))
+				-- frozen sea: a floor to slide on
+				sea.CanCollide = data.sea == "ice"
+				sea.CanQuery = sea.CanCollide
+				if data.sea == "ice" then sea.CustomPhysicalProperties = PhysicalProperties.new(1, 0.08, 0, 100, 1) end
+				local c = if type(data.seaColor) == "string" then Color3.fromHex(data.seaColor) else Color3.new(data.seaColor[1], data.seaColor[2], data.seaColor[3])
+				local h, sat, v = c:ToHSV()
+				sea.Color = if data.sea == "lava" then c else Color3.fromHSV(h, sat * 0.82, v)
+				sea.Material = if data.sea == "lava" then Enum.Material.Neon else Enum.Material.SmoothPlastic
+				sea.Transparency = if data.sea == "water" then 0.12 else 0
+				sea.Reflectance = if data.sea == "lava" then 0 else 0.06
+				local img = Mesh.waves()
+				if img then
+					pcall(function()
+						local tex = Instance.new("Texture") :: any
+						tex.Face, tex.StudsPerTileU, tex.StudsPerTileV, tex.Transparency = Enum.NormalId.Top, 64, 64, if data.sea == "ice" then 0.55 else 0.35
+						tex.ColorMapContent = img
+						tex.Parent = sea
+						table.insert(waves, tex)
+					end)
+				end
+			end
+		end
+		if data.sea ~= "ice" then
+			table.insert(W.move, function(_, t)
+				for _, x in waves do x.OffsetStudsU, x.OffsetStudsV = t * 1.6 % 64, (t * 0.9 + 3 * math.sin(t * 0.5)) % 64 end
+			end)
+		end
+		if data.sea == "water" then
+			local T = workspace.Terrain
+			pcall(function()
+				T.WaterTransparency, T.WaterReflectance, T.WaterWaveSize, T.WaterWaveSpeed = 1, 0, 0.05, 8
+				T.WaterColor = Color3.fromRGB(60, 150, 220)
+			end)
+			for x = -3, 2 do
+				for z = -3, 2 do
+					T:FillBlock(CFrame.new(O.X + x * 512 + 256, top - 12, O.Z + z * 512 + 256), Vector3.new(512, 24, 512), Enum.Material.Water)
+				end
+				breathe(30)
+				if not live() then return end
+			end
+		end
 	end
 	-- things that can be broken
 	for i, b in data.br do

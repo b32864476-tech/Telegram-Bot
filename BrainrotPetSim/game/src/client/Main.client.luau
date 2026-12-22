@@ -73,13 +73,19 @@ task.spawn(Fx.preload)
 pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false); StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false); StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) end)
 
 -- ---------- icons, buttons ----------
+local Gain, Mob, Air = require(C.Gain), require(C.Mob), require(C.Air)
+Gain.layer = topFull
 task.spawn(Art.load)
 Kit.drawIcon, Kit.drawStuds = Art.draw, Art.studs
 Kit.drawPet = function(v: any, name: string)
 	task.spawn(function()
 		local folder = if string.sub(name, 1, 4) == "pet_" then "Pets" else "Eggs"
+		local t0 = os.clock()
 		local m = Mesh.get(folder, string.sub(name, 5))
-		if not m or not v.Parent then return end
+		local late = os.clock() - t0 > 0.5
+		if not m then return end
+		-- a model that is ready is drawn at once, before the picture gets its parent: that is fine, only a closed window is not
+		if late and not v.Parent then return end
 		local cam = Instance.new("Camera")
 		cam.FieldOfView = 14
 		local body = Mesh.place(m, CFrame.Angles(0, Mesh.Yaw[folder], 0), Vector3.one, v)
@@ -97,7 +103,7 @@ Kit.press = function(b: GuiButton)
 	s.Parent = b
 	b.MouseEnter:Connect(function() Fx.tween(s, 0.12, { Scale = 1.05 }); Fx.sound("hover") end)
 	b.MouseLeave:Connect(function() Fx.tween(s, 0.16, { Scale = 1 }) end)
-	b.MouseButton1Down:Connect(function() Fx.tween(s, 0.07, { Scale = 0.92 }); Fx.sound(b:GetAttribute("Sound") or "click") end)
+	b.MouseButton1Down:Connect(function() Gain.press, Gain.pressAt = b.AbsolutePosition + b.AbsoluteSize / 2, os.clock(); Fx.tween(s, 0.07, { Scale = 0.92 }); Fx.sound(b:GetAttribute("Sound") or "click") end)
 	b.MouseButton1Up:Connect(function() Fx.tween(s, 0.25, { Scale = 1.03 }, Enum.EasingStyle.Back) end)
 end
 local Hud, Windows = require(C.ui.Hud), require(C.ui.Windows) :: { [string]: (any) -> any }
@@ -137,12 +143,12 @@ local function reward(title: string, icon: string, msg: string, color: Color3)
 	local function shut()
 		if prizeCard ~= r then return end
 		prizeCard = nil
-		Fx.sound("coin")
+		Gain.release()
 		Fx.tween(r.root, 0.2, { BackgroundTransparency = 1 })
 		Fx.tween(r.scale, 0.2, { Scale = 0.01 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
 		task.delay(0.22, function() r.root:Destroy() end)
 	end
-	r = require(C.ui.Reward).build(title, icon, msg, color, shut)
+	r = require(C.ui.Reward).build(title, icon, msg, color)
 	prizeCard = r
 	r.scale = Kit.new("UIScale", { Scale = 0.1, Parent = r.card })
 	r.root.Parent = topFull
@@ -162,7 +168,7 @@ local function reward(title: string, icon: string, msg: string, color: Color3)
 			task.wait()
 		end
 	end)
-	task.delay(7, shut) -- nobody has to click
+	task.delay(1.9, shut) -- nobody has to click
 end
 
 -- ---------- state ----------
@@ -205,6 +211,7 @@ local function refreshHud()
 	refreshCtx()
 	if not hud then
 		hud = Hud.build(ctx)
+		Gain.hud = hud
 		hud.root.Parent = hudFull
 	end
 	hud.zone.Text = ctx.zoneName
@@ -231,6 +238,7 @@ end
 local function count(dt: number) -- numbers roll up instead of jumping
 	if not hud or not s then return end
 	for _, k in { "coins", "gems" } do
+		if Gain.held(k) and s[k] > shown[k] then continue end
 		local v = shown[k] + (s[k] - shown[k]) * (1 - math.exp(-dt * 9))
 		if math.abs(v - s[k]) < math.max(1, s[k] * 1e-4) then v = s[k] end
 		if v ~= shown[k] or hud[k].Text == "" then shown[k] = v; hud[k].Text = L.fmt(v) end
@@ -331,6 +339,7 @@ local function enter(w: number): boolean -- builds a world and waits until its c
 		World.build(w, if ok then dead else nil, function() ready = true end)
 		if World.id == w then
 			ambience()
+			Air.set(w)
 			Pets.fill(Data)
 			refreshHud()
 		end
@@ -418,7 +427,9 @@ act = function(name: string, ...: any): (boolean, any)
 	if name == "Hatch" and (locked or Hatch.busy) then return false end
 	if name == "Spin" and spinning then return false end
 	local args = { ... }
+	if name == "Spin" then Gain.quiet = true end
 	local ok, msg, extra = Act:InvokeServer(name, ...)
+	if name == "Spin" and not ok then Gain.release() end
 	if name == "Code" then ctx.ui.codeMsg, ctx.ui.codeOk = msg, ok end
 	if name == "Hatch" then
 		if ok then
@@ -466,7 +477,8 @@ act = function(name: string, ...: any): (boolean, any)
 		return ok, extra
 	end
 	if ok and (name == "Gift" or name == "Daily") then
-		reward(if name == "Gift" then "FREE GIFT!" else "DAILY REWARD!", "Gift", msg, Theme.Purple)
+		Gain.pressAt = os.clock() -- the coins fly out of the button that was pressed
+		Fx.sound("reveal")
 	elseif msg and name ~= "Code" then note(msg, ok) end
 	if ok then
 		if name == "Rebirth" then
@@ -536,6 +548,7 @@ local function tap(at: Vector2)
 	if root and (root.Position - best.cf.Position).Magnitude > Config.HitRange then note("Come closer") return end
 	setTarget(best)
 end
+local press = {} :: { go: (() -> ())? }
 UIS.InputBegan:Connect(function(i, used)
 	if used then return end
 	if i.UserInputType == Enum.UserInputType.MouseButton1 then
@@ -543,6 +556,8 @@ UIS.InputBegan:Connect(function(i, used)
 		tap(p)
 	elseif i.KeyCode == Enum.KeyCode.F or i.KeyCode == Enum.KeyCode.ButtonX then
 		setTarget(nearest(Config.HitRange))
+	elseif i.KeyCode == Enum.KeyCode.E then -- only while the button is on the screen
+		if press.go then press.go() end
 	elseif i.KeyCode == Enum.KeyCode.ButtonB and win then -- gamepad: back. Windows open only by the buttons on the screen
 		close()
 	end
@@ -585,6 +600,7 @@ Push.OnClientEvent:Connect(function(name: string, ...: any)
 end)
 function On.State(st: any, t: number, session: number)
 	local first = s == nil
+	if s then Gain.change("coins", st.coins - s.coins); Gain.change("gems", st.gems - s.gems) end
 	s = st
 	shift, joined = t - os.time(), os.clock() - session
 	Fx.sfx, Fx.music, Pets.others = s.settings.sfx, s.settings.music, s.settings.others
@@ -600,7 +616,12 @@ function On.State(st: any, t: number, session: number)
 	if win and not spinning and not locked and win.name ~= "Codes" then build(win.name, false) end
 end
 function On.Money(c: number, g: number, total: number)
-	if s then s.coins, s.gems, s.total = c, g, total; refreshHud() end
+	if s then
+		Gain.change("coins", c - s.coins)
+		Gain.change("gems", g - s.gems)
+		s.coins, s.gems, s.total = c, g, total
+		refreshHud()
+	end
 end
 function On.Hit(i: number, hp: number, dmg: number, crit: boolean, who: Player)
 	local b = World.breaks[i]
@@ -609,7 +630,7 @@ function On.Hit(i: number, hp: number, dmg: number, crit: boolean, who: Player)
 	if who ~= me then Pets.enemy[who] = { i = i, t = os.clock() } end
 	local cam = workspace.CurrentCamera.CFrame.Position
 	if (b.cf.Position - cam).Magnitude > 160 then return end
-	shakeBreak(b)
+	if b.kind == "PiggyBank" then Mob.hit(b, crit) else shakeBreak(b) end
 	if who == me then
 		Fx.number(b.cf.Position + Vector3.new(0, 6 * b.s, 0), L.fmt(dmg) .. (if crit then "!" else ""), if crit then Color3.fromRGB(255, 90, 60) else Color3.new(1, 1, 1), if crit then 1.2 else 0.8)
 		Fx.sound(if crit then "crit" else "hit", 0.9 + math.random() * 0.25, 1)
@@ -619,10 +640,19 @@ end
 function On.Break(i: number)
 	local b = World.breaks[i]
 	if not b then return end
-	if (b.cf.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < 200 then
-		Fx.chips(b.cf.Position + Vector3.new(0, 3 * b.s, 0), CHIP[b.kind] or Color3.new(1, 1, 1), 10, 34, 0.8)
-		Fx.sound("smash", 0.9 + math.random() * 0.2, math.clamp(1.2 - (b.cf.Position - workspace.CurrentCamera.CFrame.Position).Magnitude / 170, 0.05, 1))
-		Fx.burst(b.cf.Position + Vector3.new(0, 3, 0), CHIP[b.kind] or Color3.new(1, 1, 1), 16, 22, 1.4)
+	local far = (b.cf.Position - workspace.CurrentCamera.CFrame.Position).Magnitude
+	if far < 200 then
+		local pig = b.kind == "PiggyBank"
+		local up = if pig then 9 * b.s else 3 * b.s
+		local mine = Pets.target == b
+		local end_ = if pig then Mob.burst else Mob.pop
+		end_(b, function()
+			Fx.chips(b.cf.Position + Vector3.new(0, up, 0), CHIP[b.kind] or Color3.new(1, 1, 1), 10, 34, 0.8)
+			Fx.sound(if pig then "boom" else "smash", if pig then 1.5 else 0.9 + math.random() * 0.2, math.clamp(1.2 - far / 170, 0.05, 1) * (if pig then 0.8 else 1))
+			if pig then Fx.sound("smash", 1, math.clamp(1.2 - far / 170, 0.05, 1)) end
+			Fx.burst(b.cf.Position + Vector3.new(0, up, 0), CHIP[b.kind] or Color3.new(1, 1, 1), 16, 22, 1.4)
+			if mine and pig then Fx.shake(0.35) end
+		end)
 	end
 	World.breakable(i, false)
 	if Pets.target == b then Pets.target = nil; Pets.celebrate() end
@@ -631,26 +661,27 @@ function On.Back(i: number) World.breakable(i, true) end
 function On.Reward(i: number, coins: number, gems: number)
 	local b = World.breaks[i]
 	if not b then return end
-	local at = b.cf.Position + Vector3.new(0, 5, 0)
+	-- the coins wait until the thing really bursts
+	local delay = if b.kind == "PiggyBank" then 0.62 else 0.2
+	Gain.rewarded(delay + 0.95)
+	task.wait(delay)
+	local at = b.cf.Position + Vector3.new(0, if b.kind == "PiggyBank" then 9 * b.s else 5, 0)
 	Fx.number(at + Vector3.new(0, 3, 0), "+" .. L.fmt(coins), Color3.fromRGB(255, 218, 84), 1.35)
 	if gems > 0 then Fx.number(at + Vector3.new(0, 6, 0), "+" .. gems .. " gems", Color3.fromRGB(128, 220, 255), 1.2) end
-	-- coins jump out and fly to the player
+	-- coins jump out in the world, then fly over the screen into the balance
 	for k = 1, if Fx.low then 2 else 6 do
+		local gem = gems > 0 and k == 1
 		local p = Instance.new("Part")
-		p.Shape, p.Size, p.Color, p.Material = Enum.PartType.Cylinder, Vector3.new(0.3, 1.5, 1.5), if gems > 0 and k == 1 then Color3.fromRGB(80, 200, 255) else Color3.fromRGB(255, 200, 40), Enum.Material.SmoothPlastic
+		p.Shape, p.Size, p.Color, p.Material = Enum.PartType.Cylinder, Vector3.new(0.3, 1.5, 1.5), if gem then Color3.fromRGB(80, 200, 255) else Color3.fromRGB(255, 200, 40), Enum.Material.SmoothPlastic
 		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
 		p.Parent = workspace.CurrentCamera
 		local out = at + Vector3.new(math.random() * 12 - 6, 0, math.random() * 12 - 6)
 		task.spawn(function()
-			Fx.run(0.4, function(q) p.CFrame = CFrame.new(at:Lerp(out, q) + Vector3.new(0, 5 * q * (1 - q) * 4 - 4 * q, 0)) * CFrame.Angles(0, q * 9, q * 5) end)
-			task.wait(0.08 * k)
-			local a = p.Position
-			Fx.run(0.32, function(q)
-				local _, root = character()
-				if root then p.CFrame = CFrame.new(a:Lerp(root.Position, q * q)) * CFrame.Angles(q * 8, q * 8, 0) end
-			end)
+			Fx.run(0.38, function(q) p.CFrame = CFrame.new(at:Lerp(out, q) + Vector3.new(0, 5 * q * (1 - q) * 4 - 2 * q, 0)) * CFrame.Angles(0, q * 9, q * 5) end)
+			task.wait(0.05 * k)
+			local from = Gain.at(p.Position)
 			p:Destroy()
-			if k <= 3 then Fx.sound("coin", 0.9 + k * 0.12) end
+			Gain.pour(if gem then "gems" else "coins", from, 1)
 		end)
 	end
 end
@@ -694,12 +725,14 @@ local GO: { [string]: { any } } = {
 	Wheel = { "Spin the Wheel", "Wheel", Theme.Purple }, Teleport = { "Travel", "Globe", Theme.Blue }, Egg = { "Open Eggs", "Gift", Theme.Green }, [""] = { "Open Chest", "Chest", Theme.Yellow },
 }
 local goButton: any = nil
-local function offer(at: any)
+local goPress: (() -> ())? = nil
+local offer: (any) -> ()
+offer = function(at: any)
 	if goButton then goButton:Destroy() end
-	goButton = nil
+	goButton, goPress = nil, nil
 	if not at then return end
 	local q = GO[at.win]
-	goButton = Kit.button(q[1], q[3], { Name = "Go", Size = px(330, 82), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -248), TextSize = 32, Icon = q[2], ZIndex = 8, Parent = hudFull }, function()
+	local function go()
 		if locked or inside ~= at then return end
 		if at.kind == "Chest" then
 			offer(nil)
@@ -708,11 +741,24 @@ local function offer(at: any)
 		end
 		if at.egg then ctx.ui.egg = at.egg end
 		open(at.win)
-	end)
+	end
+	goPress = go
+	goButton = Kit.button(q[1], q[3], { Name = "Go", Size = px(330, 82), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -248), TextSize = 32, Icon = q[2], ZIndex = 8, Parent = hudFull }, go)
+	if UIS.KeyboardEnabled then -- the key that does the same
+		local key = Kit.block(Theme.White, { Name = "Key", Look = "plate", Size = px(50, 50), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0, 0), Radius = 10, Stroke = 4, ZIndex = 9, Parent = goButton })
+		Kit.text("E", 32, { Size = UDim2.fromScale(1, 1), ZIndex = 10, Parent = key })
+	end
 	local sc = goButton:FindFirstChildOfClass("UIScale")
 	if sc then
 		sc.Scale = 0.3
 		Fx.tween(sc, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+	end
+end
+press.go = function()
+	if goButton and goPress and win == nil and not locked then
+		Gain.press, Gain.pressAt = goButton.AbsolutePosition + goButton.AbsoluteSize / 2, os.clock()
+		Fx.sound("click")
+		goPress()
 	end
 end
 local function walkUp(p: Vector3)
@@ -858,6 +904,7 @@ end
 
 -- ---------- safety: sea, void, closed zones ----------
 local safe: CFrame? = nil
+local tossed, swimming, ripple, leap = false, false, 0, 0
 local warned = 0
 local function guard(t: number, root: BasePart, hum: Humanoid)
 	if locked or World.id == 0 or World.progress < 0.4 then return end
@@ -881,15 +928,61 @@ local function guard(t: number, root: BasePart, hum: Humanoid)
 		end
 		return
 	end
-	local low = World.data.seaY - 0.5
-	if rel.Y < low - (if World.data.sea == "void" or World.data.sea == "cloud" then 45 else 1) then
-		Fx.sound("splash")
-		Fx.burst(root.Position + Vector3.new(0, 2, 0), if World.data.sea == "lava" then Color3.fromRGB(255, 120, 20) else Color3.fromRGB(200, 235, 255), 40, 30, 2.4)
-		root.AssemblyLinearVelocity = Vector3.zero
-		root.CFrame = safe or landing(World.id, 0)
+	if tossed then return end
+	local kind = World.data.sea
+	local feet = root.Position.Y - FEET
+	local wet = kind == "water" and World.sea ~= nil and feet < World.sea - 1
+	if wet ~= swimming then
+		swimming = wet
+		Fx.sound("splash", if wet then 1 else 1.3, if wet then 1 else 0.6)
+		local at = Vector3.new(root.Position.X, World.sea or 0, root.Position.Z)
+		Fx.burst(at + Vector3.new(0, 1, 0), Color3.fromRGB(215, 240, 255), if wet then 34 else 14, 24, 2)
+		if wet then Mob.ring(at + Vector3.new(0, 0.25, 0), Color3.fromRGB(230, 246, 255), 20) end
+	end
+	local onSea = wet or kind == "ice" and World.sea ~= nil and feet < World.sea + 1.5
+	if onSea and World.sea then
+		local go = Vector3.new(hum.MoveDirection.X, 0, hum.MoveDirection.Z)
+		if wet and go.Magnitude > 0.1 and t > ripple then
+			ripple = t + 0.45
+			Mob.ring(Vector3.new(root.Position.X, World.sea + 0.25, root.Position.Z), Color3.fromRGB(225, 244, 255), 9)
+		end
+		-- the shore is high: whoever swims against it jumps out by himself
+		if go.Magnitude > 0.1 and t > leap then
+			local ahead = Pets.ground(root.Position + go.Unit * 5 + Vector3.new(0, 6, 0))
+			if ahead and ahead > feet + 2.5 then
+				leap = t + 0.9
+				hum:ChangeState(Enum.HumanoidStateType.Jumping)
+				root.AssemblyLinearVelocity = go.Unit * 22 + Vector3.new(0, math.clamp(math.sqrt(2 * workspace.Gravity * (ahead - feet + 3.5)), 45, 95), 0)
+				Fx.sound("jump")
+			end
+		end
+	end
+	local deep = if kind == "void" or kind == "cloud" then 45 elseif kind == "lava" then 1 else 26
+	if rel.Y < World.data.seaY - 0.5 - deep then
+		-- lava, the void and the clouds throw the player back in a high arc
+		tossed = true
+		local lava = kind == "lava"
+		Fx.sound(if lava then "splash" else "whoosh")
+		Fx.burst(root.Position + Vector3.new(0, 2, 0), if lava then Color3.fromRGB(255, 120, 20) else Color3.fromRGB(200, 235, 255), 40, 30, 2.4)
+		local from, to = root.CFrame, safe or landing(World.id, 0)
+		local w = World.id
+		root.Anchored = true
+		task.spawn(function()
+			local high = 16 + math.max(0, to.Position.Y - from.Position.Y) * 0.25
+			Fx.run(math.clamp((to.Position - from.Position).Magnitude / 70, 0.7, 1.3), function(k)
+				if World.id ~= w then return end
+				local e = k * k * (3 - 2 * k)
+				local p = from.Position:Lerp(to.Position, e)
+				root.CFrame = CFrame.new(p.X, from.Position.Y + (to.Position.Y - from.Position.Y) * math.min(1, e * 1.6) + high * 4 * k * (1 - k), p.Z) * from.Rotation:Lerp(to.Rotation, e)
+			end)
+			root.Anchored = false
+			root.AssemblyLinearVelocity = Vector3.zero
+			if lava then Fx.burst(root.Position - Vector3.new(0, FEET, 0), Color3.fromRGB(120, 110, 110), 14, 10, 2.6, true) end
+			tossed = false
+		end)
 		return
 	end
-	if hum.FloorMaterial ~= Enum.Material.Air and Pets.ground(root.Position) then safe = root.CFrame end
+	if hum.FloorMaterial ~= Enum.Material.Air and not onSea and Pets.ground(root.Position) then safe = root.CFrame end
 end
 
 -- ---------- tutorial ----------
@@ -920,7 +1013,7 @@ local function tutorial(t: number, root: BasePart)
 	if win == nil then
 		if def.goal == "coins" then
 			local b = Pets.target or nearest(1000)
-			if b then goalAt = b.cf.Position + Vector3.new(0, 6, 0) end
+			if b then goalAt = b.cf.Position + Vector3.new(0, (if b.kind == "PiggyBank" then 12 else 8.5) * b.s + (if b == Pets.target then 3.5 else 0), 0) end
 		elseif def.goal == "egg" then
 			local e = Pets.eggs[1]
 			if e and s.coins >= 100 then
@@ -963,13 +1056,14 @@ RunS.RenderStepped:Connect(function(dt: number)
 	local eye = workspace.CurrentCamera.CFrame.Position
 	Pets.step(dt, t, parts, frames)
 	Pets.stepStands(dt, t, eye, parts, frames)
+	Mob.step(dt, t, eye, parts, frames)
 	if #parts > 0 then workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged) end
 	World.wind(t, eye)
 	if not root or not hum or not s then return end
 	local b = Pets.target
 	if b and b.alive then
 		hpShown += (b.hp - hpShown) * (1 - math.exp(-dt * 14))
-		hpAt.WorldPosition = b.cf.Position + Vector3.new(0, 9.5 * b.s, 0)
+		hpAt.WorldPosition = b.cf.Position + Vector3.new(0, (if b.kind == "PiggyBank" then 12.5 else 9.5) * b.s, 0)
 		hpFill.Size = UDim2.fromScale(math.clamp(hpShown, 0.02, 1), 1)
 		hpFill.BackgroundColor3 = Color3.fromRGB(230, 62, 72):Lerp(Theme.Green, hpShown)
 		hpGui.Enabled = not locked
@@ -977,6 +1071,7 @@ RunS.RenderStepped:Connect(function(dt: number)
 		hpGui.Enabled = false
 		hpShown = 1
 	end
+	Air.step(eye, workspace.CurrentCamera.CFrame.LookVector, root.Position.Y - FEET)
 	guard(t, root, hum)
 	toys(dt, t, root, hum)
 	tutorial(t, root)

@@ -102,7 +102,7 @@ class Icon:
                 D.polygon([tuple(X(p)) for p in O] + [tuple(X(p)) for p in In[::-1]], fill=255)
         g = (np.array(g) > 0) & on; C[g] = (255, 255, 255)
         d = edt(~on); al = d < R * .040; C[~on] = INK
-        out = np.dstack([C, al * 255.]); out[..., :3] *= al[..., None]; q = R // 350; o = out.reshape(R // q, q, R // q, q, 4).mean((1, 3)); a = o[..., 3:] / 255; o[..., :3] = np.where(a > 0, o[..., :3] / np.maximum(a, 1e-6), INK)
+        out = np.dstack([C, al * 255.]); out[..., :3] *= al[..., None]; q = R // 700; o = out.reshape(R // q, q, R // q, q, 4).mean((1, 3)); a = o[..., 3:] / 255; o[..., :3] = np.where(a > 0, o[..., :3] / np.maximum(a, 1e-6), INK)
         im = Image.fromarray(np.clip(o, 0, 255).astype('u1'), 'RGBA'); b = im.getchannel('A').point(lambda v: 255 * (v > 20)).getbbox(); w = max(b[2] - b[0], b[3] - b[1]) + 2; x, y = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
         return im, (x - w / 2, y - w / 2, x + w / 2, y + w / 2)
 def inset(P, b):
@@ -244,14 +244,16 @@ def Wheel():
     s.at(); h = s.disc([(.22, .16), (.22, .3), (.14, .36)], 8, WHITE); q = s.ext([(0, .62), (.2, 1.14), (.1, 1.26), (-.1, 1.26), (-.2, 1.14)], .24, .42, RED, .05); s.arc(W, 1, 90, 215, .12, .955); return s
 N = "Heart Coin Rebirth Gem GemPile GemChest Chest Backpack Bolt Book Boot Cart Clock Clover Crown Gear Gift Globe Lock Magnet Paw PotionCoins PotionDamage PotionLuck PotionSpeed Sword Ticket Trophy Wheel".split()
 def one(n):
-    im, b = globals()[n]().draw(); f = lambda q: (lambda o: o)(im.convert('RGBa').resize((q, q), Image.LANCZOS, box=(max(b[0], 0), max(b[1], 0), min(b[2], im.width), min(b[3], im.height))).convert('RGBA')); f(256).save(f'out/icons/{n}.png'); return n, f(166), f(64)
+    im, b = globals()[n]().draw(); f = lambda q: im.convert('RGBa').resize((q, q), Image.LANCZOS, box=(max(b[0], 0), max(b[1], 0), min(b[2], im.width), min(b[3], im.height))).convert('RGBA'); f(256).save(f'out/icons/{n}.png'); return n, f(336), f(124), f(60)
 if __name__ == '__main__':
     os.makedirs('out/icons', exist_ok=True); L = sys.argv[1:] or N
-    with ProcessPoolExecutor(4) as ex: D = {n: (a, b) for n, a, b in ex.map(one, L)}
-    if L == N:
-        S = Image.new('RGBA', (1024, 1024))
-        for i, n in enumerate(N): S.paste(D[n][0], (i % 6 * 170 + 2, i // 6 * 170 + 2)); S.paste(D[n][1], (i % 15 * 68 + 2, 852 + i // 15 * 68 + 2))
-        S.save('out/icons_atlas.png'); json.dump(N, open('out/icons_atlas.json', 'w')); Image.open('out/icons/Cart.png').save('out/icons/Shop.png')
+    with ProcessPoolExecutor(4) as ex: D = {q[0]: q[1:] for q in ex.map(one, L)}
+    if L == N:  # sheets 1-4: big pictures, 9 on each; sheet 5: middle and small copies (see atlas.py and client/Art.luau)
+        S = [Image.new('RGBA', (1024, 1024)) for _ in range(5)]
+        for i, n in enumerate(N):
+            S[i // 9].paste(D[n][0], (i % 9 % 3 * 341 + 2, i % 9 // 3 * 341 + 2)); S[4].paste(D[n][1], (i % 8 * 128 + 2, i // 8 * 128 + 2)); S[4].paste(D[n][2], (i % 16 * 64 + 2, 512 + i // 16 * 64 + 2))
+        for i, x in enumerate(S): x.save(f'out/icons_atlas{i + 1}.png')
+        json.dump(N, open('out/icons_atlas.json', 'w')); Image.open('out/icons/Cart.png').save('out/icons/Shop.png')
     p = Image.new('RGB', (1960, 280 * math.ceil(len(L) / 7)), (44, 128, 236))
     for i, n in enumerate(L): a = Image.open(f'out/icons/{n}.png'); p.paste(a, (i % 7 * 280 + 12, i // 7 * 280 + 12), a)
     p.save('preview/icons.jpg', quality=95)

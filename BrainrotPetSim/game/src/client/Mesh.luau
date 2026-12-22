@@ -17,14 +17,16 @@ local stud: any = nil
 local function studImage(): any
 	if stud ~= nil then return stud end
 	local ok, res = pcall(function()
-		local n = 128
+		local n = 512 -- fine enough to stand close to it
 		local img = AssetService:CreateEditableImage({ Size = Vector2.new(n, n) })
 		local b = buffer.create(n * n * 4)
 		for y = 0, n - 1 do
 			for x = 0, n - 1 do
-				local d = math.max(math.abs(x - 62), math.abs(y - 62))
-				local s = math.max(math.abs(x - 67), math.abs(y - 67))
-				local v = if d <= 36 then 255 elseif d <= 38 then 245 elseif s <= 38 then 158 else 230
+				local d = math.max(math.abs(x - 248), math.abs(y - 248))
+				local s = math.max(math.abs(x - 266), math.abs(y - 266))
+				-- plate, light rim, stud; the shade under it is soft on the outside
+				local v = if d <= 138 then 250 elseif d <= 150 then 250 + 5 * math.min((d - 138) / 3, 1) elseif s <= 150 then 172 + 50 * math.clamp((s - 138) / 12, 0, 1) ^ 2 else 230
+				v = math.floor(v)
 				buffer.writeu32(b, (y * n + x) * 4, 0xFF000000 + v * 65793)
 			end
 		end
@@ -39,13 +41,51 @@ local function studImage(): any
 	return stud
 end
 M.studImage = studImage
+-- light lines of water, repeats without seams
+local wave: any = nil
+function M.waves(): any
+	if wave ~= nil then return wave end
+	wave = false
+	local ok, res = pcall(function()
+		local n, m = 256, 7
+		local px, py = {}, {}
+		local r = Random.new(5)
+		for i = 1, m * m do px[i], py[i] = ((i - 1) % m + r:NextNumber()) / m * n, ((i - 1) // m + r:NextNumber()) / m * n end
+		local b = buffer.create(n * n * 4)
+		for y = 0, n - 1 do
+			for x = 0, n - 1 do
+				local a, c = 1e9, 1e9 -- the two nearest points; a line runs where they are equally far
+				local cx, cy = x * m // n, y * m // n
+				for j = -1, 1 do
+					for i = -1, 1 do
+						local k = (cy + j) % m * m + (cx + i) % m + 1
+						local dx, dy = math.abs(px[k] - x), math.abs(py[k] - y)
+						dx, dy = math.min(dx, n - dx), math.min(dy, n - dy)
+						local d = math.sqrt(dx * dx + dy * dy)
+						if d < a then a, c = d, a elseif d < c then c = d end
+					end
+				end
+				local v = math.clamp(1 - (c - a) / 5, 0, 1)
+				buffer.writeu32(b, (y * n + x) * 4, math.floor(v * v * 170) * 16777216 + 0xFFFFFF)
+			end
+			if y % 32 == 0 then task.wait() end
+		end
+		local img = AssetService:CreateEditableImage({ Size = Vector2.new(n, n) })
+		img:WritePixelsBuffer(Vector2.zero, Vector2.new(n, n), b)
+		local c = Content.fromObject(img)
+		local ok2, q, light = pcall(function() return AssetService:CreateDataModelContentAsync(c) end)
+		return if ok2 and q == Enum.CreateContentResult.Success then light else c
+	end)
+	if ok then wave = res end
+	return wave
+end
 
 -- the world is painted in deep colours; on the map they are lifted: brighter and juicier, black outlines stay black
 local function vivid(c: Color3): Color3
 	local h, s, v = c:ToHSV()
 	if v < 0.1 then return c end
 	if h > 0.29 and h < 0.43 then h -= 0.05 * math.min(1, (0.43 - h) / 0.04) end -- fresh grass instead of cold green
-	return Color3.fromHSV(h, if s > 0.1 then math.min(1, s * 0.98 + 0.02) else s, v ^ 0.7)
+	return Color3.fromHSV(h, if s > 0.1 then s * 0.78 else s, v ^ 0.72)
 end
 -- pets and eggs are lifted too, so that they are as bright as the world around them; black noses, claws and tyres stay black
 local LIFT = { Pets = { 0.24, 1.35, 0.12 }, Eggs = { 0.45, 1.12, 0.06 } } :: { [string]: { number } }
@@ -115,7 +155,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 	local yaw = M.Yaw[folder]
 	local a, b = Vector3.one * 1e6, Vector3.one * -1e6
 	for _, g in groups do
-		local shape = Pack.shape(g.layers, if folder == "Pets" or folder == "Eggs" then Pack.STUD elseif folder == "Ground" then 4 else 2)
+		local shape = Pack.shape(g.layers, if folder == "Pets" or folder == "Eggs" then Pack.STUD elseif folder == "Ground" then 4 elseif name == "PiggyBank" then 1 else 2)
 		lo, hi = lo:Min(shape.center - shape.size / 2), hi:Max(shape.center + shape.size / 2)
 		if yaw then
 			local turn, tilt = CFrame.Angles(0, yaw, 0), CFrame.Angles(-M.Tilt, 0, 0)
