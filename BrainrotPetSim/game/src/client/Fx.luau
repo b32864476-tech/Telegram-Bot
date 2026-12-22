@@ -4,6 +4,7 @@ local TS, SS, Debris, RS, Lighting = game:GetService("TweenService"), game:GetSe
 local Shared = script.Parent.Parent.Shared
 local Config, Theme = require(Shared.Config), require(Shared.Theme)
 local Spark = require(script.Parent.Spark)
+local Sky = require(script.Parent.Sky)
 local Fx = {}
 Fx.sfx, Fx.music, Fx.low = true, true, false
 
@@ -258,24 +259,12 @@ function Fx.mood(w: number, t: number)
 	local q = Config.WorldLight
 	local cc, at, bloom = get("ColorCorrectionEffect"), get("Atmosphere"), get("BloomEffect")
 	bloom.Intensity, bloom.Size, bloom.Threshold = 0.22, 20, 2.1
-	-- sun rays, clouds, stars, a soft blur far away; all this is off in "Low Graphics"
-	local rays, dof, sky = get("SunRaysEffect"), Lighting:FindFirstChild("Depth") :: any, get("Sky")
-	if not dof then
-		dof = Instance.new("DepthOfFieldEffect")
-		dof.Name, dof.NearIntensity, dof.FarIntensity, dof.FocusDistance, dof.InFocusRadius, dof.Parent = "Depth", 0, 0.16, 60, 300, Lighting
-	end
-	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds") :: any
-	if not clouds then
-		clouds = Instance.new("Clouds")
-		clouds.Parent = workspace.Terrain
-	end
-	rays.Intensity, rays.Spread, rays.Enabled = m.rays, 0.7, not Fx.low and m.rays > 0
-	dof.Enabled, clouds.Enabled = not Fx.low, not Fx.low
-	clouds.Cover, clouds.Density, clouds.Color = m.cover, m.dens, m.cloud
-	sky.StarCount, sky.SunAngularSize, sky.MoonAngularSize, sky.CelestialBodiesShown = m.star, 16, 14, true
+	-- the sky is a painted picture (Sky.luau): no clouds, sun rays or far blur that cost frames
+	for _, x in { workspace.Terrain:FindFirstChildOfClass("Clouds"), Lighting:FindFirstChildOfClass("SunRaysEffect") } do x:Destroy() end
+	Sky.set(w, t > 0.5)
 	local function k(c: Color3): Color3 return Color3.new(math.min(c.R * q, 1), math.min(c.G * q, 1), math.min(c.B * q, 1)) end
 	Fx.tween(Lighting, t, { Ambient = k(m.amb:Lerp(Color3.new(), 0.14)), OutdoorAmbient = k(m.out:Lerp(Color3.new(), 0.12)), ColorShift_Top = Color3.new(m.top.R * 0.1, m.top.G * 0.1, m.top.B * 0.1), Brightness = m.bright * q, ClockTime = m.clock }, Enum.EasingStyle.Sine)
-	Fx.tween(at, t, { Density = m.density, Color = m.fog, Decay = m.fogs, Haze = 1.5, Glare = 0 }, Enum.EasingStyle.Sine)
+	Fx.tween(at, t, { Density = m.density + 0.07, Color = m.fog, Decay = m.fogs, Haze = 0.6, Glare = 0 }, Enum.EasingStyle.Sine)
 	Fx.tween(cc, t, { TintColor = m.tint, Saturation = m.sat, Contrast = 0.07, Brightness = 0 }, Enum.EasingStyle.Sine)
 end
 return Fx

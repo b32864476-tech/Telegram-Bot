@@ -4,13 +4,49 @@ local AssetService, Http, RS = game:GetService("AssetService"), game:GetService(
 local Pack = require(script.Parent.Parent.Shared.Pack)
 local Config = require(script.Parent.Parent.Shared.Config)
 local M = {}
-export type Item = { part: BasePart, offset: Vector3, limb: string?, neon: boolean }
+export type Item = { part: BasePart, offset: Vector3, limb: string?, neon: boolean, rest: Instance? }
 export type Model = { items: { Item }, rig: { any }?, kind: string?, size: Vector3, center: Vector3, view: Vector3?, depth: number?, span: number? }
 local Assets = RS:WaitForChild("Assets")
 local cache: { [string]: Model } = {}
 local busy: { [string]: { thread } } = {}
 M.broken = nil :: string? -- reason why real meshes are not available
 M.built = 0
+-- Models and pictures made on the device live only as long as something in the world uses them: the engine throws unused ones away,
+-- and a copy placed later is empty. So every original stands, tiny, far under the map, and what the next world does not need is
+-- forgotten and built again when it is needed.
+local kept: Folder? = nil
+local function shelf(): Folder
+	if not kept or not kept.Parent then
+		kept = Instance.new("Folder")
+		;(kept :: Folder).Name, (kept :: Folder).Parent = "Kept", workspace
+	end
+	return kept :: Folder
+end
+local board: { [string]: Instance } = {}
+-- keeps a picture in use. kind: "Texture" or "ParticleEmitter"
+function M.hold(name: string, content: any, kind: string)
+	if board[name] or not content then return end
+	local p = Instance.new("Part")
+	p.Name, p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow, p.Size, p.CFrame = "Picture", true, false, false, false, false, Vector3.one * 0.05, CFrame.new(0, -700, 0)
+	pcall(function()
+		local t = Instance.new(kind) :: any
+		if kind == "Texture" then t.ColorMapContent = content else t.TextureContent = content; t.Rate = 0 end
+		t.Parent = p
+	end)
+	p.Parent = shelf()
+	board[name] = p
+end
+-- need(folder, name): is this model used in the world that is built now
+function M.sweep(need: (string, string) -> boolean)
+	for key, m in cache do
+		local folder, name = string.match(key, "^(%a+)/(.+)$")
+		if folder and (folder == "Ground" or folder == "Props") and not need(folder, name :: string) then
+			cache[key] = nil
+			for _, it in m.items do it.part:Destroy(); if it.rest then it.rest:Destroy() end end
+		end
+	end
+	M.broken = nil -- memory is free again
+end
 
 -- one square stud with a soft shade, drawn once
 M.Yaw, M.Tilt = { Pets = math.rad(32), Eggs = 0.3 } :: { [string]: number }, 0.15
@@ -43,7 +79,7 @@ local function fieldImage(): any
 		local ok2, q, light = pcall(function() return AssetService:CreateDataModelContentAsync(c) end)
 		return if ok2 and q == Enum.CreateContentResult.Success then light else c
 	end)
-	if ok then field = res end
+	if ok then field = res; M.hold("field", res, "Texture") end
 	return field
 end
 M.fieldImage = fieldImage
@@ -109,13 +145,14 @@ function M.waves(): any
 		local ok2, q, light = pcall(function() return AssetService:CreateDataModelContentAsync(c) end)
 		return if ok2 and q == Enum.CreateContentResult.Success then light else c
 	end)
-	if ok then wave = res end
+	if ok then wave = res; M.hold("wave", res, "Texture") end
 	return wave
 end
 
 -- trees, stones and mountains of blocks have small studs; shops and toys keep the big ones
 local NATURE: { [string]: boolean } = {}
 for n in string.gmatch("Alien AlienB Bush CloudRock CubeTree DeadTree FireTree FlowerBlue FlowerGlow FlowerPink FlowerWhite FlowerYellow GoldTree IceSpike Meteor MountA MountB MountDark MountHeaven MountHell MountIce MountLava MountMoon MountNeon MountSand Mushroom Oak Palm Pine PinkTree Rock RockDark RockHell RockIce RockMoon RockRed RockSand SnowPine Spire", "%a+") do NATURE[n] = true end
+local function wild(n: string): boolean return NATURE[(string.gsub(n, "_%d$", ""))] == true end
 -- the world is painted in deep colours; on the map they are lifted: brighter and juicier, black outlines stay black
 local function vivid(c: Color3): Color3
 	local h, s, v = c:ToHSV()
@@ -198,7 +235,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 	local yaw = M.Yaw[folder]
 	local a, b = Vector3.one * 1e6, Vector3.one * -1e6
 	for _, g in groups do
-		local shape = Pack.shape(g.layers, if folder == "Pets" or folder == "Eggs" then Pack.STUD elseif folder == "Ground" then M.Field elseif name == "PiggyBank" then 1 elseif NATURE[name] then 1.05 else 2)
+		local shape = Pack.shape(g.layers, if folder == "Pets" or folder == "Eggs" then Pack.STUD elseif folder == "Ground" then M.Field elseif name == "PiggyBank" then 1 elseif wild(name) then 1.05 else 2)
 		lo, hi = lo:Min(shape.center - shape.size / 2), hi:Max(shape.center + shape.size / 2)
 		if yaw then
 			local turn, tilt = CFrame.Angles(0, yaw, 0), CFrame.Angles(-M.Tilt, 0, 0)
@@ -215,8 +252,12 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 				local img = if folder == "Ground" then fieldImage() else studImage()
 				if img and not g.neon and g.name ~= "Water" then pcall(function() (part :: any).TextureContent = img end) end
 			else
-				M.broken = tostring(res)
-				warn("[Brainrot Pet Simulator] Meshes are switched off, showing simple blocks. Turn on: Game Settings > Security > Allow Mesh / Image APIs. Reason: " .. tostring(res))
+				if M.built > 0 then -- memory for meshes was full for a moment: once more, later
+					task.wait(0.3)
+					ok, res = pcall(build, shape, if g.neon then Enum.CollisionFidelity.Box else collide or Enum.CollisionFidelity.Box, lift(folder), false)
+					if ok then part = res end
+				else M.broken = tostring(res) end
+				if not ok then warn("[Brainrot Pet Simulator] Meshes are switched off, showing simple blocks. Turn on: Game Settings > Security > Allow Mesh / Image APIs. Reason: " .. tostring(res)) end
 			end
 		end
 		if not part then
@@ -232,7 +273,14 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 		if g.name == "Water" then part.Transparency, part.Reflectance = 0.4, 0.05 end
 		part.Name = if g.neon then "Neon" else g.name
 		dress(part, g.neon)
-		table.insert(model.items, { part = part, offset = shape.center, limb = g.limb, neon = g.neon })
+		local rest: Instance? = nil
+		if part:IsA("MeshPart") then
+			local copy = part:Clone()
+			copy.Size, copy.CFrame, copy.CastShadow = copy.Size * 0.004, CFrame.new((M.built % 40) * 0.5, -700, 4), false
+			copy.Parent = shelf()
+			rest = copy
+		end
+		table.insert(model.items, { part = part, offset = shape.center, limb = g.limb, neon = g.neon, rest = rest })
 	end
 	model.size, model.center = hi - lo, (lo + hi) / 2
 	if yaw then model.view, model.depth, model.span = CFrame.Angles(M.Tilt, 0, 0) * ((a + b) / 2), (b.Z - a.Z) / 2, math.max(b.X - a.X, b.Y - a.Y) / 2 end

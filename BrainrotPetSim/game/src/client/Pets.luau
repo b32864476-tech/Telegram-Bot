@@ -67,6 +67,8 @@ local function loadSquad(p: Player, key: string, at: Vector3)
 			q.LightEmission, q.LightInfluence, q.Enabled = 0.55, 0, false
 			q.Parent = core
 			trail = q
+			local boost = info.boost
+			Sign.tag(core, rig.height - rig.off[1].Y * SIZE + 1.9, info.name, "+" .. boost.value .. "% " .. boost.title, Theme.Boost[boost.kind] or Theme.Yellow, if p == me then 130 else 60)
 		end
 		table.insert(squad.pets, { trail = trail, near = false, lunge = 0, push = Vector3.zero, kick = Vector3.zero, hop = 0, slot = 0, rig = rig, pos = at + Vector3.new(math.cos(a) * 5, 0, math.sin(a) * 5), vel = Vector3.zero, yaw = 0, phase = math.random() * 6, seed = math.random() * 100, attack = 0, joy = 1, born = os.clock(), key = w })
 		if squads[p] ~= squad then return end
@@ -213,7 +215,7 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 			end
 			local v = x.vel.Magnitude
 			local y = M.ground(Vector3.new(x.pos.X, math.max(x.pos.Y, r.Position.Y - 4), x.pos.Z)) or math.max(goal.Y, (World.sea or -1e6) - 0.7)
-			if World.data.sea == "water" and World.sea then y = math.max(y, World.sea - math.min(World.WADE - 0.25, x.rig.height * 0.2)) end -- small ones swim, big ones wade
+			if not World.river.lava and World.sea and M.ground(x.pos) then y = math.max(y, World.sea - math.min(World.WADE - 0.25, x.rig.height * 0.2)) end -- small ones swim, big ones wade
 			x.pos = Vector3.new(x.pos.X, x.pos.Y + (y - x.pos.Y) * (1 - math.exp(-dt * 14)), x.pos.Z)
 			-- close to the enemy: it stays "near" until the pet really leaves, so nothing flickers at the border
 			x.near = enemy ~= nil and d < (if x.near then 7 else 2.4)
@@ -231,6 +233,7 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 					M.begun = true
 					if M.onStrike then M.onStrike(enemy) end
 				end
+				if struck and enemy and enemy == M.spar then M.thud(x.pos, 1, x.rig.height) end
 				if struck and enemy and not Fx.low and (r.Position - cam).Magnitude < 120 then
 					local at = x.pos + (enemy.cf.Position - x.pos) * 0.62
 					Fx.burst(Vector3.new(at.X, x.pos.Y + x.rig.height * 0.55, at.Z), Color3.fromRGB(255, 240, 190), 3, 12, 0.9)
@@ -365,6 +368,14 @@ function M.trainEnd(i: number, won: boolean)
 		Fx.burst(g.at + Vector3.new(0, 8, 0), Theme.Pink, 40, 34, 1, "stud")
 	end
 end
+-- the sound of a blow in the arena: louder near, silent far away, big animals sound deeper
+function M.thud(at: Vector3, loud: number, size: number)
+	local far = (at - workspace.CurrentCamera.CFrame.Position).Magnitude
+	local v = loud * math.clamp(1.15 - far / 110, 0, 1)
+	if v < 0.05 then return end
+	Fx.sound("hit", math.clamp(1.35 - size * 0.05, 0.7, 1.2) + math.random() * 0.22, v)
+	if math.random() < 0.3 then Fx.sound("crit", 0.8 + math.random() * 0.2, v * 0.7) end
+end
 local function stepRings(dt: number, t: number, eye: Vector3)
 	for _, g in rings do
 		if (g.at - eye).Magnitude > 420 then continue end
@@ -392,6 +403,7 @@ local function stepRings(dt: number, t: number, eye: Vector3)
 		local hitter, other = if g.n % 2 == 0 or g.spar > 0 then a else b, if g.n % 2 == 0 then b else a
 		if was < 0.46 and g.act >= 0.46 then
 			if g.spar == 0 then other.hop = 1 end
+			M.thud(g.at, if g.spar > 0 then 0.9 else 0.55, a.rig.height)
 			if (g.at - eye).Magnitude < 130 and not Fx.low then Fx.burst(g.at + Vector3.new(0, 4, 0), Color3.fromRGB(255, 240, 190), 4, 14, 1) end
 		end
 		a.attack, b.attack = 0, 0

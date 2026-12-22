@@ -100,7 +100,7 @@ function M.get(name: string): any
 			local ok2, r, light = pcall(function() return AssetService:CreateDataModelContentAsync(c) end)
 			return if ok2 and r == Enum.CreateContentResult.Success then light else c
 		end)
-		if ok then done[name] = res end
+		if ok then done[name] = res; require(script.Parent.Mesh).hold("spark_" .. name, res, "ParticleEmitter") end
 	end
 	return done[name]
 end

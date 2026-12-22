@@ -205,7 +205,7 @@ function M.burst(b: any, seen: () -> ())
 		box:Destroy()
 	end)
 end
--- crates, chests and coins: a short squeeze and a jump before they fall to pieces
+-- crates and coins: a short squeeze and a jump before they fall to pieces
 function M.pop(b: any, seen: () -> ())
 	local parts = b.parts
 	b.parts = nil

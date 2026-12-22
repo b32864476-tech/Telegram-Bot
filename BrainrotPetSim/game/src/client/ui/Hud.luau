@@ -21,7 +21,13 @@ function Hud.build(ctx: any): any
 		local b = block(m[3], { Class = "TextButton", Text = "", AutoButtonColor = false, Name = m[4], LayoutOrder = i, Studs = 27, Look = if m[1] == "Shop" then "rainbow" else "tile", Radius = 12, Stroke = 5, Parent = menu }, {
 			icon(m[2], { Size = px(82, 82), Position = px(13, 3), ZIndex = 2 }), text(m[1], Kit.fit(m[1], 27, 108), { Size = UDim2.new(1, 0, 0, 32), Position = UDim2.new(0, 0, 1, -37), ZIndex = 3 }),
 		})
-		if Kit.press then Kit.press(b); b.Activated:Connect(function() ctx.open(m[4]) end) end
+		if Kit.press then Kit.press(b); Kit.click(b, function() ctx.open(m[4]) end) end
+	end
+	-- how many gifts wait: a red glossy badge on the corner of the button
+	do
+		local host = menu:FindFirstChild("Gifts")
+		local badge = block(Color3.fromRGB(255, 48, 62), { Name = "Badge", Look = "plate", Studs = 14, Visible = false, Size = px(50, 38), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -12, 0, 12), Radius = 19, Stroke = 4, ZIndex = 8, Parent = host })
+		h.badge = { root = badge, scale = new("UIScale", { Scale = 0, Parent = badge }), n = 0, text = text("+1", 24, { Size = UDim2.fromScale(1, 1), ZIndex = 9, Parent = badge }) }
 	end
 	local function pill(name: string, ic: string, value: string, col: Color3, y: number, click: string)
 		local p = block(col, { Name = name, Studs = 24, Size = px(230, 60), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 16, 0.5, y), Radius = 20, Stroke = 4, Parent = root }, { icon(ic, { Size = px(64, 64), Position = px(-4, -3), ZIndex = 3 }) })
@@ -54,6 +60,23 @@ function Hud.build(ctx: any): any
 	return h
 end
 
+-- appears with a soft jump, goes away softly; tween: Fx.tween
+function Hud.gifts(h: any, n: number, tween: any)
+	local b = h.badge
+	if not b or b.n == n then return end
+	local was = b.n
+	b.n = n
+	if n > 0 then
+		b.text.Text = "+" .. n
+		b.root.Visible = true
+		if was > 0 then b.scale.Scale = 1.3 end
+		tween(b.scale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+	else
+		tween(b.scale, 0.35, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+		task.delay(0.37, function() if b.n == 0 then b.root.Visible = false end end)
+	end
+end
+
 function Hud.team(h: any, ctx: any)
 	Kit.clear(h.team)
 	Kit.list(9, true, Enum.HorizontalAlignment.Center).Parent = h.team
@@ -67,7 +90,7 @@ function Hud.team(h: any, ctx: any)
 			block(Kit.shade(T.Rarity[d.rarity], 0.6), { Studs = 22, Size = px(z, z + 4), LayoutOrder = i, Radius = 16, Stroke = 4, Parent = h.team }, { icon("pet_" .. p.id, { Size = px(74 * k, 70 * k), Position = px(7 * k, 2) }), text(L.fmt(L.petPower(p)), 22 * k, { Size = UDim2.new(1, 0, 0, 24), Position = UDim2.new(0, 0, 1, -27), ZIndex = 3 }) })
 		else
 			local add = block(T.Grey, { Class = "TextButton", Text = "", AutoButtonColor = false, Size = px(z, z + 4), LayoutOrder = i, Radius = 16, Stroke = 4, Look = "plate", Studs = 22, Parent = h.team }, { text("+", 48, { Size = UDim2.fromScale(1, 1), ZIndex = 3 }) })
-			if Kit.press then Kit.press(add); add.Activated:Connect(function() ctx.open("Inventory") end) end
+			if Kit.press then Kit.press(add); Kit.click(add, function() ctx.open("Inventory") end) end
 		end
 	end
 end

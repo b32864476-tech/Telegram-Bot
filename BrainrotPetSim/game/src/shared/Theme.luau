@@ -28,4 +28,17 @@ return {
 		Secret = Color3.fromRGB(255, 58, 92),
 		Mythic = Color3.fromRGB(24, 214, 196),
 	} :: { [string]: Color3 },
+	-- what a pet boosts: its colour over the head of the pet
+	Boost = {
+		dmg = Color3.fromRGB(255, 74, 66),
+		crit = Color3.fromRGB(255, 132, 30),
+		speed = Color3.fromRGB(255, 92, 190),
+		coins = Color3.fromRGB(255, 208, 40),
+		offline = Color3.fromRGB(255, 176, 74),
+		gems = Color3.fromRGB(70, 214, 255),
+		luck = Color3.fromRGB(92, 232, 62),
+		magnet = Color3.fromRGB(186, 112, 255),
+		walk = Color3.fromRGB(84, 158, 255),
+		chest = Color3.fromRGB(226, 146, 82),
+	} :: { [string]: Color3 },
 }

@@ -73,7 +73,8 @@ task.spawn(Fx.preload)
 pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false); StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false); StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) end)
 
 -- ---------- icons, buttons ----------
-local Gain, Mob, Air = require(C.Gain), require(C.Mob), require(C.Air)
+local Gain, Mob, Air, Water = require(C.Gain), require(C.Mob), require(C.Air), require(C.Water)
+local Chest = require(C.Chest)
 Gain.layer = topFull
 task.spawn(Art.load)
 Kit.drawIcon, Kit.drawStuds = Art.draw, Art.studs
@@ -103,7 +104,7 @@ Kit.press = function(b: GuiButton)
 	s.Parent = b
 	b.MouseEnter:Connect(function() Fx.tween(s, 0.12, { Scale = 1.05 }); Fx.sound("hover") end)
 	b.MouseLeave:Connect(function() Fx.tween(s, 0.16, { Scale = 1 }) end)
-	b.MouseButton1Down:Connect(function() Gain.press, Gain.pressAt = b.AbsolutePosition + b.AbsoluteSize / 2, os.clock(); Fx.tween(s, 0.07, { Scale = 0.92 }); Fx.sound(b:GetAttribute("Sound") or "click") end)
+	b.MouseButton1Down:Connect(function() Gain.press, Gain.pressAt = b.AbsolutePosition + b.AbsoluteSize / 2, os.clock(); Fx.tween(s, 0.07, { Scale = 0.95 }); Fx.sound(b:GetAttribute("Sound") or "click") end)
 	b.MouseButton1Up:Connect(function() Fx.tween(s, 0.25, { Scale = 1.03 }, Enum.EasingStyle.Back) end)
 end
 local Hud, Windows = require(C.ui.Hud), require(C.ui.Windows) :: { [string]: (any) -> any }
@@ -152,7 +153,7 @@ local function reward(title: string, icon: string, msg: string, color: Color3)
 	prizeCard = r
 	r.scale = Kit.new("UIScale", { Scale = 0.1, Parent = r.card })
 	r.root.Parent = topFull
-	r.root.Activated:Connect(shut)
+	Kit.click(r.root, shut)
 	Fx.sound("rare")
 	Fx.tween(r.scale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
 	local COL = { Theme.Yellow, Theme.Red, Theme.Blue, Theme.Green, Theme.Pink, Theme.Purple }
@@ -223,10 +224,13 @@ local function refreshHud()
 	local k = {}
 	for _, p in L.team(s) do table.insert(k, p.uid .. p.tier) end
 	local tk = table.concat(k) .. L.slots(s)
-	if tk ~= teamKey then teamKey = tk; Hud.team(hud, ctx) end
+	if tk ~= teamKey and not Kit.down then teamKey = tk; Hud.team(hud, ctx) end
 	local bk = ""
 	for id, t in s.boosts do if t > now() then bk ..= id .. t end end
 	if bk ~= boostKey or bk ~= "" then boostKey = bk; Hud.boosts(hud, ctx) end
+	local ready = 0
+	for i, g in Config.Gifts do if not s.gifts[tostring(i)] and g.min * 60 <= ctx.session then ready += 1 end end
+	Hud.gifts(hud, ready, Fx.tween)
 	for z, g in World.gates do
 		local open = s.unlocked[World.id .. "" .. z] == true
 		g.wall.Transparency = if open then 1 else 0.35
@@ -261,7 +265,12 @@ local function close()
 		if not win then dim.Visible = false end
 	end)
 end
-local function build(name: string, animate: boolean)
+local build: (string, boolean) -> ()
+function build(name: string, animate: boolean)
+	if not animate and Kit.down then -- never exchange a button under the finger
+		Kit.later = function() if win and win.name == name then build(name, false) end end
+		return
+	end
 	refreshCtx()
 	local keep: { [string]: Vector2 } = {}
 	if win then
@@ -273,7 +282,7 @@ local function build(name: string, animate: boolean)
 	local w = Windows[name](ctx)
 	local scale = Kit.new("UIScale", { Scale = if animate then 0.55 else 1, Parent = w.root })
 	w.root.Parent = winFull
-	w.close.Activated:Connect(close)
+	Kit.click(w.close, close)
 	win = { name = name, root = w.root, scale = scale }
 	for _, d in w.root:GetDescendants() do
 		if d:IsA("ScrollingFrame") and keep[tostring(#d:GetFullName())] then d.CanvasPosition = keep[tostring(#d:GetFullName())] end
@@ -291,7 +300,7 @@ local function open(name: string)
 	ctx.ui.codeMsg = nil
 	build(name, win == nil or win.name ~= name)
 end
-dim.Activated:Connect(close)
+Kit.click(dim, close)
 ctx.open = open
 ctx.redraw = function() if win then build(win.name, false) end end
 
@@ -340,6 +349,7 @@ local function enter(w: number): boolean -- builds a world and waits until its c
 		if World.id == w then
 			ambience()
 			Air.set(w)
+			Water.set(w)
 			Pets.fill(Data)
 			refreshHud()
 		end
@@ -402,7 +412,7 @@ local function travel(w: number, z: number)
 	end)
 	if not fine then
 		warn(good)
-		Travel.busy = false
+		Travel.reset()
 		workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
 		local _, root = character()
 		if root then root.Anchored = false end
@@ -655,6 +665,16 @@ function On.Break(i: number)
 		local pig = b.kind == "PiggyBank"
 		local up = if pig then 9 * b.s else 3 * b.s
 		local mine = Pets.target == b
+		if (b.kind == "Chest" or b.kind == "ChestSecret") and b.parts then
+			local parts, rare = b.parts, b.kind == "ChestSecret"
+			b.parts = nil -- the world does not own it any more
+			for _, p in parts do p.Parent = workspace.CurrentCamera end
+			local color = if rare then Color3.fromRGB(214, 120, 255) else Color3.fromRGB(255, 214, 80)
+			task.spawn(Chest.open, parts, b.items, b.cf, b.s, color, false, math.clamp(1.2 - far / 170, 0.05, 1), function()
+				Chest.fountain(b.cf.Position + Vector3.new(0, 5 * b.s, 0), b.cf.Position.Y, if rare then 30 else 20, if rare then 10 else 3, b.s)
+				if mine then Fx.shake(0.3) end
+			end)
+		end
 		local end_ = if pig then Mob.burst else Mob.pop
 		end_(b, function()
 			Fx.chips(b.cf.Position + Vector3.new(0, up, 0), CHIP[b.kind] or Color3.new(1, 1, 1), 10, 34, 0.8)
@@ -672,7 +692,7 @@ function On.Reward(i: number, coins: number, gems: number)
 	local b = World.breaks[i]
 	if not b then return end
 	-- the coins wait until the thing really bursts
-	local delay = if b.kind == "PiggyBank" then 0.62 else 0.2
+	local delay = if b.kind == "PiggyBank" then 0.62 elseif b.kind == "Chest" or b.kind == "ChestSecret" then Chest.LID else 0.2
 	Gain.rewarded(delay + 0.95)
 	task.wait(delay)
 	local at = b.cf.Position + Vector3.new(0, if b.kind == "PiggyBank" then 9 * b.s else 5, 0)
@@ -746,7 +766,16 @@ offer = function(at: any)
 		if locked or inside ~= at then return end
 		if at.kind == "Chest" then
 			offer(nil)
-			if act("Daily") then Fx.burst(at.at + Vector3.new(0, 6, 0), Theme.Yellow, 60, 30, 1.6) end
+			if act("Daily") then
+				local x = World.chest
+				if x then
+					task.spawn(Chest.open, x.parts, x.items, x.cf, x.s, Color3.fromRGB(255, 214, 80), true, 1, function()
+						Chest.fountain(x.cf.Position + Vector3.new(0, 5 * x.s, 0), x.cf.Position.Y, 34, 8, x.s)
+						Fx.burst(at.at + Vector3.new(0, 6, 0), Theme.Yellow, 40, 30, 1.6)
+						Fx.shake(0.3)
+					end)
+				end
+			end
 			return
 		end
 		if at.egg then ctx.ui.egg = at.egg end
@@ -971,22 +1000,23 @@ local function guard(t: number, root: BasePart, hum: Humanoid)
 	if tossed then return end
 	local kind = World.data.sea
 	local feet = root.Position.Y - FEET
-	local wet = kind == "water" and World.sea ~= nil and feet < World.sea - 0.4
+	local drop = World.river.drop
+	local wet = kind ~= "lava" and World.sea ~= nil and feet < World.sea - 0.4 and feet > World.sea - World.WADE - 1
 	if wet ~= wading then
 		wading = wet
 		Fx.sound("splash", if wet then 1 else 1.3, if wet then 1 else 0.6)
 		local at = Vector3.new(root.Position.X, World.sea or 0, root.Position.Z)
-		Fx.burst(at + Vector3.new(0, 1, 0), Color3.fromRGB(215, 240, 255), if wet then 34 else 14, 24, 2, "drop")
-		if wet then Mob.ring(at + Vector3.new(0, 0.25, 0), Color3.fromRGB(230, 246, 255), 20) end
+		Fx.burst(at + Vector3.new(0, 1, 0), drop, if wet then 34 else 14, 24, 2, "drop")
+		if wet then Mob.ring(at + Vector3.new(0, 0.25, 0), drop, 20) end
 	end
-	local onSea = wet or kind == "ice" and World.sea ~= nil and feet < World.sea + 1.5
+	local onSea = wet
 	if onSea and World.sea then
 		local go = Vector3.new(hum.MoveDirection.X, 0, hum.MoveDirection.Z)
 		if wet and go.Magnitude > 0.1 and t > ripple then
 			ripple = t + 0.34 -- every step splashes a little
 			Fx.sound("splash", 1.5 + 0.2 * math.random(), 0.16)
-			Fx.burst(Vector3.new(root.Position.X, World.sea + 0.3, root.Position.Z), Color3.fromRGB(215, 240, 255), 5, 9, 1, "drop")
-			Mob.ring(Vector3.new(root.Position.X, World.sea + 0.25, root.Position.Z), Color3.fromRGB(225, 244, 255), 9)
+			Fx.burst(Vector3.new(root.Position.X, World.sea + 0.3, root.Position.Z), drop, 5, 9, 1, "drop")
+			Mob.ring(Vector3.new(root.Position.X, World.sea + 0.25, root.Position.Z), drop, 9)
 		end
 		-- the shore is high: whoever walks against it jumps out by himself
 		if go.Magnitude > 0.1 and t > leap then
@@ -1099,6 +1129,7 @@ RunS.RenderStepped:Connect(function(dt: number)
 	Pets.step(dt, t, parts, frames)
 	Pets.stepStands(dt, t, eye, parts, frames)
 	Mob.step(dt, t, eye, parts, frames)
+	Water.step(t, eye, parts, frames)
 	if #parts > 0 then workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged) end
 	World.wind(t, eye)
 	if not root or not hum or not s then return end
@@ -1163,6 +1194,8 @@ task.spawn(function()
 end)
 World.build(w0, (select(3, Act:InvokeServer("World"))) :: any, nil)
 ambience()
+Air.set(w0)
+Water.set(w0)
 findSpots()
 drawBoards()
 task.spawn(function() Pets.fill(Data) end)

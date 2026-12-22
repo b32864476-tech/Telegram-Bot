@@ -14,10 +14,22 @@ W.toys = {} :: { any } -- {kind, index, cf, part?}
 W.sway = {} :: { any } -- trees and flowers that lean in the wind
 W.move = {} :: { (number, number) -> () }
 W.gates = {} :: { any }
+W.falls = {} :: { { cf: CFrame, sc: Vector3, edge: boolean? } } -- waterfalls, see Water
 W.boards = {} :: { any }
+W.chest = nil :: any -- the daily chest: { cf, s, parts, items }
 W.progress = 0
 W.WADE = 1.75 -- depth of the water: up to the knees
-W.sea = nil :: number? -- height of the water, lava or ice
+W.sea = nil :: number? -- height of the water or lava
+
+-- how the rivers of every world look. foam: colour of waves, jets and splashes; fall: model of its waterfalls
+W.RIVER = {
+	{ color = Color3.fromRGB(34, 172, 246), clear = 0.4, floor = Color3.fromRGB(150, 226, 236), fall = "Waterfall", drop = Color3.fromRGB(215, 240, 255) },
+	{ color = Color3.fromRGB(104, 66, 255), clear = 0.3, floor = Color3.fromRGB(96, 78, 214), fall = "VoidFall", foam = Color3.fromRGB(150, 240, 255), drop = Color3.fromRGB(150, 240, 255) },
+	{ color = Color3.fromRGB(64, 196, 236), clear = 0.35, floor = Color3.fromRGB(176, 232, 246), fall = "Waterfall", drop = Color3.fromRGB(230, 250, 255) },
+	{ color = Color3.fromRGB(255, 90, 10), clear = 0, floor = Color3.fromRGB(80, 20, 10), fall = "LavaFall", foam = Color3.fromRGB(255, 206, 70), drop = Color3.fromRGB(255, 170, 40), lava = true },
+	{ color = Color3.fromRGB(255, 204, 92), clear = 0.3, floor = Color3.fromRGB(255, 234, 178), fall = "GoldFall", drop = Color3.fromRGB(255, 246, 214) },
+} :: { any }
+W.river = W.RIVER[1] :: any
 
 local function solid(size: Vector3, cf: CFrame, class: string?): BasePart
 	local p = Instance.new(class or "Part") :: any
@@ -78,6 +90,9 @@ local TRUNK = { Oak = 2.2, Pine = 2, Palm = 1.8, CubeTree = 2.4, DeadTree = 1.8,
 local Solids: any = require(RS:WaitForChild("Data"):WaitForChild("Solids") :: ModuleScript)
 local EXACT = { Bridge = true, RopeBridge = true, Pen = true, Dock = true, Cave = true, CaveSand = true, CaveNeon = true, CaveLava = true, Portal = true, Arch = true, Rib = true, Boat = true, Trampoline = true, Treadmill = true }
 local LEAN = { Oak = 0.02, Pine = 0.016, Palm = 0.035, CubeTree = 0.018, PinkTree = 0.024, GoldTree = 0.02, FlowerBlue = 0.09, FlowerPink = 0.09, FlowerYellow = 0.09, FlowerWhite = 0.09, FlowerGlow = 0.09, Bush = 0.03, SnowPine = 0.012, FireTree = 0.03, Banner = 0.05, BannerBlue = 0.05 } :: { [string]: number }
+-- every tree has four forms (gen/trees.py), an own height, lean and tone, so neighbours never look like copies
+local FORMS = { Oak = true, Pine = true, CubeTree = true, Palm = true, DeadTree = true, Mushroom = true, SnowPine = true, FireTree = true, GoldTree = true, PinkTree = true, Alien = true, AlienB = true } :: { [string]: boolean }
+local function dice(a: number, b: number): number return math.sin(a * 12.9898 + b * 78.233) * 43758.5453 % 1 end
 local TOY = { Trampoline = true, Cannon = true, Treadmill = true, Hoop = true, JumpPad = true, Windmill = true }
 local function starts(s: string, p: string): boolean return string.sub(s, 1, #p) == p end
 
@@ -145,20 +160,29 @@ function W.clear()
 	W.folder = nil
 	workspace.Terrain:Clear()
 	for _, x in W.lights do if x.l.Parent then x.l.Parent:Destroy() end end
-	W.lights = {}
-	W.breaks, W.toys, W.sway, W.move, W.gates, W.boards, W.fences = {}, {}, {}, {}, {}, {}, {}
+	W.lights, W.chest = {}, nil
+	W.breaks, W.toys, W.sway, W.move, W.gates, W.boards, W.fences, W.falls = {}, {}, {}, {}, {}, {}, {}, {}
 end
 -- yields while it builds; done near the spawn first. progress goes 0..1
 function W.build(id: number, dead: any, ready: (() -> ())?)
 	W.clear()
 	local my = token
 	local data = require(RS:WaitForChild("Data"):WaitForChild("World" .. id) :: ModuleScript) :: any
-	W.id, W.data, W.progress = id, data, 0
+	W.id, W.data, W.progress, W.river = id, data, 0, W.RIVER[id]
 	local O = Places.Offset[id]
 	local F = Instance.new("Folder")
 	F.Name = "World"
 	F.Parent = workspace
 	W.folder = F
+	-- models of the other worlds are thrown away
+	local used = { Player = true }
+	for _, k in data.kinds do used[k] = true end
+	for _, b in data.br do used[b[1]] = true end
+	used[W.river.fall] = true
+	Mesh.sweep(function(folder, name)
+		if folder == "Ground" then return starts(name, "W" .. id .. "_") end
+		return used[name] or used[(string.gsub(name, "_%d$", ""))] or starts(name, "Water") or starts(name, "Worm") or starts(name, "Guide") or false
+	end)
 	local function live(): boolean return my == token end
 	-- floors
 	for _, f in data.floors do
@@ -187,62 +211,64 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 		W.progress = 0.12 + 0.3 * n / #ground
 		breathe(30)
 	end
-	-- sea. The surface is one picture; under water lies a floor, so it is only knee deep
-	W.sea = nil
-	if data.sea ~= "void" and data.sea ~= "cloud" then
-		local top = O.Y + data.seaY - (if data.sea == "water" then 0.25 else 0.7)
-		W.sea = top
-		local waves = {}
+	-- rivers and sea. The surface is a picture that runs; under it lies a floor, so it is only knee deep.
+	-- Worlds that float in the sky have no sea: plates of water lie between their lands and pour over the edge
+	local style = W.RIVER[id]
+	local spots = (require(RS:WaitForChild("Data"):WaitForChild("Waves") :: ModuleScript) :: any)[tostring(id)]
+	local plates: { { number } } = spots and spots.plates or {}
+	if not (spots and spots.plates) then
 		for x = -2, 1 do
-			for z = -2, 1 do
-				local sea = solid(Vector3.new(2048, 1, 2048), CFrame.new(O.X + x * 2048 + 1024, top - 0.5, O.Z + z * 2048 + 1024))
-				-- frozen sea: a floor to slide on
-				sea.CanCollide = data.sea == "ice"
-				sea.CanQuery = sea.CanCollide
-				if data.sea == "ice" then sea.CustomPhysicalProperties = PhysicalProperties.new(1, 0.08, 0, 100, 1) end
-				local c = if type(data.seaColor) == "string" then Color3.fromHex(data.seaColor) else Color3.new(data.seaColor[1], data.seaColor[2], data.seaColor[3])
-				local h, sat, v = c:ToHSV()
-				sea.Color = if data.sea == "lava" then c elseif data.sea == "water" then Color3.fromRGB(34, 172, 246) else Color3.fromHSV(h, sat * 0.82, v)
-				sea.Material = if data.sea == "lava" then Enum.Material.Neon else Enum.Material.SmoothPlastic
-				sea.Transparency = if data.sea == "water" then 0.4 else 0
-				sea.Reflectance = if data.sea == "lava" then 0 else 0.06
-				local img = Mesh.waves()
-				if img then
-					pcall(function()
-						local tex = Instance.new("Texture") :: any
-						tex.Face, tex.StudsPerTileU, tex.StudsPerTileV, tex.Transparency = Enum.NormalId.Top, 64, 64, if data.sea == "ice" then 0.55 else 0.35
-						tex.ColorMapContent = img
-						tex.Parent = sea
-						table.insert(waves, tex)
-					end)
-				end
-			end
+			for z = -2, 1 do table.insert(plates, { x * 2048, z * 2048, 2048, 2048 }) end
 		end
-		if data.sea ~= "ice" then
-			table.insert(W.move, function(_, t)
-				for _, x in waves do x.OffsetStudsU, x.OffsetStudsV = t * 1.6 % 64, (t * 0.9 + 3 * math.sin(t * 0.5)) % 64 end
+	end
+	local top = O.Y + data.seaY - (if style.lava then 0.7 else 0.25)
+	W.sea = top
+	local waves = {}
+	for _, q in plates do
+		local mid = Vector3.new(O.X + q[1] + q[3] / 2, 0, O.Z + q[2] + q[4] / 2)
+		local thick = if spots and spots.plates then 0.2 else 1
+		local sea = solid(Vector3.new(q[3], thick, q[4]), CFrame.new(mid + Vector3.new(0, top - thick / 2, 0)))
+		sea.Name, sea.CanCollide = "Sea", false
+		sea.Color, sea.Material, sea.Transparency = style.color, if style.lava then Enum.Material.Neon else Enum.Material.SmoothPlastic, style.clear
+		sea.Reflectance = if style.lava then 0 else 0.06
+		local img = Mesh.waves()
+		if img then
+			pcall(function()
+				local tex = Instance.new("Texture") :: any
+				tex.Face, tex.StudsPerTileU, tex.StudsPerTileV, tex.Transparency = Enum.NormalId.Top, 64, 64, 0.35
+				tex.ColorMapContent = img
+				tex.Parent = sea
+				table.insert(waves, { tex = tex, u = q[1] % 64, v = q[2] % 64 }) -- the picture goes on from plate to plate
 			end)
 		end
-		if data.sea == "water" then
-			-- knee deep: a real light floor under the water, players and pets walk on it
+		if not style.lava then -- a real light floor under the water, players and pets walk on it
 			local floor = O.Y + data.seaY - W.WADE
-			for x = -2, 1 do
-				for z = -2, 1 do
-					local sand = solid(Vector3.new(2048, 4, 2048), CFrame.new(O.X + x * 2048 + 1024, floor - 2, O.Z + z * 2048 + 1024))
-					sand.Name, sand.Transparency, sand.CanQuery = "Sand", 0, true
-					sand.Color, sand.Material = Color3.fromRGB(150, 226, 236), Enum.Material.SmoothPlastic
-					local img = Mesh.fieldImage()
-					if img then
-						pcall(function()
-							local tex = Instance.new("Texture") :: any
-							tex.Face, tex.StudsPerTileU, tex.StudsPerTileV = Enum.NormalId.Top, Mesh.Field, Mesh.Field
-							tex.ColorMapContent, tex.Color3 = img, sand.Color
-							tex.Parent = sand
-						end)
-					end
-				end
+			local sand = solid(Vector3.new(q[3], 4, q[4]), CFrame.new(mid + Vector3.new(0, floor - 2, 0)))
+			sand.Name, sand.Transparency, sand.CanQuery = "Sand", 0, true
+			sand.Color, sand.Material = style.floor, Enum.Material.SmoothPlastic
+			local field = Mesh.fieldImage()
+			if field then
+				pcall(function()
+					local tex = Instance.new("Texture") :: any
+					tex.Face, tex.StudsPerTileU, tex.StudsPerTileV = Enum.NormalId.Top, Mesh.Field, Mesh.Field
+					tex.OffsetStudsU, tex.OffsetStudsV = q[1] % Mesh.Field, q[2] % Mesh.Field
+					tex.ColorMapContent, tex.Color3 = field, sand.Color
+					tex.Parent = sand
+				end)
 			end
 		end
+	end
+	table.insert(W.move, function(_, t)
+		local u, v = t * 1.6, t * 0.9 + 3 * math.sin(t * 0.5)
+		for _, x in waves do x.tex.OffsetStudsU, x.tex.OffsetStudsV = (u + x.u) % 64, (v + x.v) % 64 end
+	end)
+	for _, e in spots and spots.ends or {} do -- the river falls over the edge of the world
+		local m = Mesh.get("Props", style.fall)
+		if not live() then return end
+		local sc = Vector3.new(e[4] / 21, 2.6, 1.7)
+		local cf = CFrame.new(O + Vector3.new(e[1], data.seaY - 0.35 - 30 * sc.Y, e[2])) * CFrame.Angles(0, math.rad(e[3]), 0)
+		if m then Mesh.place(m, cf, sc, F) end
+		table.insert(W.falls, { cf = cf, sc = sc, edge = true })
 	end
 	-- things that can be broken
 	for i, b in data.br do
@@ -267,14 +293,26 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 	for n, i in order do
 		local p = data.props[i]
 		local kind = data.kinds[p[1]]
+		local fall = kind == "Waterfall"
+		if fall then kind = style.fall end -- lava in the inferno, star light in space
 		local cf = CFrame.new(O + Vector3.new(p[2], p[3], p[4])) * CFrame.Angles(0, math.rad(p[5]), 0)
 		local sc = Vector3.new(p[6], p[7], p[8])
 		local exact = EXACT[kind]
-		local m = Mesh.get("Props", kind, if exact then Enum.CollisionFidelity.PreciseConvexDecomposition else nil)
+		local model, tone = kind, nil :: Color3?
+		if FORMS[kind] then
+			local form = math.floor(dice(p[2], p[4]) * 4) + 1
+			if form > 1 then model = kind .. "_" .. form end
+			local a, b, c = dice(p[4], p[2] + 3), dice(p[2] + 7, p[4]), dice(p[2], p[4] + 11)
+			sc *= Vector3.new(0.9 + 0.22 * b, 0.86 + 0.34 * a, 0.9 + 0.22 * b)
+			cf *= CFrame.Angles((b - 0.5) * 0.1, 0, (c - 0.5) * 0.1)
+			tone = Color3.new(1 - 0.16 * a, 1 - 0.1 * c, 1 - 0.2 * b)
+		end
+		local m = Mesh.get("Props", model, if exact then Enum.CollisionFidelity.PreciseConvexDecomposition else nil)
 		if not live() then return end
 		if m then
 			local parts = Mesh.place(m, cf, sc, F)
 			local size, mid = m.size * sc, m.center * sc
+			if tone then for _, q in parts do if q.Name ~= "Neon" then q.Color = tone end end end
 			for _, q in parts do
 				if q.Name == "Neon" or q.Name == "Outline" then continue end
 				if exact then q.CanCollide, q.CanQuery = true, true end
@@ -323,6 +361,8 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 				for q, part in moving do off[q] = base:ToObjectSpace(part.CFrame) end
 				table.insert(W.sway, { cf = base, parts = moving, off = off, k = LEAN[kind], seed = p[2] * 0.031 + p[4] * 0.017 })
 			end
+			if kind == "Chest" then W.chest = { cf = cf, s = sc.X, parts = parts, items = m.items } end
+			if fall then table.insert(W.falls, { cf = cf, sc = sc }) end
 			if TOY[kind] or starts(kind, "Cave") then table.insert(W.toys, { kind = if starts(kind, "Cave") then "Cave" else kind, i = index[i], cf = cf, sc = sc, parts = parts }) end
 			if starts(kind, "Gate") then
 				local z = Places.zone(data, Vector3.new(p[2] * 1.3, 0, p[4] * 1.3))
@@ -334,7 +374,7 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 				local name, cost = sign(kind, cf, sc)
 				name.Text = string.upper(zone.name)
 				-- the price hangs in the gate until it is open
-				local held = solid(Vector3.new(16, 4.6, 0.05) * sc, cf * CFrame.new(0, 9 * sc.Y, 1) * CFrame.Angles(0, math.pi, 0))
+				local held = solid(Vector3.new(16, 4.6, 0.05) * sc, cf * CFrame.new(0, 9 * sc.Y, 3.4 * sc.Z) * CFrame.Angles(0, math.pi, 0)) -- in front of the gate, the glowing wall and the border stay behind it
 				held.CanCollide = false
 				local pg = Instance.new("SurfaceGui")
 				pg.Face, pg.SizingMode, pg.PixelsPerStud, pg.LightInfluence, pg.MaxDistance, pg.ZIndexBehavior = Enum.NormalId.Front, Enum.SurfaceGuiSizingMode.PixelsPerStud, 30, 0, 1200, Enum.ZIndexBehavior.Sibling
@@ -397,7 +437,7 @@ local function stripeImage(): any
 		local ok2, q, light = pcall(function() return game:GetService("AssetService"):CreateDataModelContentAsync(c) end)
 		return if ok2 and q == Enum.CreateContentResult.Success then light else c
 	end)
-	if ok then stripes = res end
+	if ok then stripes = res; Mesh.hold("stripes", res, "Texture") end
 	return stripes
 end
 W.fences = {} :: { [number]: { parts: { BasePart }, tex: { any }, open: boolean } }
@@ -417,7 +457,8 @@ function W.fence(z: number)
 	mx += 40; mz += 40
 	local e = 1.2 -- a little inside, so that two closed neighbours do not share one plane
 	local f: any = { parts = {}, tex = {}, open = false }
-	local line = { Vector2.new(G + e * 2, e), Vector2.new(mx, e), Vector2.new(mx, mz), Vector2.new(e, mz), Vector2.new(e, G + e * 2) }
+	local g = G + 9 -- behind the gate with a gap, so that the gate and its price never touch the border
+	local line = { Vector2.new(g, e), Vector2.new(mx, e), Vector2.new(mx, mz), Vector2.new(e, mz), Vector2.new(e, g) }
 	for i, a in line do
 		local b = line[i % #line + 1]
 		local p, r = O + Vector3.new(a.X * sx, 0, a.Y * sz), O + Vector3.new(b.X * sx, 0, b.Y * sz)
@@ -471,8 +512,9 @@ function W.wind(t: number, at: Vector3)
 	end
 	table.clear(parts)
 	table.clear(frames)
-	local far = if Fx.low then 60 else 170
-	for _, s in W.sway do
+	local far = if Fx.low then 50 else 120 -- half of the trees every frame: nobody sees it, but it is half the work
+	for n, s in W.sway do
+		if (n + lampTime) % 2 == 0 then continue end
 		local d = s.cf.Position - at
 		if d.X * d.X + d.Z * d.Z < far * far then
 			local a = math.sin(t * 1.3 + s.seed) * 0.6 + math.sin(t * 2.7 + s.seed * 3) * 0.3

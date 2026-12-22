@@ -320,6 +320,19 @@ if PART == 1 then
 		end
 		return b, dir
 	end
+	-- only by name: lune run tests/film/film <outdir> 1 water
+	if ONLY == "water" then
+		scene("water", function()
+			hud(false); M.Pets.hidden = true
+			local O = Places.Offset[1]
+			local function shot(e, l, t) F.cam = function() return E.lookAt(O + e, O + l), 60 end; go(t) end
+			shot(V(20, 34, -830), V(0, 22, -960), 4)
+			shot(V(-14, 16, -905), V(-50, 6, -958), 3)
+			shot(V(30, 24, -560), V(0, 0, -480), 4)
+			shot(V(-640, 22, 425), V(-690, 14, 465), 3)
+		end)
+		process.exit(0)
+	end
 	scene("02_fly", function()
 		hud(false); M.Pets.hidden = true
 		cap("STUD ISLAND", "The first of five worlds")

@@ -234,19 +234,50 @@ say("toys paid:", table.concat(t, " "))
 local todo = {}
 for _, a in process.args do table.insert(todo, tonumber(a)) end
 if #todo == 0 then todo = { 2, 3, 4, 5 } end
+local whole: { [number]: { [string]: number } } = {} -- a world must look the same on every visit
 for _, wd in todo do
 	E.ctxAct("Travel", wd, 1)
 	local done = E.go(40, 1 / 15, function() return M.World.id == wd and M.World.progress >= 1 and gui.Hud.Enabled end)
 	E.go(3)
 	say("world", wd, done, "meshes", E.meshes, "on ground", M.Pets.ground(me.Character.HumanoidRootPart.Position) ~= nil)
 	if not done then E.errors["TEST: world " .. wd .. " did not finish"] = 1 end
+	do
+		local c = {}
+		for _, x in M.World.folder:GetChildren() do
+			local k = x.ClassName
+			if k == "Folder" then continue end
+			c[k] = (c[k] or 0) + 1
+		end
+		if whole[wd] then
+			for k, v in whole[wd] do if math.abs((c[k] or 0) - v) > v * 0.03 + 3 then E.errors[string.format("TEST: world %d second visit: %s %d instead of %d", wd, k, c[k] or 0, v)] = 1 end end
+			say("second visit, same world: MeshPart", c.MeshPart, "Part", c.Part)
+		end
+		whole[wd] = whole[wd] or c
+		if E.workspace.Kept and #E.workspace.Kept:GetChildren() < 50 then E.errors["TEST: models are not kept"] = 1 end
+	end
 	-- a text without a plate has its outline around the letters, never around the box
 	for _, root in { gui, E.workspace } do
 		for _, x in root:GetDescendants() do
 			if x.ClassName == "UIStroke" and x.Parent and x.Parent.ClassName == "TextLabel" and x.Parent.BackgroundTransparency == 1 and string.find(tostring(x.ApplyStrokeMode), "Border") then E.errors["TEST: frame around the text: " .. x.Parent.Name .. " / " .. tostring(x.Parent.Text)] = 1 end
 		end
 	end
-	if M.World.data.sea == "water" then
+	do -- living water and air in every world, also in the one the game starts with
+		local n = 0
+		for _, x in M.World.folder:GetChildren() do if x.Name == "Water" and x.ClassName == "Folder" then n = #x:GetChildren() end end
+		if n < 80 then E.errors["TEST: no waves in world " .. wd .. ": " .. n] = 1 end
+		if #M.World.falls < 11 then E.errors["TEST: waterfalls " .. #M.World.falls] = 1 end
+		if not E.workspace:FindFirstChild("Air") then E.errors["TEST: no air particles in world " .. wd] = 1 end
+		local was = me.Character.HumanoidRootPart.CFrame
+		local f = M.World.falls[1]
+		cam.CFrame = f.cf * CF(0, 20, 60)
+		E.go(1.5)
+		local m = 0
+		for _, x in M.World.folder:GetChildren() do if x.Name == "Water" and x.ClassName == "Folder" then m = #x:GetChildren() end end
+		if m < n + 30 then E.errors["TEST: the waterfall does not run in world " .. wd .. ": " .. m - n] = 1 end
+		say("water parts", n, "+ falls", m - n, "moved per frame", E.moved)
+		me.Character:PivotTo(was)
+	end
+	if M.World.data.sea == "water" or M.World.data.sea == "ice" then
 		local O = Places.Offset[wd]
 		local bed = M.Pets.ground(O + V(1500, 2, 1500))
 		if not bed or math.abs(O.Y + M.World.data.seaY - bed - M.World.WADE) > 0.1 then E.errors["TEST: no floor under the water"] = 1 end

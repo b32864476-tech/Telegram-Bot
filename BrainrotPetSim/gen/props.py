@@ -42,8 +42,21 @@ class M:
     def ring(s,c,R,r,col,n=12,ax='z',**k): return s.tube([np.array(c)+((C(a)*R,S(a)*R,0) if ax=='z' else (C(a)*R,0,S(a)*R)) for a in np.arange(n)*360/n],r,col,close=True,**k)
     def spike(s,p,d,l,r,col,n=4,**k): p=np.array(p,float); d=np.array(d,float); d/=np.linalg.norm(d); return s.rod(p,p+d*l,r,col,.02,n,**k)
     def gem(s,p,d,l,r,col,n=5,**k):
+        """crystal: a calm matt body, only thin glints along the edges shine; stars (n=4) glow as a whole"""
         p=np.array(p,float); d=np.array(d,float); d/=np.linalg.norm(d); u=np.cross(d,(0,1,0) if abs(d[1])<.9 else (1,0,0)); u/=np.linalg.norm(u); v=np.cross(d,u)
-        return s.hull([p+d*l]+[p+d*l*f+(u*C(360*i/n)+v*S(360*i/n))*r*q for f,q in((0,.7),(.6,1)) for i in range(n)],col,neon=True,**k)
+        R=lambda f,q:[p+d*l*f+(u*C(360*i/n)+v*S(360*i/n))*r*q for i in range(n)]; tip=p+d*l; lo,hi=R(0,.7),R(.6,1)
+        if n==4: return s.hull([tip]+lo+hi,col,neon=True,**k)
+        c=hexc(col); g=c@np.array((.3,.59,.11)); c=(c*.72+g*.28)*.86; H=lambda q:'#%02x%02x%02x'%tuple(int(255*min(max(x,0),1)) for x in q); s.hull([tip]+lo+hi,H(c),neon=False,var=.13,**k)
+        w=H(hexc(col)*.45+.55)
+        for i in range(0,n,2):
+            j=(i+1)%n; o=((u*C(360*(i+.5)/n)+v*S(360*(i+.5)/n)))*.05
+            f=lambda a,b,y,x:(a[i]*(1-x)+a[j]*x)*(1-y)+(b[i]*(1-x)+b[j]*x)*y+o
+            s.quad([f(lo,hi,.18,.12),f(lo,hi,.18,.2),f(lo,hi,.94,.26),f(lo,hi,.94,.12)],w,o)                                # long glint on the side
+            T=[tip]*n; s.quad([f(hi,T,.06,.12),f(hi,T,.06,.27),f(hi,T,.8,.3),f(hi,T,.8,.12)],w,o+d*.05)                       # and on the point
+        return s
+    def quad(s,q,col,up):
+        for t in ((q[0],q[1],q[2]),(q[0],q[2],q[3])):
+            t=np.array(t,float); t=t if np.cross(t[1]-t[0],t[2]-t[0])@np.array(up)>0 else t[::-1]; s.tri('Neon',t,hexc(col))
     def sheet(s,quads,col,neon=False,up=(0,-1,0)):
         """flat decals (signs, screens): corner lists, both triangles face `up`"""
         for q in quads:
@@ -158,8 +171,14 @@ def wheel():
     m=M(.35); m.box((0,1.5,1),(14,8,2),ST,bev=.4); [m.rod((x,2.4,1),(0,2.4,12),.8,W_) for x in(-5,5)]; K=('#d63b2f','#2f7bd6','#ffb414','#2fae4e','#c02bff','#e9e2d2','#ff6a14','#1bb8a8')
     [m.hull([(0,y,12)]+[(C(a+d)*8,y,12+S(a+d)*8) for d in(0,22.5,45)]+[(0,y+1.4,12)]+[(C(a+d)*8,y+1.4,12+S(a+d)*8) for d in(0,22.5,45)],K[i],ink=.2) if 0 else m.hull([p for y in(0,1.4) for p in [(0,y,12)]+[(C(i*45+d)*8,y,12+S(i*45+d)*8) for d in(0,22.5,45)]],K[i],ink=.2) for i,(a,y) in enumerate(((0,0),)*8)]
     m.ring((0,.7,12),8.4,.7,GO,16,'x').ball((0,-.4,12),1.5,GO,n=14); m.hull([(-1.2,-.6,22.4),(1.2,-.6,22.4),(0,-.6,19.2),(-1.2,.6,22.4),(1.2,.6,22.4),(0,.6,19.2)],'#ff2a2a',neon=True); [m.ball((C(q)*8.4,-.2,12+S(q)*8.4),.42,'#ffe12e',n=10,neon=True,ink=.3) for q in range(0,360,30)]; [m.box((x*8.4,1.6,12),(1.2,1.2,24),W_,bev=.2) for x in(-1.35,1.35)]; return sign(m,(0,1,26),22,4.4)
-def chest(c='#8a2f12',g=GO,n='#ffe12e'):
-    m=M(.3); m.box((0,0,2.4),(9,6,4.8),c,bev=.3); m.hull([(x,C(a)*3.1,4.8+S(a)*2.8) for x in(-4.6,4.6) for a in range(0,181,30)],c); [m.box((x,0,2.4),(1,6.5,5),g,bev=.15).hull([(x+d,C(a)*3.4,4.9+S(a)*3.05) for d in(-.5,.5) for a in range(0,181,30)],g) for x in(-3.4,3.4)]; m.box((0,-3.2,4.8),(9.6,.6,.7),n,neon=True,ink=.15).box((0,-3.5,4.4),(2,.8,2.4),g,bev=.2); return m
+def chest(c='#8a2f12',g=GO,dk='#3c1408'):
+    """body with a heap of gold and a lid on a hinge at the back (0,3,4.8), see game/src/client/Chest.luau"""
+    w=Limbs(); m=w.add('Body',M(.3)); t=w.add('Lid',M(.3)); q=random.Random(5)
+    m.box((0,0,2.4),(9,6,4.8),c,bev=.3); [m.box((x,0,2.4),(1,6.5,5),g,bev=.15) for x in(-3.4,3.4)]; m.box((0,0,.45),(9.4,6.4,.9),g,bev=.15).box((0,0,4.78),(8,5,.12),dk,ink=0)
+    m.ball((0,0,4.5),2.3,'#ffc21a',(1.5,.88,.62),n=24); [m.cone((q.uniform(-2.7,2.7),q.uniform(-1.5,1.5),5.05+q.uniform(0,.45)),.72,.72,.24,('#ffd84a','#ffb81a')[i%2],9,(q.uniform(-50,50),q.uniform(-50,50),0)) for i in range(13)]
+    m.gem((-1.7,-.8,5.3),(-.3,-.2,1),1.5,.5,'#ff4fb0').gem((1.5,.3,5.4),(.3,.1,1),1.5,.5,'#3fd0ff')
+    t.hull([(x,C(a)*3.1,4.86+S(a)*2.8) for x in(-4.6,4.6) for a in range(0,181,30)],c); [t.hull([(x+d,C(a)*3.4,4.9+S(a)*3.05) for d in(-.5,.5) for a in range(0,181,30)],g) for x in(-3.4,3.4)]
+    t.box((0,-3.15,5.15),(9.3,.34,.6),g,bev=.1).box((0,-3.45,4.7),(2,.7,2.2),g,bev=.2).box((0,-3.84,4.65),(.42,.12,.9),dk,ink=0); return w
 def pedestal(st=GO,n='#c7ff2e',b=IR):
     """round stepped stage with claws; the egg spins above it at z=9.4"""
     m=M(.35); m.cone((0,0,0),11,10,1.6,b,8).cone((0,0,1.6),8.6,8,1.4,ST,8).cone((0,0,3),5,3.6,3.6,b,8).cone((0,0,6.6),4,6,1.6,st,8).cone((0,0,8.21),3.2,3.2,.25,n,8,neon=True,ink=0)
@@ -312,12 +331,12 @@ def cave(c=ST,c2='#454c5b',g='#4fe3ff'):
         for i,a in enumerate((0,30,62,90,118,150,180)): m.ball((C(a)*(w+4.5),y+q.uniform(-1.5,1.5),S(a)*(15+3)),q.uniform(6.6,7.8),(c,c2)[(i+k)%2],(1,1.05,1),k*7+i,18,.1)
     [m.ball((x,30,z),9,c2,(1.1,.8,1),i+50,18,.1) for i,(x,z) in enumerate(((-9,5),(9,5),(0,14),(0,4)))]; [m.ball((x*24,y,2),q.uniform(7,10),(c,c2)[i%2],(1,1,.9),i+70,18,.12) for i,(x,y) in enumerate(((-1,-16),(1,-16),(-1,8),(1,8),(-1,24),(1,24)))]
     [m.gem((x,y,z),(-x*.06,-.1,d),l,1.1,g) for x,y,z,d,l in((-12,-8,.5,1,5),(-12.4,-5,.5,.8,3.4),(12,4,.5,1,5.4),(12.6,8,.5,.7,3.6),(-10,18,.5,1,6),(4,-14,15.5,-1,4),(-5,2,15.5,-1,5),(3,14,15.5,-1,4.4))]; [m.spike((x,y,16),(0,0,-1),4.4,1.1,c2,5) for x,y in((-2,-20),(6,-4),(-7,10),(1,6))]; return m
-def fall(c='#2f9fe8',c2='#bfeaff',w=22,h=30):
-    """waterfall: faceted sheet with pale streaks and a foam roll. origin = water level, water comes from +Y"""
+def fall(c=('#2a8fdc','#3aa2ea','#4db3f0'),foam='#e6f7ff',w=22,h=30):
+    """waterfall: flat bright sheet and a foam roll; the running jets come from client/Water.luau. origin = water level, water comes from +Y"""
     m=M(.4); q=random.Random(3)
-    for i in range(7): x=-w/2+w/7*(i+.5); d=q.uniform(-.6,.6); m.hull([(x+a*w/14.2,y+d*(z<h),z) for a in(-1,1) for y,z in((-2,-2),(1.5,-2),(-1.2,h*.6),(.2,h),(3.5,h+.6),(3.5,h-1))],('#4db3f0','#2f9fe8','#6cc6f6')[i%3] if c=='#2f9fe8' else (c,'#ef6a12','#ff8a1e')[i%3],ink=0,var=.03,neon=c!='#2f9fe8'); m.hull([(x+a*.45*w/22+(i%2-.5)*1.2,y+d-.25,z) for a in(-1,1) for y,z in((-2.1,-1),(-1.8,-1),(-1.35,h*.6))]+[(x,.05+d*.3,h*.97)],c2,ink=0,neon=True)
-    [m.ball((x,-3.2+q.uniform(-1,1),.6),q.uniform(2,3.2),'#f2fbff',(1,1,.7),i+1,14,.08,ink=.25) for i,x in enumerate(np.linspace(-w/2,w/2,7))]; return m
-def lavafall(): return fall('#d63a0a','#ffb01e',18,30)
+    for i in range(7): x=-w/2+w/7*(i+.5); d=q.uniform(-.6,.6); m.hull([(x+a*w/14.2,y+d*(z<h),z) for a in(-1,1) for y,z in((-2,-2),(1.5,-2),(-1.2,h*.6),(.2,h),(3.5,h+.6),(3.5,h-1))],c[i%3],ink=0,neon=True)
+    [m.ball((x,-3.2+q.uniform(-1,1),.6),q.uniform(2,3.2),foam,(1,1,.7),i+1,14,.08,ink=0,neon=True) for i,x in enumerate(np.linspace(-w/2,w/2,7))]; return m
+def lavafall(): return fall(('#d63a0a','#ef6a12','#ff8a1e'),'#ffb01e')
 def bench():
     m=M(.25); [m.box((0,y,1.85),(8,.72,.4),W2,bev=.1,ink=.16) for y in(-.85,0,.85)]
     for x in(-3,3):
@@ -357,10 +376,10 @@ PROPS={'Player':player,'Pine':pine,'Oak':oak,'CubeTree':cube_tree,'Palm':palm,'R
 'MountA':lambda:mountain(seed=1),'MountB':lambda:mountain(seed=2),'MountSand':lambda:mountain('#b08a48','#8c6a34','#f0dfae',3),'MountNeon':lambda:mountain('#3d3470','#2a2450','#c98bff',5),'MountLava':volcano,
 'CrystalBlue':crystal,'CrystalPink':lambda:crystal('#ff4fc4'),'CrystalOrange':lambda:crystal('#ff6a14'),'Mushroom':mushroom,'Bush':bush,'FlowerPink':flower,'FlowerYellow':lambda:flower('#ffb414'),'FlowerBlue':lambda:flower('#3f8cff'),'Lily':lily,'Cloud':cloud,'Sun':sun,
 'Bridge':bridge,'RopeBridge':ropebridge,'Stairs':stairs,'Lamp':lamp,'LampBlue':lambda:lamp('#4fe3ff'),'Fountain':fountain,'Shop':shop,'EggShop':lambda:shop('#6a2bc8','#f1e9d8','fuse','#5b4a86','#1f5f6b','#2a7c86','#7dffb0'),'UpgradeShop':lambda:shop('#1f7fd0','#f1e9d8','up','#6b4a3a','#7a2430','#97303c','#4fe3ff'),'Altar':altar,'Portal':portal,'Board':board,'Wheel':wheel,
-'Chest':chest,'ChestSecret':lambda:chest('#3a1f6e',GO,'#ff4fc4'),'EggMeadow':egg,'EggBeach':lambda:egg('#d99a2a','#b3202e','#4fe3ff'),'EggArcade':lambda:egg('#3a2a8a','#ff4fc4','#4fe3ff'),'EggLava':lambda:egg('#5a1418','#ffc21a','#ff6a14'),
+'Chest':chest,'ChestSecret':lambda:chest('#5a2fa8',GO,'#1c0d3a'),'EggMeadow':egg,'EggBeach':lambda:egg('#d99a2a','#b3202e','#4fe3ff'),'EggArcade':lambda:egg('#3a2a8a','#ff4fc4','#4fe3ff'),'EggLava':lambda:egg('#5a1418','#ffc21a','#ff6a14'),
 'PedestalMeadow':pedestal,'PedestalBeach':lambda:pedestal(GO,'#4fe3ff','#7a4a22'),'PedestalArcade':lambda:pedestal('#c02bff','#4fe3ff','#2b2458'),'PedestalLava':lambda:pedestal(GO,'#ff6a14','#2a1a1c'),'StandMeadow':stand,'StandBeach':lambda:stand(GO,'#4fe3ff','#7a4a22'),'StandArcade':lambda:stand('#c02bff','#4fe3ff','#2b2458'),'StandLava':lambda:stand(GO,'#ff6a14','#2a1a1c'),'Bench':bench,'Planter':planter,'Banner':banner,'BannerBlue':lambda:banner('#1f56c8','#12337e'),'StallGreen':cart,'StallRed':lambda:cart('#c22431'),'Cave':cave,'CaveSand':lambda:cave('#a8854a','#8c6a34','#ffd23a'),'CaveNeon':lambda:cave('#3d3470','#2a2450','#ff4fc4'),'CaveLava':lambda:cave('#4a2a2c','#2a1a1c','#ff6a14'),'Pen':pen,'Trampoline':trampoline,'JumpPad':jump,'Cannon':cannon,'Boat':boat,'Dock':dock,'Lighthouse':lighthouse,'Windmill':windmill,'WaterWheel':waterwheel,'ObbyPad':obby,'ObbyPadBlue':lambda:obby('#4fe3ff'),'Hoop':hoop,'Treadmill':treadmill,
 'GateMeadow':lambda:gate('#c7ff2e'),'GateBeach':lambda:gate('#ffd23a','#7a4a22'),'GateArcade':lambda:gate('#ff4fc4','#2b2458'),'GateLava':lambda:gate('#ff6a14','#2a1a1c'),'Coins':coins,'Crate':crate,'PiggyBank':pig,'GuideArrow':guide,'GuideMark':mark,'GuideRing':target,
-'Fusilli':fusilli,'Fork':fork,'Umbrella':umbrella,'SandCastle':castle,'ArcadeA':arcade,'ArcadeB':lambda:arcade('#1f56c8','#39ff88'),'Joystick':joystick,'NeonTower':tower,'Pot':pot,'Oven':oven,'DeadTree':deadtree,'Waterfall':fall,'LavaFall':lavafall}
+'Fusilli':fusilli,'Fork':fork,'Umbrella':umbrella,'SandCastle':castle,'ArcadeA':arcade,'ArcadeB':lambda:arcade('#1f56c8','#39ff88'),'Joystick':joystick,'NeonTower':tower,'Pot':pot,'Oven':oven,'DeadTree':deadtree,'Waterfall':fall,'LavaFall':lavafall,'VoidFall':lambda:fall(('#4a2ce0','#6a3cff','#8450ff'),'#a8f4ff'),'GoldFall':lambda:fall(('#ffc85a','#ffd67e','#ffe2a0'),'#fffaf0')}
 # words on boards: prop -> [(text, x, y, z, font size, colour, max width)]; sizes are measured so that nothing touches the frame
 def tw(t):
     """width of the words for font size 1"""

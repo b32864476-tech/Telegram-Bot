@@ -29,7 +29,7 @@ function W.petCard(ctx: any, p: any, click: (() -> ())?, props: any?): any
 		new("Frame", { BackgroundColor3 = T.Green, Size = px(26, 26), Position = UDim2.new(1, -30, 0, 4), ZIndex = 4, Parent = c }, { Kit.corner(8), Kit.stroke(3), new("Frame", { BackgroundColor3 = T.Text, Size = px(12, 12), Position = px(7, 7), ZIndex = 5 }, { Kit.corner(4) }) })
 	end
 	if p.lock then icon("Lock", { Size = px(26, 26), Position = px(4, if p.tier > 1 then 22 else 4), ZIndex = 4, Parent = c }) end
-	if click and Kit.press then Kit.press(c); c.Activated:Connect(click) end
+	if click and Kit.press then Kit.press(c); Kit.click(c, click) end
 	return c
 end
 
@@ -306,7 +306,7 @@ function W.Settings(ctx)
 			button("-", T.Orange, { Size = px(48, 44), Position = UDim2.new(1, -352, 0, 8), TextSize = 28, Parent = r }, function() set(n - 1) end)
 			for q = 1, 10 do
 				local step = new("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = if q <= n then T.Green else T.Ink, Size = px(16, 34), Position = UDim2.new(1, -294 + (q - 1) * 21, 0, 13), Parent = r }, { new("UICorner", { CornerRadius = UDim.new(0, 5) }), Kit.stroke(2) })
-				if Kit.press then step.Activated:Connect(function() set(q) end) end
+				if Kit.press then Kit.click(step, function() set(q) end) end
 			end
 			button("+", T.Green, { Size = px(48, 44), Position = UDim2.new(1, -60, 0, 8), TextSize = 28, Parent = r }, function() set(n + 1) end)
 			continue

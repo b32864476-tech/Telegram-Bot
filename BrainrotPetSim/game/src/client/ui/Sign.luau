@@ -86,4 +86,20 @@ function M.pet(at: Instance, name: string, rarity: string, boost: string): Billb
 	g.Parent = at
 	return g
 end
+-- over the head of a pet that follows a player: name and boost without a plate, both in the colour of the boost
+function M.tag(on: BasePart, up: number, name: string, boost: string, color: Color3, far: number): BillboardGui
+	local g, b = board(on, 460, 124, 44)
+	g.MaxDistance, g.StudsOffsetWorldSpace = far, Vector3.new(0, up, 0)
+	;(g :: any).DistanceLowerLimit = 26
+	g.Name = "PetTag"
+	local edge = Kit.shade(color, 0.3)
+	for i, q in { { name, 6, 58, color:Lerp(WHITE, 0.5) }, { boost, 66, 50, color:Lerp(WHITE, 0.08) } } :: { any } do
+		local t = M.text(b, 14, q[2], 432, q[3], q[1], q[4])
+		local s = t:FindFirstChildOfClass("UIStroke") :: UIStroke
+		s.Color = edge
+		t.Name = if i == 1 then "Name" else "Boost"
+	end
+	g.Parent = on
+	return g
+end
 return M

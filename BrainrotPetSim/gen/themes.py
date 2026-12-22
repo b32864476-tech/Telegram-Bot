@@ -42,6 +42,7 @@ T={2:((-1,1),mp(('Alien','AlienB','Meteor','Alien','AlienB','Alien','Dish'),('Ro
  5:((1,1),mp(('GoldTree','PinkTree','CloudRock','GoldTree','PinkTree'),('CloudRock',),('FlowerWhite','FlowerPink','FlowerYellow'),('CrystalGold','CrystalPink','CrystalBlue'),('MountHeaven',),B('Column','Arch','BigHarp','Cherub','Column','CloudRock','Column','Cherub','PinkTree','Fountain','Column')),[pal('#fff0d0','#fff8e4','#e0b870','#ffd98a'),pal('#d8f0ff','#e8f8ff','#90bcdc','#ffe6a8'),pal('#ffdcf2','#ffe9f8','#d898c0','#fff4e0'),pal('#fff8e0','#ffffff','#e6c25a','#ffe08a')],pal('#fff4dc','#ffffff','#e0b870','#f4d79c'),'cloud',('#dceeff','#eaf5ff','#f6fbff','#ffffff','#7dd8ff','#ffffff'))}
 WAT=('#1484d8','#2aa4ea','#63c8f5','#e8f8ff','#1f9be6','#a9e4fb')
 import style; style.install(P_)
+import trees; trees.install(P_)
 def arenas(J):
     """the old pens became arenas: the same places, one model for every world"""
     n=J['id']; k='Arena%d'%n

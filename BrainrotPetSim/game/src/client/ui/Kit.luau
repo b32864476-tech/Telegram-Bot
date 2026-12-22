@@ -183,10 +183,46 @@ function Kit.button(text: string, color: Color3, props: Props?, click: (() -> ()
 	end
 	if click and Kit.press then
 		Kit.press(b)
-		b.Activated:Connect(click)
+		Kit.click(b, click)
 	end
 	return b
 end
+
+-- One tap is always enough. A finger that slips a little, or a button that shrinks under it, makes the engine drop "Activated";
+-- then the tap counts anyway if it ended on (or right beside) the place where the button stood when it was pressed.
+Kit.down = false -- a finger or the mouse is held: nothing may be rebuilt under it
+Kit.later = nil :: (() -> ())?
+local UIS = game:GetService("UserInputService")
+local held: { b: GuiButton, at: Vector2, size: Vector2, f: () -> () }? = nil
+local function pointer(i: InputObject): boolean return i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch end
+UIS.InputBegan:Connect(function(i) if pointer(i) then Kit.down = true end end)
+UIS.InputEnded:Connect(function(i)
+	if not pointer(i) then return end
+	Kit.down = false
+	local h = held
+	held = nil
+	task.defer(function() -- first the engine may report the click itself
+		if h then
+			local p, near = Vector2.new(i.Position.X, i.Position.Y), 14
+			if h.b.Parent and p.X > h.at.X - near and p.Y > h.at.Y - near and p.X < h.at.X + h.size.X + near and p.Y < h.at.Y + h.size.Y + near then h.f() end
+		end
+		local f = Kit.later
+		Kit.later = nil
+		if f and not Kit.down then f() end
+	end)
+end)
+function Kit.click(b: GuiButton, f: () -> ())
+	local last = 0
+	local function go()
+		if os.clock() - last < 0.12 then return end -- one tap, one action
+		last = os.clock()
+		f()
+	end
+	b.MouseButton1Down:Connect(function() held = { b = b, at = b.AbsolutePosition, size = b.AbsoluteSize, f = go } end)
+	b.Activated:Connect(go)
+end
+-- runs now, or after the finger is lifted
+function Kit.calm(f: () -> ()) if Kit.down then Kit.later = f else f() end end
 
 function Kit.list(gap: number, horizontal: boolean?, align: any?): any
 	return new("UIListLayout", { Padding = UDim.new(0, gap), SortOrder = Enum.SortOrder.LayoutOrder, FillDirection = if horizontal then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical, HorizontalAlignment = align or (if horizontal then Enum.HorizontalAlignment.Left else Enum.HorizontalAlignment.Center), VerticalAlignment = if horizontal then Enum.VerticalAlignment.Center else Enum.VerticalAlignment.Top })
