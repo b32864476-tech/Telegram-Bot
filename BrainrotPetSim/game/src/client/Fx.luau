@@ -247,20 +247,35 @@ end
 local C = Color3.fromRGB
 -- measured on screenshots of the real Studio: the sun, the ambient light and the sky add up there, more than this burns out white floors
 Fx.Sky = {
-	{ amb = C(112, 118, 132), out = C(122, 128, 142), top = C(255, 246, 224), fog = C(168, 210, 255), fogs = C(214, 235, 255), density = 0.27, clock = 14.2, bright = 2, tint = C(255, 253, 248), sat = -0.06 },
-	{ amb = C(112, 106, 146), out = C(120, 114, 154), top = C(214, 206, 255), fog = C(38, 24, 78), fogs = C(96, 60, 170), density = 0.25, clock = 0, bright = 1.8, tint = C(240, 237, 255), sat = -0.03 },
-	{ amb = C(108, 118, 132), out = C(116, 126, 142), top = C(232, 246, 255), fog = C(196, 224, 246), fogs = C(238, 248, 255), density = 0.31, clock = 10.5, bright = 1.7, tint = C(244, 251, 255), sat = -0.05 },
-	{ amb = C(134, 98, 90), out = C(140, 100, 90), top = C(255, 176, 128), fog = C(74, 18, 12), fogs = C(214, 72, 26), density = 0.32, clock = 17.6, bright = 1.8, tint = C(255, 238, 228), sat = -0.05 },
-	{ amb = C(118, 112, 114), out = C(128, 120, 120), top = C(255, 240, 206), fog = C(255, 226, 206), fogs = C(255, 246, 230), density = 0.27, clock = 9.2, bright = 1.85, tint = C(255, 250, 244), sat = -0.05 },
+	{ amb = C(112, 118, 132), out = C(122, 128, 142), top = C(255, 246, 224), fog = C(168, 210, 255), fogs = C(214, 235, 255), density = 0.27, clock = 14.2, bright = 2, tint = C(255, 253, 248), sat = -0.06, rays = 0.09, cover = 0.52, dens = 0.62, cloud = C(255, 255, 255), star = 0 },
+	{ amb = C(112, 106, 146), out = C(120, 114, 154), top = C(214, 206, 255), fog = C(38, 24, 78), fogs = C(96, 60, 170), density = 0.25, clock = 0, bright = 1.8, tint = C(240, 237, 255), sat = -0.03, rays = 0, cover = 0.42, dens = 0.35, cloud = C(150, 110, 230), star = 5000 },
+	{ amb = C(108, 118, 132), out = C(116, 126, 142), top = C(232, 246, 255), fog = C(196, 224, 246), fogs = C(238, 248, 255), density = 0.31, clock = 10.5, bright = 1.7, tint = C(244, 251, 255), sat = -0.05, rays = 0.06, cover = 0.7, dens = 0.75, cloud = C(240, 248, 255), star = 0 },
+	{ amb = C(134, 98, 90), out = C(140, 100, 90), top = C(255, 176, 128), fog = C(74, 18, 12), fogs = C(214, 72, 26), density = 0.32, clock = 17.6, bright = 1.8, tint = C(255, 238, 228), sat = -0.05, rays = 0.1, cover = 0.78, dens = 0.85, cloud = C(120, 44, 34), star = 600 },
+	{ amb = C(118, 112, 114), out = C(128, 120, 120), top = C(255, 240, 206), fog = C(255, 226, 206), fogs = C(255, 246, 230), density = 0.27, clock = 9.2, bright = 1.85, tint = C(255, 250, 244), sat = -0.05, rays = 0.12, cover = 0.6, dens = 0.5, cloud = C(255, 244, 226), star = 0 },
 } :: { any }
 function Fx.mood(w: number, t: number)
 	local m = Fx.Sky[w]
 	local q = Config.WorldLight
 	local cc, at, bloom = get("ColorCorrectionEffect"), get("Atmosphere"), get("BloomEffect")
-	bloom.Intensity, bloom.Size, bloom.Threshold = 0.12, 14, 2.4
+	bloom.Intensity, bloom.Size, bloom.Threshold = 0.22, 20, 2.1
+	-- sun rays, clouds, stars, a soft blur far away; all this is off in "Low Graphics"
+	local rays, dof, sky = get("SunRaysEffect"), Lighting:FindFirstChild("Depth") :: any, get("Sky")
+	if not dof then
+		dof = Instance.new("DepthOfFieldEffect")
+		dof.Name, dof.NearIntensity, dof.FarIntensity, dof.FocusDistance, dof.InFocusRadius, dof.Parent = "Depth", 0, 0.16, 60, 300, Lighting
+	end
+	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds") :: any
+	if not clouds then
+		clouds = Instance.new("Clouds")
+		clouds.Parent = workspace.Terrain
+	end
+	rays.Intensity, rays.Spread, rays.Enabled = m.rays, 0.7, not Fx.low and m.rays > 0
+	dof.Enabled, clouds.Enabled = not Fx.low, not Fx.low
+	clouds.Cover, clouds.Density, clouds.Color = m.cover, m.dens, m.cloud
+	sky.StarCount, sky.SunAngularSize, sky.MoonAngularSize, sky.CelestialBodiesShown = m.star, 16, 14, true
 	local function k(c: Color3): Color3 return Color3.new(math.min(c.R * q, 1), math.min(c.G * q, 1), math.min(c.B * q, 1)) end
-	Fx.tween(Lighting, t, { Ambient = k(m.amb), OutdoorAmbient = k(m.out), ColorShift_Top = Color3.new(m.top.R * 0.1, m.top.G * 0.1, m.top.B * 0.1), Brightness = m.bright * q, ClockTime = m.clock }, Enum.EasingStyle.Sine)
+	Fx.tween(Lighting, t, { Ambient = k(m.amb:Lerp(Color3.new(), 0.14)), OutdoorAmbient = k(m.out:Lerp(Color3.new(), 0.12)), ColorShift_Top = Color3.new(m.top.R * 0.1, m.top.G * 0.1, m.top.B * 0.1), Brightness = m.bright * q, ClockTime = m.clock }, Enum.EasingStyle.Sine)
 	Fx.tween(at, t, { Density = m.density, Color = m.fog, Decay = m.fogs, Haze = 1.5, Glare = 0 }, Enum.EasingStyle.Sine)
-	Fx.tween(cc, t, { TintColor = m.tint, Saturation = m.sat, Contrast = 0.04, Brightness = 0 }, Enum.EasingStyle.Sine)
+	Fx.tween(cc, t, { TintColor = m.tint, Saturation = m.sat, Contrast = 0.07, Brightness = 0 }, Enum.EasingStyle.Sine)
 end
 return Fx

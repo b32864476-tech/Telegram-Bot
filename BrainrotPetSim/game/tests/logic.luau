@@ -31,6 +31,7 @@ end
 ok("unknown", not (Core.act(env(), s, "Nope")))
 s = L.new(now)
 toy = {}
+s.coins = 99
 ok("no money", not (act("Hatch", "W1E1", 1)))
 s.coins = 1000
 local good, _, out = act("Hatch", "W1E1", 1)

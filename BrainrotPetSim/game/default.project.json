@@ -14,7 +14,7 @@
     },
     "Players": { "$properties": { "CharacterAutoLoads": false } },
     "Workspace": { "$properties": { "FallenPartsDestroyHeight": -4000, "StreamingEnabled": false, "Gravity": 196.2 } },
-    "Lighting": { "$properties": { "Technology": "ShadowMap", "GlobalShadows": true, "Ambient": [0.44, 0.46, 0.52], "OutdoorAmbient": [0.48, 0.5, 0.56], "EnvironmentDiffuseScale": 0.25, "EnvironmentSpecularScale": 0.2 } },
+    "Lighting": { "$properties": { "Technology": "Future", "ShadowSoftness": 0.22, "GlobalShadows": true, "Ambient": [0.38, 0.4, 0.46], "OutdoorAmbient": [0.42, 0.44, 0.5], "EnvironmentDiffuseScale": 0.4, "EnvironmentSpecularScale": 0.45 } },
     "SoundService": { "$properties": { "RespectFilteringEnabled": true } }
   }
 }

@@ -87,6 +87,15 @@ local function breathe(n: number)
 	if step > 60 then step = 0; task.wait() end
 end
 
+-- things that really shine: { colour, brightness, distance, height of the light, z }
+local C3 = Color3.fromRGB
+local GLOW = {
+	Lamp = { C3(255, 206, 110), 1.6, 30, 12 }, LampBlue = { C3(110, 220, 255), 1.6, 30, 12 }, Portal = { C3(90, 220, 255), 2, 34, 10, 3 }, Shop = { C3(255, 210, 130), 1.6, 26, 11, 12 }, EggShop = { C3(255, 210, 130), 1.6, 26, 11, 12 }, UpgradeShop = { C3(255, 210, 130), 1.6, 26, 11, 12 },
+	Altar = { C3(220, 110, 255), 1.8, 30, 11 }, Oven = { C3(255, 130, 40), 2, 36, 8, 10 }, FireTree = { C3(255, 120, 40), 1.3, 24, 9 }, NeonTower = { C3(200, 110, 255), 1.5, 34, 14 }, Crater = { C3(150, 255, 80), 1.3, 24, 3 },
+	Arena1 = { C3(230, 255, 150), 1.3, 46, 13 }, Arena2 = { C3(120, 220, 255), 1.6, 50, 13 }, Arena3 = { C3(170, 250, 255), 1.2, 46, 13 }, Arena4 = { C3(255, 150, 60), 1.7, 50, 13 }, Arena5 = { C3(255, 230, 130), 1.2, 46, 13 },
+} :: { [string]: { any } }
+W.lights = {} :: { { l: PointLight, at: Vector3 } }
+
 -- signs come from the model; gates and boards get live texts instead of the painted ones
 local BACK = { Wheel = true, Portal = true, Board = true, Altar = true }
 local function sign(kind: string, cf: CFrame, sc: Vector3, only: number?): (any, any)
@@ -135,6 +144,8 @@ function W.clear()
 	if W.folder then W.folder:Destroy() end
 	W.folder = nil
 	workspace.Terrain:Clear()
+	for _, x in W.lights do if x.l.Parent then x.l.Parent:Destroy() end end
+	W.lights = {}
 	W.breaks, W.toys, W.sway, W.move, W.gates, W.boards, W.fences = {}, {}, {}, {}, {}, {}, {}
 end
 -- yields while it builds; done near the spawn first. progress goes 0..1
@@ -283,6 +294,16 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 					end
 					breathe(#list)
 				end
+			end
+			local glow = GLOW[kind]
+			if glow then
+				local a = Instance.new("Attachment")
+				a.WorldPosition = (cf * CFrame.new(Vector3.new(0, glow[4], glow[5] or 0) * sc)).Position
+				a.Parent = workspace.Terrain
+				local l = Instance.new("PointLight")
+				l.Color, l.Brightness, l.Range, l.Shadows, l.Enabled = glow[1], glow[2] * (if data.id == 2 or data.id == 4 then 1.25 else 0.7), math.min(glow[3] * sc.X, 60), false, false
+				l.Parent = a
+				table.insert(W.lights, { l = l, at = a.WorldPosition })
 			end
 			if LEAN[kind] then
 				local off = {}
@@ -434,8 +455,14 @@ end
 
 -- wind, only around the player
 local parts, frames = {}, {}
+local lampTime = 0
 function W.wind(t: number, at: Vector3)
 	stepFences(t)
+	-- only the lamps around the player burn
+	lampTime += 1
+	if lampTime % 20 == 0 then
+		for _, x in W.lights do x.l.Enabled = not Fx.low and (x.at - at).Magnitude < 190 end
+	end
 	table.clear(parts)
 	table.clear(frames)
 	local far = if Fx.low then 60 else 170

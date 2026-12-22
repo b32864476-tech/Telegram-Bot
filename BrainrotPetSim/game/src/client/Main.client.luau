@@ -615,7 +615,7 @@ function On.State(st: any, t: number, session: number)
 	s = st
 	shift, joined = t - os.time(), os.clock() - session
 	Fx.sfx, Fx.music, Fx.volume, Pets.others = s.settings.sfx, s.settings.music, s.settings.musicVol, s.settings.others
-	if Fx.low ~= s.settings.fast then Fx.low = s.settings.fast; game:GetService("Lighting").GlobalShadows = not Fx.low end
+	if Fx.low ~= s.settings.fast then Fx.low = s.settings.fast; game:GetService("Lighting").GlobalShadows = not Fx.low; Fx.mood(World.id > 0 and World.id or 1, 0.2) end
 	Fx.refreshMusic()
 	if first then shown.coins, shown.gems = s.coins, s.gems end
 	if hud then
