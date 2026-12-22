@@ -12,7 +12,7 @@ M.broken = nil :: string? -- reason why real meshes are not available
 M.built = 0
 
 -- one square stud with a soft shade, drawn once
-M.Yaw, M.Tilt = { Pets = math.rad(32), Eggs = 0.3, Icons = math.pi - 0.3 } :: { [string]: number }, 0.15
+M.Yaw, M.Tilt = { Pets = math.rad(32), Eggs = 0.3 } :: { [string]: number }, 0.15
 local stud: any = nil
 local function studImage(): any
 	if stud ~= nil then return stud end
@@ -67,7 +67,7 @@ local function dress(p: BasePart, neon: boolean)
 	p.CastShadow = not neon
 	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 end
--- folder: Pets, Props, Icons, Ground, Eggs
+-- folder: Pets, Props, Ground, Eggs
 function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): Model?
 	local key = folder .. "/" .. name
 	if cache[key] then return cache[key] end
@@ -97,7 +97,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 	local yaw = M.Yaw[folder]
 	local a, b = Vector3.one * 1e6, Vector3.one * -1e6
 	for _, g in groups do
-		local shape = Pack.shape(g.layers, if folder == "Pets" or folder == "Icons" or folder == "Eggs" then Pack.STUD elseif folder == "Ground" then 4 else 2)
+		local shape = Pack.shape(g.layers, if folder == "Pets" or folder == "Eggs" then Pack.STUD elseif folder == "Ground" then 4 else 2)
 		lo, hi = lo:Min(shape.center - shape.size / 2), hi:Max(shape.center + shape.size / 2)
 		if yaw then
 			local turn, tilt = CFrame.Angles(0, yaw, 0), CFrame.Angles(-M.Tilt, 0, 0)

@@ -250,7 +250,7 @@ function Methods.CreateEditableImage(_, o) assert(kindOf(o.Size) == "Vector2"); 
 function Methods.BatchAdd(_, a, list, alpha) assert(kindOf(a) == "EnumItem" and a.EnumType == "MeshAttribute"); assert(#list > 0, "empty batch"); local out = table.create(#list); for i = 1, #list do out[i] = i end return out end
 function Methods.AddColor(_, c, a) assert(kindOf(c) == "Color3" and type(a) == "number"); return 1 end
 function Methods.BatchSetFaceAttributes(_, f, ids) assert(#f == #ids, "faces " .. #f .. " ids " .. #ids); for _, t in ids do assert(t[1] and t[2] and t[3], "missing id") end end
-function Methods.WritePixelsBuffer() end
+function Methods.WritePixelsBuffer(_, at, size, b) assert(buffer.len(b) >= size.X * size.Y * 4, "pixels do not fill the picture"); end
 function Methods.CreateDataModelContentAsync(_, c) assert(kindOf(c) == "Content"); return Enum.CreateContentResult.Success, c end
 function Methods.CreateMeshPartAsync(_, c, o) assert(kindOf(c) == "Content"); for k, v in o do assert(k == "CollisionFidelity" or k == "RenderFidelity" or k == "FluidFidelity"); assert(kindOf(v) == "EnumItem" and v.EnumType == k) end return new("MeshPart", true) end
 -- data stores

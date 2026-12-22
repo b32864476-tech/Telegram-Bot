@@ -1,6 +1,7 @@
 --!strict
 -- All numbers of the game that are not worlds/pets (those are in Data.json).
 return {
+	IconSheet = "", -- "rbxassetid://..." of out/icons_atlas.png if you upload it; empty = the game draws the icons itself
 	StartSlots = 3, StartStorage = 60, StorageStep = 20,
 	ClickDamage = 2, HitTime = 0.5, HitRange = 60, HatchTime = 4.2, HatchRange = 30,
 	CritMult = 3, EventEvery = 480, EventTime = 60, EventMult = 2,

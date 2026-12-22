@@ -16,7 +16,7 @@ local function follow(c: Model)
 end
 me.CharacterAdded:Connect(follow)
 if me.Character then task.spawn(follow, me.Character) end
-local Kit = require(C.ui.Kit)
+local Kit, Art = require(C.ui.Kit), require(C.Art)
 local Net = RS:WaitForChild("Net")
 local Act, Push, Target = Net:WaitForChild("Act") :: RemoteFunction, Net:WaitForChild("Push") :: RemoteEvent, Net:WaitForChild("Target") :: RemoteEvent
 local px = UDim2.fromOffset
@@ -51,14 +51,15 @@ for _, d in loadBar:GetDescendants() do if d:IsA("GuiObject") then d.ZIndex = 62
 pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false); StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false); StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) end)
 
 -- ---------- icons, buttons ----------
-Kit.drawIcon = function(v: any, name: string)
+task.spawn(Art.load)
+Kit.drawIcon = Art.draw
+Kit.drawPet = function(v: any, name: string)
 	task.spawn(function()
-		local pet, egg = string.match(name, "^pet_(.+)$"), string.match(name, "^egg_(.+)$")
-		local m = Mesh.get(if pet then "Pets" elseif egg then "Eggs" else "Icons", pet or egg or name)
+		local folder = if string.sub(name, 1, 4) == "pet_" then "Pets" else "Eggs"
+		local m = Mesh.get(folder, string.sub(name, 5))
 		if not m or not v.Parent then return end
 		local cam = Instance.new("Camera")
 		cam.FieldOfView = 14
-		local folder = if pet then "Pets" elseif egg then "Eggs" else "Icons"
 		local body = Mesh.place(m, CFrame.Angles(0, Mesh.Yaw[folder], 0), Vector3.one, v)
 		-- every picture fills its square the same way
 		local mid = m.view or m.center

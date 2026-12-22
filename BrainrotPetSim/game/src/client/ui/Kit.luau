@@ -3,8 +3,9 @@
 local T = require(script.Parent.Parent.Parent.Shared.Theme)
 local Kit = {}
 Kit.T = T
--- set by the client: how to draw a 3D icon and how to play sounds/animations (nil in the preview)
-Kit.drawIcon = nil :: ((ViewportFrame, string) -> ())?
+-- set by the client: how to draw a flat icon, a pet or egg picture, and how to play sounds/animations (nil in the preview)
+Kit.drawIcon = nil :: ((ImageLabel) -> ())?
+Kit.drawPet = nil :: ((ViewportFrame, string) -> ())?
 Kit.press = nil :: ((GuiButton) -> ())?
 Kit.pop = nil :: ((GuiObject) -> ())?
 
@@ -67,13 +68,19 @@ end
 
 -- 3D picture: coin, gem, potion, egg_W1E1, pet_<Id> ...
 function Kit.icon(name: string, props: Props?): any
-	local v = new("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Ambient = Color3.fromRGB(176, 180, 196), LightColor = Color3.fromRGB(150, 146, 138), LightDirection = Vector3.new(0.7, -1.5, 1.2) })
+	-- pets and eggs are shown as models, everything else is a flat picture
+	local model = string.sub(name, 1, 4) == "pet_" or string.sub(name, 1, 4) == "egg_"
+	local v = if model
+		then new("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Ambient = Color3.fromRGB(176, 180, 196), LightColor = Color3.fromRGB(150, 146, 138), LightDirection = Vector3.new(0.7, -1.5, 1.2) })
+		else new("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Fit })
 	for k, x in props or {} do
 		v[k] = x
 	end
 	v:SetAttribute("Icon", name)
-	if Kit.drawIcon then
-		Kit.drawIcon(v, name)
+	if model and Kit.drawPet then
+		Kit.drawPet(v, name)
+	elseif not model and Kit.drawIcon then
+		Kit.drawIcon(v)
 	end
 	return v
 end
