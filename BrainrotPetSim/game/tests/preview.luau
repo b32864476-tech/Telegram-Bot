@@ -26,12 +26,14 @@ local function val(v)
 	if t == "UDim" then return { v.Scale, v.Offset } end
 	if t == "Vector2" then return { v.X, v.Y } end
 	if t == "Color3" then return { math.round(v.R * 255), math.round(v.G * 255), math.round(v.B * 255) } end
+	if t == "ColorSequence" then local r = {}; for i, k in v.Keypoints do r[i] = { k.Time, k.Value.R, k.Value.G, k.Value.B } end return r end
+	if t == "NumberSequence" or t == "Font" or t == "userdata" then return nil end
 	if t == "EnumItem" then return v.Name end
 	return v
 end
-local KEYS = { "Position", "Size", "AnchorPoint", "BackgroundColor3", "BackgroundTransparency", "ZIndex", "LayoutOrder", "Visible", "Rotation", "ClipsDescendants", "Text", "TextSize", "TextColor3", "TextXAlignment", "TextYAlignment", "TextWrapped", "AutomaticSize", "PlaceholderText", "CornerRadius", "Thickness", "Color", "ApplyStrokeMode", "Padding", "FillDirection", "HorizontalAlignment", "VerticalAlignment", "CellSize", "CellPadding", "PaddingLeft", "PaddingTop", "PaddingRight", "PaddingBottom", "ImageColor3" }
+local KEYS = { "Position", "Size", "AnchorPoint", "BackgroundColor3", "BackgroundTransparency", "ZIndex", "LayoutOrder", "Visible", "Rotation", "ImageTransparency", "ImageColor3", "ClipsDescendants", "Text", "TextSize", "TextColor3", "TextXAlignment", "TextYAlignment", "TextWrapped", "AutomaticSize", "PlaceholderText", "CornerRadius", "Thickness", "Transparency", "Color", "ApplyStrokeMode", "Padding", "FillDirection", "HorizontalAlignment", "VerticalAlignment", "CellSize", "CellPadding", "PaddingLeft", "PaddingTop", "PaddingRight", "PaddingBottom", "ImageColor3" }
 local function dump(o)
-	local r: any = { c = o.ClassName, n = o.Name, k = {}, icon = o:GetAttribute("Icon") }
+	local r: any = { c = o.ClassName, n = o.Name, k = {}, icon = o:GetAttribute("Icon"), studs = o:GetAttribute("Studs"), shadow = o:GetAttribute("Shadow") }
 	for _, k in KEYS do
 		local ok, v = pcall(function() return o[k] end)
 		if ok and v ~= nil then r[k] = val(v) end

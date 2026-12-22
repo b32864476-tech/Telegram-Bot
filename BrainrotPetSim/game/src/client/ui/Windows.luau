@@ -19,7 +19,7 @@ local function plural(n: number, s: string): string return n .. " " .. s .. (if 
 function W.petCard(ctx: any, p: any, click: (() -> ())?, props: any?): any
 	local d = L.pet(p.id)
 	local col = T.Rarity[d.rarity]
-	local c = block(if p.tier > 1 then tierColor(p.tier) else Kit.shade(col, 0.55), { Class = "TextButton", Text = "", AutoButtonColor = false, Radius = 14, Stroke = 3 })
+	local c = block(if p.tier > 1 then tierColor(p.tier) else Kit.shade(col, 0.55), { Class = "TextButton", Text = "", AutoButtonColor = false, Radius = 10, Stroke = 4 })
 	for k, v in props or {} do c[k] = v end
 	new("Frame", { BackgroundColor3 = col, Size = UDim2.new(1, 0, 0, 30), Position = UDim2.new(0, 0, 1, -30), Parent = c }, { Kit.corner(14) })
 	icon("pet_" .. p.id, { Size = UDim2.new(1, -16, 1, -34), Position = px(8, 3), ZIndex = 2, Parent = c })
@@ -48,7 +48,7 @@ function W.Inventory(ctx)
 		return if x == y then a.uid < b.uid else x > y
 	end)
 	local top = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, -290, 0, 44), Parent = w.body })
-	text(#L.team(s) .. "/" .. L.slots(s) .. " equipped", 21, { Size = UDim2.new(0, 160, 1, 0), TextXAlignment = LEFT, Position = px(6, 0), Parent = top })
+	text(#L.team(s) .. "/" .. L.slots(s) .. " equipped", 19, { Size = UDim2.new(0, 160, 1, 0), TextXAlignment = LEFT, Position = px(6, 0), Parent = top })
 	button("+", T.Yellow, { Size = px(42, 40), Position = px(166, 1), TextSize = 27, Parent = top }, function() ctx.open("Slots") end)
 	text(#s.pets .. "/" .. L.storage(s) .. " stored", 21, { Size = UDim2.new(0, 170, 1, 0), Position = px(228, 0), TextColor3 = T.Dim, TextXAlignment = LEFT, Parent = top })
 	button("Equip Best", T.Green, { Size = px(170, 42), Position = UDim2.new(1, -176, 0, 0), TextSize = 21, Parent = top }, function() ctx.act("Best") end)
@@ -104,11 +104,11 @@ function W.Shop(ctx)
 		Kit.grid(276, 372, 13).Parent = area
 		for i, p in Config.Products do
 			if (p.donate == true) == (tab == "Support") then
-				local c = block(if p.donate then Kit.shade(T.Pink, 0.5) else Kit.shade(T.Blue, 0.5), { LayoutOrder = i, Radius = 16, Parent = area })
+				local c = block(if p.donate then Kit.shade(T.Pink, 0.5) else Kit.shade(T.Blue, 0.5), { Studs = 30, LayoutOrder = i, Radius = 16, Parent = area })
 				icon(p.icon, { Size = px(172, 172), Position = px(52, 48), Parent = c })
 				if p.tag then block(T.Yellow, { Size = px(88, 34), Position = px(178, 10), Radius = 10, ZIndex = 4, Parent = c }, { text(p.tag, 20, { Size = sc(1, 1), ZIndex = 5 }) }) end
 				text(p.name, 30, { Position = px(0, 240), Parent = c })
-				text(if p.donate then "Thank you! Shown on the board" else "Added right away", 17, { Position = px(0, 274), TextColor3 = T.Dim, Parent = c })
+				text(if p.donate then "Shown on the board" else "Added right away", 17, { Position = px(0, 274), TextColor3 = T.Dim, Parent = c })
 				button(if p.id == 0 then "Soon" else "R$ " .. p.robux, if p.id == 0 then T.Grey else T.Green, { Size = UDim2.new(1, -24, 0, 56), Position = px(12, 304), TextSize = 26, Parent = c }, function() ctx.act("Product", p.key) end)
 			end
 		end
@@ -148,7 +148,7 @@ function W.Slots(ctx)
 	end
 	local own = s.passes.Slots3
 	local function card(x: number, title: string, sub: string, col: Color3): any
-		return block(Kit.shade(col, 0.5), { Size = px(306, 318), Position = px(x, 40), Radius = 18, Parent = w.body }, {
+		return block(Kit.shade(col, 0.5), { Studs = 30, Size = px(306, 318), Position = px(x, 40), Radius = 18, Parent = w.body }, {
 			icon("Paw", { Size = px(108, 108), Position = px(99, 24) }), text(title, 30, { Position = px(0, 146) }), text(sub, 19, { Position = px(0, 184), TextColor3 = T.Dim }),
 		})
 	end
@@ -198,7 +198,7 @@ function W.Index(ctx)
 		if has then got += 1 end
 		if d.world == wid then
 			local col = T.Rarity[d.rarity]
-			local c = block(if has then Kit.shade(col, 0.5) else T.Panel2, { LayoutOrder = i, Radius = 14, Parent = area })
+			local c = block(if has then Kit.shade(col, 0.5) else T.Panel2, { Studs = 30, LayoutOrder = i, Radius = 14, Parent = area })
 			if has then
 				icon("pet_" .. d.id, { Size = px(104, 104), Position = px(30, 1), Parent = c })
 				text(d.name, Kit.fit(d.name, 16, 154), { Position = px(3, 104), Size = UDim2.new(1, -6, 0, 20), Parent = c })
@@ -228,7 +228,7 @@ function W.Rebirth(ctx)
 	local cost = L.rebirthCost(s.rebirths)
 	local w = Kit.window("REBIRTH", "Rebirth", T.Pink, 640, 500)
 	local function side(x: number, title: string, n: number, col: Color3)
-		block(Kit.shade(col, 0.5), { Size = px(236, 180), Position = px(x, 4), Radius = 16, Parent = w.body }, {
+		block(Kit.shade(col, 0.5), { Studs = 30, Size = px(236, 180), Position = px(x, 4), Radius = 16, Parent = w.body }, {
 			text(title, 21, { Position = px(0, 10), TextColor3 = T.Dim }), icon("Rebirth", { Size = px(66, 66), Position = px(85, 42) }),
 			text(plural(n, "rebirth"), 24, { Position = px(0, 112) }), text("+" .. n * 50 .. "% coins", 21, { Position = px(0, 142), TextColor3 = T.Yellow }),
 		})
@@ -249,7 +249,7 @@ function W.Gifts(ctx)
 	for i, g in Config.Gifts do
 		local done, left = s.gifts[tostring(i)], g.min * 60 - ctx.session
 		local ready = not done and left <= 0
-		local c = block(if ready then Kit.shade(T.Pink, 0.55) else T.Panel2, { LayoutOrder = i, Radius = 16, Parent = grid })
+		local c = block(if ready then Kit.shade(T.Pink, 0.55) else T.Panel2, { Studs = 30, LayoutOrder = i, Radius = 16, Parent = grid })
 		icon("Gift", { Size = px(82, 82), Position = px(82, 16), Parent = c })
 		local parts = {}
 		if g.coins and g.coins > 0 then table.insert(parts, L.fmt(g.coins * L.scale(s)) .. " coins") end
@@ -274,8 +274,7 @@ function W.Teleport(ctx)
 	for i, z in world.zones do
 		local open = s.unlocked[wid .. "" .. i]
 		local col = Color3.fromHex(z.color)
-		local c = block(if open then Kit.shade(col, 0.62) else T.Panel2, { LayoutOrder = i, Radius = 18, Parent = grid })
-		Kit.studs(if open then Kit.shade(col, 0.62) else T.Panel2, 420, 170).Parent = c
+		local c = block(if open then Kit.shade(col, 0.62) else T.Panel2, { Studs = 30, LayoutOrder = i, Radius = 18, Parent = grid })
 		icon("egg_W" .. wid .. "E" .. i, { Size = px(150, 160), Position = px(10, 12), ZIndex = 2, Parent = c })
 		if not open then icon("Lock", { Size = px(62, 62), Position = px(98, 100), ZIndex = 3, Parent = c }) end
 		text(z.name, 28, { Position = px(172, 16), Size = px(266, 34), TextXAlignment = LEFT, ZIndex = 2, Parent = c })
@@ -351,7 +350,7 @@ function W.Egg(ctx)
 		local d = L.pet(c.id)
 		local col = T.Rarity[d.rarity]
 		local has = s.index[d.id .. 1]
-		block(Kit.shade(col, 0.5), { Size = px(150, 272), LayoutOrder = i, Radius = 16, Parent = row }, {
+		block(Kit.shade(col, 0.5), { Studs = 30, Size = px(150, 272), LayoutOrder = i, Radius = 16, Parent = row }, {
 			icon("pet_" .. d.id, { Size = px(128, 124), Position = px(11, 6), ImageColor3 = if has then T.Text else Color3.fromRGB(20, 22, 34) }),
 			text(d.name, Kit.fit(d.name, 16, 140), { Position = px(4, 132), Size = UDim2.new(1, -8, 0, 22) }), text(d.boost.text, 14, { Position = px(8, 154), Size = UDim2.new(1, -16, 0, 52), TextWrapped = true, TextColor3 = Color3.fromRGB(150, 255, 232) }),
 			text(string.format(if c.chance < 0.01 then "%.2f%%" elseif c.chance < 0.1 then "%.1f%%" else "%.0f%%", c.chance * 100), 25, { Position = px(0, 208) }), new("Frame", { BackgroundColor3 = col, Size = UDim2.new(1, 0, 0, 30), Position = UDim2.new(0, 0, 1, -30) }, { Kit.corner(14), text(d.rarity, 18, { Size = sc(1, 1) }) }),

@@ -5,11 +5,16 @@ from mathutils import Vector
 def at(x,y,z=0): return (*warp(x,y),z)
 VIEW={'over':((-260,-3050,1250),(0,-80,40),30),'hub':((-10,-195,46),(0,30,12),22),'board':((*warp(-18,-6),14),(*warp(-46,-1),12),22),'meadow':(at(-60,-450,130),at(-190,-190,6),26),'beach':(at(60,-500,120),at(205,-230,10),26),'arcade':(at(95,75,120),at(300,270,30),26),'lava':(at(-95,75,120),at(-310,270,34),26),'shop':((*warp(-8,7),13),(*warp(-24,31),13),26),'shop2':((*warp(6,-10),16),(*warp(37,16),13),24),'gate':((*warp(-98,-86),17),(*warp(-150,-142),13),22),'climb':((*warp(-440,-290),90),(*warp(-560,-200),50),24),'cave':((*warp(-428,-354),13),(*warp(-470,-330),10),20),'falls':(at(-70,360,62),at(8,530,50),24),'egg':(at(-190,-250,20),0,24),'egg2':(0,0,24),'isle':(at(40,-900,70),at(180,-760,24),28),'pens':(at(-96,-300,34),at(-128,-370,6),24)}
 for k_,i_,d_ in(('egg',0,1),('egg2',3,1)): z_,x_,y_,h_,a_=EGGS[i_]; q_=np.array((S(a_),-C(a_))); w_=np.array((C(a_),S(a_))); VIEW[k_]=((*(np.array((x_,y_))+q_*60-w_*24),17),(x_,y_,13),22)
+def vivid(c):  # the same lift as Mesh.luau does in the game
+    import colorsys; c=np.atleast_2d(np.asarray(c,float)); u,inv=np.unique(c.round(4),axis=0,return_inverse=True); o=[]
+    for q in u:
+        h,s,v=colorsys.rgb_to_hsv(*np.clip(q,0,1)**(1/2.2)); o.append(q if v<.1 else np.array(colorsys.hsv_to_rgb(h,min(1,s*1.1+.08) if s>.1 else s,v**.58))**2.2)
+    return np.array(o,'f4')[inv.reshape(-1)]
 def mesh(name,layers,tile=None):
     out=[]
     for k,L in layers.items():
         if not L: continue
-        T=np.concatenate([t for t,_ in L]); c=np.concatenate([np.broadcast_to(c,(len(t),3)) for t,c in L]); me=bpy.data.meshes.new(name+'_'+{'Line':'Outline','Lava':'Neon'}.get(k,k)); me.from_pydata(T.reshape(-1,3).tolist(),[],np.arange(len(T)*3).reshape(-1,3).tolist())
+        T=np.concatenate([t for t,_ in L]); c=np.concatenate([np.broadcast_to(c,(len(t),3)) for t,c in L]); c=vivid(c); me=bpy.data.meshes.new(name+'_'+{'Line':'Outline','Lava':'Neon'}.get(k,k)); me.from_pydata(T.reshape(-1,3).tolist(),[],np.arange(len(T)*3).reshape(-1,3).tolist())
         a=me.color_attributes.new('Col','FLOAT_COLOR','CORNER'); a.data.foreach_set('color',np.concatenate([np.repeat(c,3,0),np.ones((len(T)*3,1))],1).astype('f4').ravel()); n=np.abs(np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0])); ax=n.argmax(1); sz=8 if k in('Floor','Water') else 3; uv=np.stack([np.where((ax==0)[:,None],T[:,:,1],T[:,:,0]),np.where((ax==2)[:,None],T[:,:,1],T[:,:,2])],-1)/sz; me.uv_layers.new(name='UV').data.foreach_set('uv',uv.astype('f4').ravel())
         m=low.linemat() if k in('Outline','Line') else low.material('glow' if k in('Neon','Lava') else 'gloss') if k!='Water' and k!='Floor' else fmat(k); me.materials.append(m); out.append(me)
     return out
@@ -49,7 +54,7 @@ for x,y,a in[(*warp(a,b),c) for a,b,c in((-20.4,24.6,30),(20,24,-30),(36,9,-62),
 import rend; sc=bpy.context.scene; W_px,H_px=int(os.environ.get('W',1500)),int(os.environ.get('H',844)); rend.studio(W_px,H_px,(0,0,0),60,30,int(os.environ.get('SPP',6)))
 for o in list(bpy.data.objects):
     if o.type=='LIGHT' or o.name=='g': bpy.data.objects.remove(o)
-l=bpy.data.lights.new('sun','SUN'); l.energy=4.2; l.angle=.01; l.color=(1,.9,.72); o=bpy.data.objects.new('sun',l); o.rotation_euler=(math.radians(48),0,math.radians(-38)); sc.collection.objects.link(o); l.specular_factor=0; cam=sc.camera; cam.data.clip_end=30000
+l=bpy.data.lights.new('sun','SUN'); l.energy=4.6; l.angle=.01; l.color=(1,.9,.72); o=bpy.data.objects.new('sun',l); o.rotation_euler=(math.radians(48),0,math.radians(-38)); sc.collection.objects.link(o); l.specular_factor=0; cam=sc.camera; cam.data.clip_end=30000
 bg=next(k for k in sc.world.node_tree.nodes if k.type=='BACKGROUND'); [sc.world.node_tree.links.remove(q) for q in list(bg.inputs[0].links)]; nt=sc.world.node_tree; tc=nt.nodes.new('ShaderNodeTexCoord'); sx=nt.nodes.new('ShaderNodeSeparateXYZ'); rp=nt.nodes.new('ShaderNodeValToRGB'); lp=nt.nodes.new('ShaderNodeLightPath'); mx=nt.nodes.new('ShaderNodeMix'); mx.data_type='RGBA'; ci=[q for q in mx.inputs if q.type=='RGBA']; rp.color_ramp.elements[0].position=0; rp.color_ramp.elements[0].color=(.62,.92,1.25,1); rp.color_ramp.elements[1].position=.42; rp.color_ramp.elements[1].color=(.06,.28,.95,1); nt.links.new(tc.outputs['Generated'],sx.inputs[0]); nt.links.new(sx.outputs[2],rp.inputs[0]); nt.links.new(lp.outputs['Is Camera Ray'],mx.inputs[0]); ci[0].default_value=(.3,.5,.85,1); nt.links.new(rp.outputs[0],ci[1]); nt.links.new([q for q in mx.outputs if q.type=='RGBA'][0],bg.inputs[0]); bg.inputs[1].default_value=.9; sc.cycles.max_bounces=3; keep=[o for o in bpy.data.objects]; world_=sc.world
 sunme=mesh('Sun',PROPS['Sun']().L)
 for v in sys.argv[1:]:

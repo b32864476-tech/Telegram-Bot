@@ -40,12 +40,19 @@ local function studImage(): any
 end
 M.studImage = studImage
 
-local function build(shape: any, collide: Enum.CollisionFidelity): MeshPart
+-- the world is painted in deep colours; on the map they are lifted: brighter and juicier, black outlines stay black
+local function vivid(c: Color3): Color3
+	local h, s, v = c:ToHSV()
+	if v < 0.1 then return c end
+	if h > 0.29 and h < 0.43 then h -= 0.05 * math.min(1, (0.43 - h) / 0.04) end -- fresh grass instead of cold green
+	return Color3.fromHSV(h, if s > 0.1 then math.min(1, s * 1.1 + 0.08) else s, v ^ 0.58)
+end
+local function build(shape: any, collide: Enum.CollisionFidelity, map: boolean): MeshPart
 	local em = AssetService:CreateEditableMesh()
 	assert(em, "editable mesh budget is used up")
 	local A = Enum.MeshAttribute
 	local v, n, u, c = em:BatchAdd(A.Vertex, shape.v), em:BatchAdd(A.Normal, shape.n), em:BatchAdd(A.UV, shape.uv), {}
-	for i, col in shape.c do c[i] = em:AddColor(col, 1) end
+	for i, col in shape.c do c[i] = em:AddColor(if map then vivid(col) else col, 1) end
 	local function ids(list: { { number } }, map: any): any
 		local out = table.create(#list)
 		for i, t in list do out[i] = { map[t[1]], map[t[2]], map[t[3]] } end
@@ -108,7 +115,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 		end
 		local part: BasePart
 		if not M.broken then
-			local ok, res = pcall(build, shape, if g.neon then Enum.CollisionFidelity.Box else collide or Enum.CollisionFidelity.Box)
+			local ok, res = pcall(build, shape, if g.neon then Enum.CollisionFidelity.Box else collide or Enum.CollisionFidelity.Box, folder == "Props" or folder == "Ground")
 			if ok then
 				part = res
 				local img = studImage()
@@ -121,7 +128,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 		if not part then
 			part = Instance.new("Part")
 			part.Size = shape.size:Max(Vector3.one * 0.05)
-			part.Color = g.layers[1].colors[1] or Color3.new(1, 1, 1)
+			part.Color = (if folder == "Props" or folder == "Ground" then vivid else function(c) return c end)(g.layers[1].colors[1] or Color3.new(1, 1, 1))
 		else
 			part.Color = Color3.new(1, 1, 1)
 		end

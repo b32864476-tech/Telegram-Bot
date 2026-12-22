@@ -51,11 +51,11 @@ end
 -- outlined cartoon text
 -- font size at which one line surely fits into the width
 function Kit.fit(t: string, size: number, width: number): number
-	return math.max(math.min(size, math.floor(width / (#t * 0.54 + 0.5))), 9)
+	return math.max(math.min(size, math.floor(width / (#t * 0.62 + 0.4))), 9)
 end
 function Kit.text(text: string, size: number, props: Props?): any
-	local p: Props = { Text = text, TextSize = size, Font = T.Font, TextColor3 = T.Text, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, size + 6), TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center }
-	local outline = math.clamp(size / 9, 1.4, 4)
+	local p: Props = { Text = text, TextSize = size, FontFace = T.Face, TextColor3 = T.Text, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, size + 6), TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center }
+	local outline = math.clamp(size / 7.5, 1.6, 5)
 	for k, v in props or {} do
 		if k == "Outline" then outline = v else p[k] = v end
 	end
@@ -85,16 +85,75 @@ function Kit.icon(name: string, props: Props?): any
 	return v
 end
 
--- rounded block with outline and a darker bottom lip (matte jelly look)
+-- stud texture over a button or a plate: one tiled picture (light from the top right, shade on the left and lower edge).
+-- whole studs only, their number follows the size of the plate; they get weaker towards the bottom
+Kit.drawStuds = nil :: ((ImageLabel) -> ())?
+function Kit.studs(tile: number): any
+	local v = new("ImageLabel", { Name = "Studs", BackgroundTransparency = 1, Size = UDim2.new(1, -14, 1, -14), Position = UDim2.fromOffset(7, 7), ScaleType = Enum.ScaleType.Tile })
+	v:SetAttribute("Studs", tile)
+	if Kit.drawStuds then Kit.drawStuds(v) end
+	return v
+end
+
+local function ramp(list: { { any } }): any
+	local k = {}
+	for i, x in list do k[i] = ColorSequenceKeypoint.new(x[1], x[2]) end
+	return ColorSequence.new(k)
+end
+local WHITE = Color3.new(1, 1, 1)
+local RAINBOW = ramp({ { 0, Color3.fromRGB(255, 196, 40) }, { 0.22, Color3.fromRGB(120, 226, 60) }, { 0.45, Color3.fromRGB(30, 206, 226) }, { 0.68, Color3.fromRGB(50, 120, 255) }, { 1, Color3.fromRGB(206, 60, 255) } })
+-- the look of every plate: light on the top that sinks into a deep colour, a bright rim inside the black outline, soft shadow under it
+-- how: "tile" = also a darker strip at the bottom, "rainbow" = tile with all colours, "plate" = nothing more
+function Kit.finish(f: any, color: Color3, r: number, stroke: number, how: string)
+	if how == "rainbow" then
+		f.BackgroundColor3 = WHITE
+		new("UIGradient", { Name = "Body", Rotation = 55, Color = RAINBOW, Parent = f })
+	else
+		local top = color:Lerp(WHITE, 0.2)
+		f.BackgroundColor3 = top
+		new("UIGradient", { Name = "Body", Rotation = 90, Color = ramp({ { 0, WHITE }, { 0.5, Color3.new(0.88 * color.R / top.R + 0.08, 0.88 * color.G / top.G + 0.08, 0.88 * color.B / top.B + 0.08) }, { 1, Color3.new(0.76 * color.R / top.R, 0.76 * color.G / top.G, 0.76 * color.B / top.B) } }), Parent = f })
+	end
+	if how == "tile" or how == "rainbow" then
+		new("Frame", { Name = "Strip", BackgroundColor3 = color:Lerp(Color3.fromRGB(30, 0, 40), 0.62), BackgroundTransparency = 0.45, Size = UDim2.new(1, -8, 0, 17), Position = UDim2.new(0, 4, 1, -21), Parent = f })
+	end
+	local w = if r > 9 then 3 else 2
+	new("Frame", { Name = "Rim", BackgroundTransparency = 1, Size = UDim2.new(1, -2 * w, 1, -2 * w), Position = UDim2.fromOffset(w, w), Parent = f }, {
+		Kit.corner(math.max(r - w, 3)),
+		new("UIStroke", { Thickness = w, Color = color:Lerp(WHITE, 0.62), Transparency = 0.12, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+	})
+	f:SetAttribute("Shadow", stroke)
+	pcall(function()
+		new("UIShadow", { Color = Color3.new(0, 0, 0), Transparency = 0.55, BlurRadius = UDim.new(0, 4), Offset = UDim2.fromOffset(0, 4), Spread = UDim2.fromOffset(stroke, stroke), ZIndex = -1, Parent = f })
+	end)
+end
+-- red number in the corner: something waits here
+function Kit.badge(n: number): any
+	local b = Kit.block(T.Red, { Name = "Badge", Look = "plate", Radius = 8, Stroke = 4, Size = UDim2.fromOffset(38, 36), Position = UDim2.new(1, -30, 0, -8), ZIndex = 8 })
+	Kit.text(tostring(n), 23, { Name = "N", Size = UDim2.fromScale(1, 1), Parent = b })
+	return b
+end
+
+-- rounded block. Look: "tile" / "rainbow" / "plate" (see Kit.finish), "flat" = only a colour; buttons are plates by themselves.
+-- Studs = size of one stud. T.Panel2 and T.Cell are not colours but "a darker place in the window": see-through black without an outline
 function Kit.block(color: Color3, props: Props?, children: { any }?): any
 	local p: Props = { BackgroundColor3 = color, Size = UDim2.fromScale(1, 1) }
-	local r, s, class = 12, 3, "Frame"
-	for k, v in props or {} do
-		if k == "Radius" then r = v elseif k == "Stroke" then s = v elseif k == "Class" then class = v else p[k] = v end
+	local r, s, class, tile, look = 12, 4, "Frame", nil :: number?, nil :: string?
+	local inset = color == T.Panel2 or color == T.Cell
+	if inset then
+		p.BackgroundColor3, p.BackgroundTransparency, s = Color3.fromRGB(24, 4, 44), if color == T.Cell then 0.74 else 0.6, 0
 	end
+	for k, v in props or {} do
+		if k == "Radius" then r = v elseif k == "Studs" then tile = v elseif k == "Look" then look = v elseif k == "Stroke" then s = if inset then 0 else v elseif k == "Class" then class = v else p[k] = v end
+	end
+	r = math.min(r, if r > 40 then r else 13)
 	local f = new(class, p, { Kit.corner(r) })
 	if s > 0 then
 		Kit.stroke(s).Parent = f
+	end
+	if not look then look = if inset or class == "TextBox" or p.BackgroundTransparency then "flat" elseif class == "TextButton" or tile then "plate" else "flat" end
+	if look ~= "flat" then
+		Kit.finish(f, color, r, s, look :: string)
+		if tile or class == "TextButton" then Kit.studs(tile or 24).Parent = f end
 	end
 	for _, c in children or {} do
 		c.Parent = f
@@ -108,14 +167,15 @@ function Kit.button(text: string, color: Color3, props: Props?, click: (() -> ()
 	for k, v in props or {} do
 		if k == "TextSize" then size = v elseif k == "Icon" then icon = v else p[k] = v end
 	end
-	local b = Kit.block(color, p, {
-		new("Frame", { Name = "Face", BackgroundColor3 = color, Size = UDim2.fromScale(1, 1), ZIndex = 1 }, { Kit.corner(p.Radius) }),
-		new("Frame", { Name = "Shine", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.8, Size = UDim2.new(1, -14, 0, 5), Position = UDim2.fromOffset(7, 5), ZIndex = 2 }, { Kit.corner(4) }),
-	})
+	local b = Kit.block(color, p)
+	-- as large as the button allows
+	local side: UDim2 = p.Size or UDim2.fromScale(1, 1)
+	if side.Y.Scale == 0 then size = math.min(math.round(size * 1.25), math.floor(side.Y.Offset * 0.6)) end
+	if side.X.Scale == 0 and #text > 1 then size = Kit.fit(text, size, side.X.Offset - (if icon then size + 36 else 16)) end
 	if icon then
 		new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = b }, {
 			new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 7), SortOrder = Enum.SortOrder.LayoutOrder }),
-			Kit.icon(icon, { Size = UDim2.fromOffset(size + 8, size + 8), LayoutOrder = 1, ZIndex = 3 }),
+			Kit.icon(icon, { Size = UDim2.fromOffset(size + 12, size + 12), LayoutOrder = 1, ZIndex = 3 }),
 			Kit.text(text, size, { Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, ZIndex = 3 }),
 		})
 	else
@@ -146,35 +206,19 @@ function Kit.scroll(props: Props?, children: { any }?): any
 	return s
 end
 
--- square studs pattern for headers
-function Kit.studs(color: Color3, w: number, h: number): any
-	local f = new("Frame", { Name = "Studs", BackgroundTransparency = 1, Size = UDim2.new(1, -24, 1, -8), Position = UDim2.fromOffset(12, 4), ClipsDescendants = true })
-	local step = 30
-	for x = 0, math.floor(w / step) do
-		for y = 0, math.floor(h / step) do
-			new("Frame", { BackgroundColor3 = Kit.shade(color, 0.86), BackgroundTransparency = 0.25, Size = UDim2.fromOffset(18, 18), Position = UDim2.fromOffset(x * step + 5, y * step + 5), Parent = f }, { Kit.corner(4) })
-		end
-	end
-	return f
-end
-
 export type Window = { root: any, body: any, close: any }
--- window with a coloured header, icon that sticks out and a round close button
+-- a big coloured plate with the name on it, an icon that sticks out and a close button
 function Kit.window(title: string, icon: string, color: Color3, w: number, h: number): Window
-	local root = Kit.block(T.Panel, { Name = title, Size = UDim2.fromOffset(w, h), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Radius = 22, Stroke = 5 })
-	local head = new("Frame", { Name = "Head", BackgroundColor3 = color, Size = UDim2.new(1, 0, 0, 68), Parent = root }, { Kit.corner(22) })
-	new("Frame", { BackgroundColor3 = color, Size = UDim2.new(1, 0, 0, 24), Position = UDim2.new(0, 0, 1, -24), Parent = head })
-	Kit.studs(color, w - 40, 60).Parent = head
-	new("Frame", { BackgroundColor3 = T.Ink, Size = UDim2.new(1, 0, 0, 5), Position = UDim2.new(0, 0, 1, -2), Parent = head })
-	Kit.icon(icon, { Size = UDim2.fromOffset(48, 48), Position = UDim2.new(0, 16, 0.5, -25), ZIndex = 3, Parent = head })
-	Kit.text(title, 38, { Size = UDim2.new(1, -170, 1, 0), Position = UDim2.fromOffset(76, -1), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3, Parent = head })
-	local close = Kit.button("X", T.Red, { Name = "Close", Size = UDim2.fromOffset(52, 52), Position = UDim2.new(1, -40, 0, -14), TextSize = 28, Radius = 16, Stroke = 4, ZIndex = 4, Parent = root })
-	local body = new("Frame", { Name = "Body", BackgroundTransparency = 1, Size = UDim2.new(1, -32, 1, -92), Position = UDim2.fromOffset(16, 82), Parent = root })
+	local root = Kit.block(color, { Name = title, Look = "plate", Size = UDim2.fromOffset(w, h), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Radius = 13, Stroke = 6 })
+	Kit.icon(icon, { Size = UDim2.fromOffset(92, 92), Position = UDim2.fromOffset(-20, -26), ZIndex = 3, Parent = root })
+	Kit.text(title, 42, { Size = UDim2.new(1, -170, 0, 66), Position = UDim2.fromOffset(82, 4), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3, Parent = root })
+	local close = Kit.button("X", T.Red, { Name = "Close", Size = UDim2.fromOffset(58, 58), Position = UDim2.new(1, -44, 0, -16), TextSize = 30, Radius = 10, Stroke = 5, ZIndex = 4, Parent = root })
+	local body = new("Frame", { Name = "Body", BackgroundTransparency = 1, Size = UDim2.new(1, -32, 1, -88), Position = UDim2.fromOffset(16, 74), Parent = root })
 	return { root = root, body = body, close = close }
 end
 
 function Kit.bar(value: number, color: Color3, text: string, props: Props?): any
-	local b = Kit.block(T.Ink, { Radius = 10, Stroke = 3 })
+	local b = Kit.block(Color3.fromRGB(28, 8, 44), { Radius = 10, Stroke = 3 })
 	for k, v in props or {} do
 		b[k] = v
 	end
@@ -187,10 +231,10 @@ function Kit.bar(value: number, color: Color3, text: string, props: Props?): any
 end
 
 -- tabs row; returns the row, calls pick(name)
-function Kit.tabs(names: { string }, active: string, color: Color3, pick: (string) -> ()): any
+function Kit.tabs(names: { string }, active: string, _color: Color3, pick: (string) -> ()): any
 	local row = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 46) }, { Kit.list(10, true, Enum.HorizontalAlignment.Center) })
 	for i, n in names do
-		Kit.button(n, if n == active then color else T.Grey, { Size = UDim2.new(1 / #names, -10, 0, 42), TextSize = 21, LayoutOrder = i, Parent = row }, function()
+		Kit.button(n, if n == active then T.Yellow else T.Grey, { Size = UDim2.new(1 / #names, -10, 0, 44), TextSize = if #names > 4 then 15 else 21, LayoutOrder = i, Parent = row }, function()
 			pick(n)
 		end)
 	end

@@ -194,18 +194,18 @@ local function get(class: string): any
 end
 local C = Color3.fromRGB
 Fx.Sky = {
-	{ amb = C(150, 160, 185), out = C(158, 168, 190), top = C(255, 246, 224), fog = C(168, 210, 255), fogs = C(214, 235, 255), density = 0.24, clock = 14.2, bright = 2.6, tint = C(255, 252, 245), sat = 0.16 },
-	{ amb = C(112, 104, 160), out = C(122, 116, 172), top = C(214, 206, 255), fog = C(38, 24, 78), fogs = C(96, 60, 170), density = 0.2, clock = 0, bright = 2, tint = C(236, 232, 255), sat = 0.2 },
-	{ amb = C(150, 172, 200), out = C(160, 184, 212), top = C(232, 246, 255), fog = C(196, 224, 246), fogs = C(238, 248, 255), density = 0.32, clock = 10.5, bright = 2.3, tint = C(240, 250, 255), sat = 0.08 },
-	{ amb = C(150, 92, 84), out = C(156, 96, 84), top = C(255, 176, 128), fog = C(74, 18, 12), fogs = C(214, 72, 26), density = 0.34, clock = 18.1, bright = 1.9, tint = C(255, 232, 218), sat = 0.18 },
-	{ amb = C(188, 178, 180), out = C(200, 190, 190), top = C(255, 240, 206), fog = C(255, 226, 206), fogs = C(255, 246, 230), density = 0.25, clock = 8.4, bright = 2.7, tint = C(255, 248, 240), sat = 0.12 },
+	{ amb = C(178, 184, 200), out = C(186, 192, 206), top = C(255, 246, 224), fog = C(168, 210, 255), fogs = C(214, 235, 255), density = 0.16, clock = 14.2, bright = 3.2, tint = C(255, 252, 245), sat = 0.24 },
+	{ amb = C(150, 142, 196), out = C(158, 152, 204), top = C(214, 206, 255), fog = C(38, 24, 78), fogs = C(96, 60, 170), density = 0.15, clock = 0, bright = 2.7, tint = C(236, 232, 255), sat = 0.28 },
+	{ amb = C(176, 192, 212), out = C(184, 200, 220), top = C(232, 246, 255), fog = C(196, 224, 246), fogs = C(238, 248, 255), density = 0.2, clock = 10.5, bright = 2.8, tint = C(240, 250, 255), sat = 0.2 },
+	{ amb = C(190, 134, 122), out = C(196, 138, 122), top = C(255, 176, 128), fog = C(74, 18, 12), fogs = C(214, 72, 26), density = 0.22, clock = 17.6, bright = 2.7, tint = C(255, 232, 218), sat = 0.26 },
+	{ amb = C(188, 178, 180), out = C(200, 190, 190), top = C(255, 240, 206), fog = C(255, 226, 206), fogs = C(255, 246, 230), density = 0.16, clock = 9.2, bright = 3.1, tint = C(255, 248, 240), sat = 0.22 },
 } :: { any }
 function Fx.mood(w: number, t: number)
 	local m = Fx.Sky[w]
 	local cc, at, bloom = get("ColorCorrectionEffect"), get("Atmosphere"), get("BloomEffect")
 	bloom.Intensity, bloom.Size, bloom.Threshold = 0.45, 22, 1.7
 	Fx.tween(Lighting, t, { Ambient = m.amb, OutdoorAmbient = m.out, ColorShift_Top = m.top, Brightness = m.bright, ClockTime = m.clock }, Enum.EasingStyle.Sine)
-	Fx.tween(at, t, { Density = m.density, Color = m.fog, Decay = m.fogs, Haze = 1.4, Glare = 0.1 }, Enum.EasingStyle.Sine)
-	Fx.tween(cc, t, { TintColor = m.tint, Saturation = m.sat, Contrast = 0.08, Brightness = 0 }, Enum.EasingStyle.Sine)
+	Fx.tween(at, t, { Density = m.density, Color = m.fog, Decay = m.fogs, Haze = 0.6, Glare = 0.1 }, Enum.EasingStyle.Sine)
+	Fx.tween(cc, t, { TintColor = m.tint, Saturation = m.sat, Contrast = 0.1, Brightness = 0.02 }, Enum.EasingStyle.Sine)
 end
 return Fx

@@ -24,7 +24,7 @@ local px = UDim2.fromOffset
 -- ---------- screens ----------
 local function screen(name: string, order: number): (ScreenGui, UIScale)
 	local g = Instance.new("ScreenGui")
-	g.Name, g.ResetOnSpawn, g.IgnoreGuiInset, g.DisplayOrder, g.ZIndexBehavior = name, false, true, order, Enum.ZIndexBehavior.Global
+	g.Name, g.ResetOnSpawn, g.IgnoreGuiInset, g.DisplayOrder, g.ZIndexBehavior = name, false, true, order, Enum.ZIndexBehavior.Sibling
 	local s = Instance.new("UIScale")
 	s.Parent = g
 	g.Parent = me:WaitForChild("PlayerGui")
@@ -36,6 +36,7 @@ local topGui, topScale = screen("Top", 5)
 local function fit()
 	local v = workspace.CurrentCamera.ViewportSize
 	local k = math.clamp(math.min(v.X / 1280, v.Y / 720), 0.36, 2)
+	Art.scale = k
 	hudScale.Scale, winScale.Scale, topScale.Scale = k, k, k
 end
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
@@ -52,7 +53,7 @@ pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false
 
 -- ---------- icons, buttons ----------
 task.spawn(Art.load)
-Kit.drawIcon = Art.draw
+Kit.drawIcon, Kit.drawStuds = Art.draw, Art.studs
 Kit.drawPet = function(v: any, name: string)
 	task.spawn(function()
 		local folder = if string.sub(name, 1, 4) == "pet_" then "Pets" else "Eggs"
@@ -520,8 +521,7 @@ function On.State(st: any, t: number, session: number)
 	if first then shown.coins, shown.gems = s.coins, s.gems end
 	if hud then
 		local on = s.settings.auto
-		local col = if on then Theme.Green else Theme.Grey
-		hud.auto.BackgroundColor3, hud.auto.Face.BackgroundColor3 = col, col
+		if hud.autoOn ~= on then hud.autoOn = on; hud.repaint(on) end
 		for _, d in hud.auto:GetDescendants() do if d:IsA("TextLabel") then d.Text = if on then "Auto: On" else "Auto Farm" end end
 	end
 	refreshHud()

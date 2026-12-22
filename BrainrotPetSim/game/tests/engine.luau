@@ -324,6 +324,7 @@ G.Instance = { new = function(n, p) local o = new(n); if p then o.Parent = p end
 G.TweenInfo = { new = function(t, s, d) assert(type(t) == "number" and t == t); if s then assert(s.EnumType == "EasingStyle") end; if d then assert(d.EnumType == "EasingDirection") end return { __type = "TweenInfo", Time = t } end }
 G.RaycastParams = { new = function() return setmetatable({}, { __newindex = function(t, k, v) assert(k == "FilterType" or k == "FilterDescendantsInstances" or k == "IgnoreWater" or k == "RespectCanCollide", k .. " is not in RaycastParams"); rawset(t, k, v) end }) end }
 G.Content = { fromObject = function(o) assert(isInst(o)); return { __type = "Content", Object = o } end }
+G.Font = { new = function(f, w) assert(type(f) == "string" and w.EnumType == "FontWeight"); return { __type = "Font", Family = f, Weight = w } end }
 G.Random = { new = function() return { NextNumber = function() return math.random() end, NextInteger = function(_, a, b) return math.random(a, b) end } end }
 G.os = { clock = function() return M.now end, time = function() return 1800000000 + math.floor(M.now) end, date = os.date }
 G.warn = function(...) table.insert(M.warns, table.concat({ ... }, " ")) end

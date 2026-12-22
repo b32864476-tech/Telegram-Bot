@@ -1,12 +1,12 @@
 --!strict
--- Flat 2D icons: one picture with all of them, unpacked from Assets/Sheet at the start. No upload is needed.
+-- Icons: one picture with all of them, unpacked from Assets/Sheet at the start. No upload is needed.
 -- (If you upload out/icons_atlas.png yourself, put its id into Config.IconSheet and the game uses that picture.)
 local AssetService = game:GetService("AssetService")
 local RS = game:GetService("ReplicatedStorage")
 local HttpService = game:GetService("HttpService")
 local Pack = require(script.Parent.Parent.Shared.Pack)
 local Config = require(script.Parent.Parent.Shared.Config)
-local M = {}
+local M = { scale = 1 } -- scale: how much the whole UI is enlarged on this screen
 type Head = { w: number, h: number, p: number, cols: number, cell: number, names: { string } }
 local place: { [string]: Vector2 }, small: { [string]: Vector2 } = {}, {}
 local cell, content = 170, nil :: any
@@ -75,5 +75,51 @@ function M.load()
 end
 function M.draw(v: ImageLabel)
 	if content then show(v) else table.insert(waiting, v) end
+end
+
+-- one stud on nothing: dark edge on the left and at the bottom, light edge on the top and right, the plates repeat it
+local tile: any = nil
+local function studTile(): any
+	if tile ~= nil then return tile end
+	local ok, res = pcall(function()
+		local n = 64
+		local b = buffer.create(n * n * 4)
+		for y = 0, n - 1 do
+			for x = 0, n - 1 do
+				local white, a = 0, 0
+				if x >= 12 and x < 52 and y >= 12 and y < 52 then
+					if x < 18 or y >= 46 then
+						a = if x < 18 and y >= 46 then 0.34 else 0.27
+					elseif x >= 49 or y < 15 then
+						white, a = 255, 0.26
+					else
+						white, a = 255, 0.09
+					end
+				elseif x >= 8 and x < 12 and y >= 18 and y < 56 or y >= 52 and y < 56 and x >= 8 and x < 46 then
+					a = 0.1
+				end
+				buffer.writeu32(b, (y * n + x) * 4, math.round(a * 255) * 16777216 + white * 65793)
+			end
+		end
+		local img = AssetService:CreateEditableImage({ Size = Vector2.new(n, n) })
+		img:WritePixelsBuffer(Vector2.zero, Vector2.new(n, n), b)
+		return Content.fromObject(img)
+	end)
+	tile = if ok then res else false
+	return tile
+end
+function M.studs(v: ImageLabel)
+	local c = studTile()
+	if not c then v.Visible = false; return end
+	v.ImageContent = c
+	local want = v:GetAttribute("Studs") :: number
+	local function fit()
+		local size, scale = v.AbsoluteSize, M.scale
+		if size.X > 0 and size.Y > 0 then
+			v.TileSize = UDim2.fromScale(1 / math.max(math.round(size.X / scale / want), 1), 1 / math.max(math.round(size.Y / scale / want), 1))
+		end
+	end
+	fit()
+	v:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 end
 return M

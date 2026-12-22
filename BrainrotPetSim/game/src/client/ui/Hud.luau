@@ -8,42 +8,47 @@ local T = Kit.T
 local new, text, icon, block = Kit.new, Kit.text, Kit.icon, Kit.block
 local px = UDim2.fromOffset
 local Hud = {}
+local BOOST: { [string]: Color3 } = { coins = T.Yellow, luck = T.Green, damage = T.Red, speed = T.Blue }
 Hud.Menu = { { "Pets", "Backpack", T.Orange, "Inventory" }, { "Shop", "Cart", T.Red, "Shop" }, { "Index", "Book", T.Purple, "Index" }, { "Rebirth", "Rebirth", T.Pink, "Rebirth" }, { "Gifts", "Gift", T.Green, "Gifts" }, { "Travel", "Globe", T.Blue, "Teleport" }, { "Codes", "Ticket", T.Yellow, "Codes" }, { "Settings", "Gear", T.Grey, "Settings" } }
 
 function Hud.build(ctx: any): any
 	local s = ctx.s
 	local root = new("Frame", { Name = "Hud", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
 	local h: any = { root = root }
-	local menu = new("Frame", { Name = "Menu", BackgroundTransparency = 1, Size = px(196, 430), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 26), Parent = root }, { Kit.grid(92, 98, 10) })
+	local menu = new("Frame", { Name = "Menu", BackgroundTransparency = 1, Size = px(230, 498), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 40), Parent = root }, { Kit.grid(108, 112, 14) })
 	for i, m in Hud.Menu do
-		local b = block(m[3], { Class = "TextButton", Text = "", AutoButtonColor = false, Name = m[4], LayoutOrder = i, Radius = 18, Stroke = 4, Parent = menu }, {
-			new("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.8, Size = UDim2.new(1, -20, 0, 6), Position = px(10, 6) }, { Kit.corner(4) }),
-			icon(m[2], { Size = px(50, 50), Position = px(21, 15), ZIndex = 2 }), text(m[1], 19, { Size = UDim2.new(1, 0, 0, 26), Position = UDim2.new(0, 0, 1, -30), ZIndex = 3 }),
+		local b = block(m[3], { Class = "TextButton", Text = "", AutoButtonColor = false, Name = m[4], LayoutOrder = i, Studs = 27, Look = if m[1] == "Shop" then "rainbow" else "tile", Radius = 12, Stroke = 5, Parent = menu }, {
+			icon(m[2], { Size = px(82, 82), Position = px(13, 3), ZIndex = 2 }), text(m[1], Kit.fit(m[1], 27, 108), { Size = UDim2.new(1, 0, 0, 32), Position = UDim2.new(0, 0, 1, -37), ZIndex = 3 }),
 		})
 		if Kit.press then Kit.press(b); b.Activated:Connect(function() ctx.open(m[4]) end) end
 	end
 	local function pill(name: string, ic: string, value: string, col: Color3, y: number, click: string)
-		local p = block(T.Panel, { Name = name, Size = px(230, 54), Position = px(14, y), Radius = 18, Stroke = 4, Parent = root }, { icon(ic, { Size = px(40, 40), Position = px(9, 7), ZIndex = 3 }) })
-		h[name] = text(value, 28, { Size = UDim2.new(1, -112, 1, 0), Position = px(59, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = col, ZIndex = 3, Parent = p })
-		Kit.button("+", T.Green, { Size = px(40, 40), Position = UDim2.new(1, -47, 0, 7), TextSize = 28, Radius = 12, Parent = p }, function() ctx.ui.shop = click; ctx.open("Shop") end)
+		local p = block(col, { Name = name, Studs = 24, Size = px(262, 60), Position = px(14, y), Radius = 20, Stroke = 4, Parent = root }, { icon(ic, { Size = px(64, 64), Position = px(-4, -3), ZIndex = 3 }) })
+		h[name] = text(value, 33, { Size = UDim2.new(1, -118, 1, 0), Position = px(64, 0), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3, Parent = p })
+		Kit.button("+", T.Green, { Size = px(44, 44), Position = UDim2.new(1, -52, 0, 8), TextSize = 28, Radius = 12, Parent = p }, function() ctx.ui.shop = click; ctx.open("Shop") end)
 	end
-	pill("coins", "Coin", L.fmt(s.coins), Color3.fromRGB(255, 218, 84), 16, "Boosts")
-	pill("gems", "Gem", L.fmt(s.gems), Color3.fromRGB(128, 220, 255), 82, "Gems")
+	pill("coins", "Coin", L.fmt(s.coins), T.Yellow, 14, "Boosts")
+	pill("gems", "Gem", L.fmt(s.gems), Color3.fromRGB(20, 178, 255), 86, "Gems")
 	-- zone name and progress to the next one
-	local goal = block(T.Panel, { Name = "Goal", Size = px(400, 84), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Radius = 18, Stroke = 4, Parent = root })
+	local goal = block(T.Purple, { Name = "Goal", Studs = 25, Size = px(400, 84), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Radius = 18, Stroke = 4, Parent = root })
 	h.zone = text(ctx.zoneName, 25, { Size = UDim2.new(1, 0, 0, 34), Position = px(0, 5), Parent = goal })
 	h.goal = Kit.bar(ctx.goal, T.Yellow, ctx.goalText, { Size = UDim2.new(1, -28, 0, 28), Position = px(14, 43), Parent = goal })
-	h.event = block(T.Orange, { Name = "Event", Visible = ctx.event == true, Size = px(400, 40), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 108), Radius = 14, Stroke = 4, Parent = root }, { text("BRAINROT HOUR   2x COINS   " .. (ctx.eventLeft or ""), 20, { Name = "Label", Size = UDim2.fromScale(1, 1) }) })
+	h.event = block(T.Orange, { Name = "Event", Studs = 20, Visible = ctx.event == true, Size = px(400, 40), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 108), Radius = 14, Stroke = 4, Parent = root }, { text("BRAINROT HOUR   2x COINS   " .. (ctx.eventLeft or ""), 20, { Name = "Label", Size = UDim2.fromScale(1, 1) }) })
 	-- team
 	local team = new("Frame", { Name = "Team", BackgroundTransparency = 1, Size = px(820, 104), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Parent = root }, { Kit.list(9, true, Enum.HorizontalAlignment.Center) })
 	h.team = team
 	Hud.team(h, ctx)
 	-- right side
-	local right = new("Frame", { Name = "Right", BackgroundTransparency = 1, Size = px(170, 420), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Parent = root }, { Kit.list(12, false, Enum.HorizontalAlignment.Right) })
-	h.auto = Kit.button(if s.settings.auto then "Auto: On" else "Auto Farm", if s.settings.auto then T.Green else T.Grey, { Size = px(166, 58), LayoutOrder = 1, Icon = "Sword", TextSize = 21, Parent = right }, function() ctx.act("Setting", "auto", not ctx.s.settings.auto) end)
-	Kit.button("Top", T.Blue, { Size = px(166, 54), LayoutOrder = 2, Icon = "Trophy", TextSize = 21, Parent = right }, function() ctx.open("Leaderboards") end)
-	Kit.button("Wheel", T.Purple, { Size = px(166, 54), LayoutOrder = 3, Icon = "Wheel", TextSize = 21, Parent = right }, function() ctx.open("Wheel") end)
-	h.boosts = new("Frame", { BackgroundTransparency = 1, Size = px(166, 200), LayoutOrder = 4, Parent = right }, { Kit.list(6, false, Enum.HorizontalAlignment.Right) })
+	local right = new("Frame", { Name = "Right", BackgroundTransparency = 1, Size = px(206, 490), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Parent = root }, { Kit.list(15, false, Enum.HorizontalAlignment.Right) })
+	-- the farm button changes its colour, so it is built again
+	h.repaint = function(on: boolean)
+		if h.auto then h.auto:Destroy() end
+		h.auto = Kit.button(if on then "Auto: On" else "Auto Farm", if on then T.Green else T.Orange, { Size = px(202, 66), LayoutOrder = 1, Icon = "Sword", TextSize = 23, Parent = right }, function() ctx.act("Setting", "auto", not ctx.s.settings.auto) end)
+	end
+	h.repaint(s.settings.auto)
+	Kit.button("Top", T.Blue, { Size = px(202, 66), LayoutOrder = 2, Icon = "Trophy", TextSize = 23, Parent = right }, function() ctx.open("Leaderboards") end)
+	Kit.button("Wheel", T.Purple, { Size = px(202, 66), LayoutOrder = 3, Icon = "Wheel", TextSize = 23, Parent = right }, function() ctx.open("Wheel") end)
+	h.boosts = new("Frame", { BackgroundTransparency = 1, Size = px(202, 230), LayoutOrder = 4, Parent = right }, { Kit.list(6, false, Enum.HorizontalAlignment.Right) })
 	Hud.boosts(h, ctx)
 	return h
 end
@@ -58,7 +63,7 @@ function Hud.team(h: any, ctx: any)
 		local p = t[i]
 		if p then
 			local d = L.pet(p.id)
-			block(Kit.shade(T.Rarity[d.rarity], 0.6), { Size = px(z, z + 4), LayoutOrder = i, Radius = 16, Stroke = 4, Parent = h.team }, { icon("pet_" .. p.id, { Size = px(74 * k, 70 * k), Position = px(7 * k, 2) }), text(L.fmt(L.petPower(p)), 18 * k, { Size = UDim2.new(1, 0, 0, 22), Position = UDim2.new(0, 0, 1, -25), ZIndex = 3 }) })
+			block(Kit.shade(T.Rarity[d.rarity], 0.6), { Studs = 22, Size = px(z, z + 4), LayoutOrder = i, Radius = 16, Stroke = 4, Parent = h.team }, { icon("pet_" .. p.id, { Size = px(74 * k, 70 * k), Position = px(7 * k, 2) }), text(L.fmt(L.petPower(p)), 22 * k, { Size = UDim2.new(1, 0, 0, 24), Position = UDim2.new(0, 0, 1, -27), ZIndex = 3 }) })
 		else
 			local add = block(T.Panel, { Class = "TextButton", Text = "", AutoButtonColor = false, Size = px(z, z + 4), LayoutOrder = i, Radius = 16, Stroke = 4, BackgroundTransparency = 0.35, Parent = h.team }, { text("+", 44, { Size = UDim2.fromScale(1, 1), TextColor3 = T.Grey }) })
 			if Kit.press then add.Activated:Connect(function() ctx.open("Inventory") end) end
@@ -67,11 +72,11 @@ function Hud.team(h: any, ctx: any)
 end
 function Hud.boosts(h: any, ctx: any)
 	Kit.clear(h.boosts)
-	Kit.list(6, false, Enum.HorizontalAlignment.Right).Parent = h.boosts
+	Kit.list(12, false, Enum.HorizontalAlignment.Right).Parent = h.boosts
 	for i, b in Config.Boosts do
 		local left = (ctx.s.boosts[b.id] or 0) - ctx.now
 		if left > 0 then
-			block(T.Panel, { Size = px(118, 42), LayoutOrder = i, Radius = 12, Parent = h.boosts }, { icon(b.icon, { Size = px(30, 30), Position = px(9, 6) }), text(L.clock(left), 19, { Size = UDim2.new(1, -44, 1, 0), Position = px(42, 0) }) })
+			block(Kit.shade(BOOST[b.id] or T.Blue, 0.92), { Studs = 22, Size = px(140, 48), LayoutOrder = i, Radius = 12, Parent = h.boosts }, { icon(b.icon, { Size = px(54, 54), Position = px(-4, -4) }), text(L.clock(left), 25, { Size = UDim2.new(1, -54, 1, 0), Position = px(48, 0) }) })
 		end
 	end
 end
