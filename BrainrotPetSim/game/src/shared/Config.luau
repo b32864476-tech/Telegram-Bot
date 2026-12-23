@@ -10,6 +10,9 @@ return {
 	CritMult = 3, EventEvery = 480, EventTime = 60, EventMult = 2,
 	RebirthBase = 1e7, RebirthStep = 30, RebirthBonus = 0.5,
 	Tiers = { { name = "Normal", mult = 1 }, { name = "Golden", mult = 3 }, { name = "Rainbow", mult = 8 } }, FuseCount = 5,
+	-- levels of the treadmills: the highest level in every world; price: rewards of a zone of this world, step: how many times more for every level; coins: more for every level, speed: more points for every level;
+	-- time: seconds of running for one reward, fast: so much quicker with every level
+	Mill = { max = { 4, 5, 6, 7, 8 }, price = 120, step = 1.6, coins = 0.8, speed = { 1, 1, 2, 2, 2 }, time = 21, fast = 0.15 },
 	-- a win in an arena pays what the team earns in so many seconds of fighting in the best open zone; least and most: times the reward of that zone
 	Arena = { time = 30, least = 15, most = 90, wait = 60 },
 	-- the Fusion Lab: seconds every pet adds to the work; gem: so many seconds are skipped for one gem; how strong the new pet is compared with the strongest one put in: from low to same, to better, to much;

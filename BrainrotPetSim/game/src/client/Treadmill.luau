@@ -1,16 +1,17 @@
 --!strict
 -- Treadmills: every world has its own one. The player steps on the belt and runs by himself, a panel at the bottom shows speed, metres and the next coins.
--- He leaves with a step, a jump or the red button. Coins come from the server (A.Toy), once in GOAL seconds of running.
+-- He leaves with a step, a jump or the red button. Coins come from the server (A.Toy), once in L.runTime seconds of running.
 local UIS, Players = game:GetService("UserInputService"), game:GetService("Players")
 local Fx, Mesh, Planet, Body = require(script.Parent.Fx), require(script.Parent.Mesh), require(script.Parent.Planet), require(script.Parent.Body)
 local Shared = script.Parent.Parent.Shared
 local Theme, Config = require(Shared.Theme), require(Shared.Config)
 local Kit, L = require(script.Parent.ui.Kit), require(Shared.Logic)
+local Looks = require(script.Parent.Looks)
 local M = {}
 local V, CF, A, C = Vector3.new, CFrame.new, CFrame.Angles, Color3.fromRGB
 local SMOOTH, NEON = Enum.Material.SmoothPlastic, Enum.Material.Neon
-M.GOAL = 21 -- seconds of running for one reward; the server allows one in 20
 local DECK = 1.7 -- how high the belt is
+local on: any = nil -- the treadmill under the player
 local FEET = 3 * Config.BodyScale
 -- main: the frame, trim: edges and posts, belt, mark: arrows on it, glow: thin light strips
 local LOOK: { any } = {
@@ -46,6 +47,10 @@ end
 function M.build(world: number, cf: CFrame, folder: Instance): any
 	local look = LOOK[world] or LOOK[1]
 	local parts: { BasePart } = {}
+	local metal: { { p: BasePart, role: string } } = {} -- the machine itself stays, a level only gives it other colours
+	local roll = look.belt:Lerp(Color3.new(), 0.25)
+	local extra = false -- true: what is built now belongs to one level only
+	local shade = look.main:Lerp(Color3.new(), 0.28)
 	local function box(size: Vector3, at: CFrame, color: Color3, o: any?): any
 		local p = Instance.new((o and o.class) or "Part") :: any
 		if o and o.shape then p.Shape = o.shape end
@@ -54,6 +59,9 @@ function M.build(world: number, cf: CFrame, folder: Instance): any
 		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 		p.Parent = folder
 		table.insert(parts, p)
+		if extra then return p end
+		local role = if o and o.neon then "glow" elseif color == look.main then "main" elseif color == look.trim then "trim" elseif color == shade then "shade" elseif color == look.belt then "belt" elseif color == roll then "roll" else nil
+		if role then table.insert(metal, { p = p, role = role }) end
 		return p
 	end
 	local stud = Mesh.studImage()
@@ -101,11 +109,10 @@ function M.build(world: number, cf: CFrame, folder: Instance): any
 		if not put(Mesh.ball(color, 3), V(1, 1, 1) * size, at) then box(V(1, 1, 1) * size, at, color, { shape = ball, soft = true }) end
 	end
 	local soft = { soft = true }
-	local shade = look.main:Lerp(Color3.new(), 0.28)
 	-- the deck with the running belt between two rollers
 	box(V(10.6, 1.1, 18), CF(0, 0.55, 0), shade)
 	local belt = box(V(7.4, 0.5, 16.4), CF(0, DECK - 0.25, 0.4), look.belt)
-	for _, z in { -7.8, 8.6 } do box(V(7.4, 1.2, 1.2), CF(0, DECK - 0.6, z), look.belt:Lerp(Color3.new(), 0.25), { shape = cyl, soft = true }) end
+	for _, z in { -7.8, 8.6 } do box(V(7.4, 1.2, 1.2), CF(0, DECK - 0.6, z), roll, { shape = cyl, soft = true }) end
 	local tex: any = nil
 	local img = arrows()
 	if img then
@@ -146,7 +153,13 @@ function M.build(world: number, cf: CFrame, folder: Instance): any
 	gui.Parent = screen
 	local big = Kit.text(look.name, 44, { Size = UDim2.new(1, -16, 0.56, 0), Position = UDim2.new(0, 8, 0.02, 0), TextColor3 = look.mark, Parent = gui })
 	local small = Kit.text("STEP ON AND RUN", 26, { Size = UDim2.new(1, -16, 0.38, 0), Position = UDim2.new(0, 8, 0.56, 0), Parent = gui })
-	-- what only this world has
+	-- what only this world has. The next levels take it away
+	local own: { any } = {}
+	if world == 5 then -- its round posts
+		for _, p in parts do if p:IsA("MeshPart") then table.insert(own, p) end end
+	end
+	local first = #parts + 1
+	extra = true
 	local spin: { any } = {}
 	if world == 1 then -- a wall of coloured bricks
 		local ink = { C(232, 52, 52), C(255, 204, 40), C(58, 190, 84), C(48, 132, 236), C(255, 128, 34) }
@@ -217,18 +230,161 @@ function M.build(world: number, cf: CFrame, folder: Instance): any
 		for _, q in spin do q.p.CFrame = cf * q.at * A(0, q.a + t, 0) * CF(0, 0, q.r) end
 	end
 	turn(0)
-	return { cf = cf, look = look, world = world, parts = parts, tex = tex, big = big, small = small, turn = if #spin > 0 then turn else nil, run = 0, metres = 0 }
+	local x: any = { cf = cf, look = look, world = world, parts = parts, tex = tex, big = big, small = small, turn = if #spin > 0 then turn else nil, run = 0, metres = 0, lvl = 1 }
+	for i = first, #parts do table.insert(own, parts[i]) end
+	x.metal, x.own = metal, own
+	function x.paint(p: any, color: Color3)
+		p.Color = color
+		for _, t in p:GetChildren() do if t:IsA("Texture") and t ~= tex then t.Color3 = Color3.new(math.min(color.R * 1.3, 1.25), math.min(color.G * 1.3, 1.25), math.min(color.B * 1.3, 1.25)) end end
+	end
+	function x.color(lvl: number, role: string): Color3
+		local q = Looks.of(world, lvl) or look
+		if role == "shade" then return q.main:Lerp(Color3.new(), 0.28) elseif role == "roll" then return q.belt:Lerp(Color3.new(), 0.25) end
+		return if role == "glow" then q.glow:Lerp(q.belt, 0.35) else (q :: any)[role]
+	end
+	-- builds the machine of a level; gives back the pieces of the old one (they are still there) and the new ones
+	function x.add(lvl: number): ({ BasePart }, { BasePart })
+		local old, n = x.own, #parts
+		table.clear(spin)
+		local q = Looks.of(world, lvl)
+		if q then
+			if world == 5 then for _, s in { -1, 1 } do skin(box(V(1.1, 5.4, 1.1), CF(4.5 * s, 5, -8.7), q.trim)) end end
+			q.build({ skin = skin, box = box, put = put, post = post, spin = spin, world = world })
+		end
+		local new = {}
+		for i = n + 1, #parts do table.insert(new, parts[i]) end
+		x.own, x.lvl = new, lvl
+		x.turn = if #spin > 0 then turn else nil
+		x.look = if q then q else look
+		small.Text = "LEVEL " .. lvl .. "  -  STEP ON"
+		return old, new
+	end
+	function x.drop(old: { any }) -- the pieces of the level before are gone
+		local dead = {}
+		for _, p in old do dead[p] = true; p:Destroy() end
+		for i = #parts, 1, -1 do if dead[parts[i]] then table.remove(parts, i) end end
+	end
+	function x.title()
+		big.Text, big.TextColor3 = x.look.name, x.look.mark
+		if tex then tex.Color3 = x.look.mark end
+	end
+	function x.set(lvl: number) -- at once, without a film
+		x.drop((x.add(lvl)))
+		for _, m in metal do x.paint(m.p, x.color(lvl, m.role)) end
+		x.title()
+	end
+	small.Text = "LEVEL 1  -  STEP ON"
+	return x
+end
+-- the film of a new level: the camera swings round, the old machine takes a breath, the new pieces fly in one after the other and click into place
+M.film = nil :: any -- the treadmill that is being rebuilt
+function M.upgrade(x: any, lvl: number, landed: () -> ())
+	M.film = x
+	local cam = workspace.CurrentCamera
+	local from, fov = cam.CFrame, cam.FieldOfView
+	cam.CameraType = Enum.CameraType.Scriptable
+	local gone, new = x.add(lvl)
+	local out, dead = {}, {}
+	for i, p in gone do -- the old machine flies apart
+		dead[p] = true
+		local at = x.cf:ToObjectSpace(p.CFrame)
+		out[i] = { p = p, cf = at, size = p.Size, far = CF(at.Position * V(2.1, 1, 1.5) + V(0, 9 + i % 5 * 2, 0)) * A(i, i * 1.7, 0), t = 0.75 + 0.5 * (i - 1) / math.max(#gone, 1) }
+	end
+	local fresh, old = {}, {}
+	for _, p in new do fresh[p] = true end
+	for _, p in x.parts do if not dead[p] and not fresh[p] then table.insert(old, { p = p, cf = x.cf:ToObjectSpace(p.CFrame), size = p.Size }) end end
+	if x.turn then x.turn(x.at or 0) end
+	local turn = x.turn
+	x.turn = nil
+	local fly = {}
+	for i, p in new do
+		local at = x.cf:ToObjectSpace(p.CFrame)
+		local a = i * 2.4
+		fly[i] = { p = p, cf = at, size = p.Size, far = CF(at.Position + V(math.cos(a) * 15, 13 + 5 * math.sin(i * 1.7), math.sin(a) * 15)) * A(a, a * 1.3, 0), t = 1.4 + 1.5 * (i - 1) / math.max(#new, 1) }
+		p.Size, p.CFrame = p.Size * 0.01, x.cf * fly[i].far
+	end
+	local color, metal = x.look.main, {}
+	for i, m in x.metal do
+		local z = x.cf:PointToObjectSpace(m.p.Position)
+		metal[i] = { p = m.p, was = m.p.Color, to = x.color(lvl, m.role), t = 1.1 + 1.3 * math.clamp((9 - z.Z) / 20, 0, 1) }
+	end
+	local T = 5
+	local body = Players.LocalPlayer.Character
+	local done, hum, clicks = false, false, 0
+	Fx.sound("whoosh", 0.9, 0.5)
+	local ok, err = pcall(Fx.run, T, function(q)
+		local t = q * T
+		-- the camera
+		local a = 0.75 - 1.5 * Fx.smooth(t / T)
+		local eye = x.cf * V(math.sin(a) * 34, 15 - 2 * Fx.smooth(t / T), math.cos(a) * 34 - 4)
+		local want = CFrame.lookAt(eye, x.cf * V(0, 9, -3.5))
+		local k = Fx.smooth(t / 1.05)
+		cam.CFrame, cam.FieldOfView = from:Lerp(want, k), fov + (58 - fov) * k
+		-- the player does not stand in the picture
+		if body then for _, p in body:GetDescendants() do if p:IsA("BasePart") or p:IsA("Decal") then (p :: any).LocalTransparencyModifier = Fx.smooth(t / 0.5) * (1 - Fx.smooth((t - T + 0.5) / 0.5)) end end end
+		-- the machine takes a breath and jumps a little when everything has landed
+		if t > 0.7 and not hum then hum = true; Fx.sound("rise", 1.4, 0.35) end
+		local b = 1 - 0.07 * Fx.smooth((t - 0.6) / 0.5) * (1 - Fx.smooth((t - 3.45) / 0.12)) + (if t > 3.5 then 0.09 * math.exp(-(t - 3.5) * 6) * math.sin((t - 3.5) * 20) else 0)
+		if t > 0.55 and t < 4.6 then for _, o in old do o.p.Size, o.p.CFrame = o.size * b, x.cf * (CF(o.cf.Position * b) * o.cf.Rotation) end end
+		for _, m in metal do
+			local c = Fx.smooth((t - m.t) / 0.35)
+			if c > 0 and not m.done then
+				m.done = c >= 1
+				x.paint(m.p, m.was:Lerp(m.to, c):Lerp(Color3.new(1, 1, 1), 0.7 * math.sin(c * math.pi)))
+			end
+		end
+		for _, f in out do
+			local c = math.clamp((t - f.t) / 0.6, 0, 1)
+			if c > 0 and not f.done then
+				f.done = c >= 1
+				local e = c * c * (3 - 2 * c)
+				f.p.Size, f.p.CFrame = f.size * math.max(1 - e, 0.01), x.cf * f.cf:Lerp(f.far, e)
+				if f.done then f.p.Transparency = 1 end
+			end
+		end
+		for _, f in fly do
+			local c = (t - f.t) / 0.55
+			if c <= 0 or f.done then continue end
+			if c >= 1 then
+				f.done = true
+				clicks += 1
+				if clicks % 3 == 1 then Fx.sound("tick", 0.8 + 0.9 * clicks / #fly, 1) end
+			end
+			local e = Fx.smooth(math.min(c, 1))
+			local over = 1 + 0.35 * math.sin(e * math.pi)
+			f.p.Size, f.p.CFrame = f.size * math.max(math.min(e * 1.6, 1) * over, 0.01), x.cf * f.far:Lerp(f.cf, e)
+		end
+		if t > 3.55 and not done then
+			done = true
+			for i = 1, 3 do Fx.burst((x.cf * CF(0, 4 + i * 3, -4)).Position, if i == 2 then color else x.look.glow, 22, 34, 1.5, if i == 2 then "star" else nil) end
+			Fx.sound("boom", 1.7, 0.35); Fx.sound("reveal", 1.1, 0.8); Fx.shake(0.25)
+			x.title()
+			x.big.Text = "LEVEL " .. lvl .. "!"
+			landed()
+		end
+	end)
+	if not ok then warn(err) end
+	for _, o in old do o.p.Size, o.p.CFrame = o.size, x.cf * o.cf end
+	for _, f in fly do f.p.Size, f.p.CFrame = f.size, x.cf * f.cf end
+	x.drop(gone)
+	for _, m in x.metal do x.paint(m.p, x.color(lvl, m.role)) end
+	x.turn, x.rate = turn, 0
+	x.title()
+	M.film = nil
+	if body then for _, p in body:GetDescendants() do if p:IsA("BasePart") or p:IsA("Decal") then (p :: any).LocalTransparencyModifier = 0 end end end
+	task.delay(2, function() if x.big.Parent and on ~= x then x.big.Text = x.look.name end end)
 end
 
 -- ---------- the panel at the bottom ----------
 local panel: any = nil
 local leave = false
+M.buy = nil :: (() -> ())? -- the button of the next level
 local function open(parent: Instance, x: any, s: any)
 	if panel then panel.root:Destroy() end
 	local look = x.look
 	local root = Kit.new("Frame", { Name = "Run", BackgroundTransparency = 1, Size = UDim2.fromOffset(620, 146), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -128), Parent = parent })
 	if Kit.phone then Kit.new("UIScale", { Scale = 1.3, Parent = root }) end
-	local plate = Kit.block(look.panel, { Look = "plate", Studs = 26, Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(0, 330), Radius = 18, Stroke = 5, Parent = root })
+	local plate = Kit.block(look.panel or look.main, { Look = "plate", Studs = 26, Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(0, 330), Radius = 18, Stroke = 5, Parent = root })
 	-- the boot stands out of the plate, like the globe of the zone
 	local boot = Kit.icon("Boot", { Size = UDim2.fromOffset(112, 112), Position = UDim2.fromOffset(-34, -20), ZIndex = 6, Parent = plate })
 	Kit.text(look.name, 27, { Size = UDim2.fromOffset(270, 38), Position = UDim2.fromOffset(86, 7), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3, Parent = plate })
@@ -261,8 +417,23 @@ local function open(parent: Instance, x: any, s: any)
 	if Kit.touch then -- a finger is wider than the button: around it counts too
 		Kit.click(Kit.new("TextButton", { Name = "Finger", Text = "", BackgroundTransparency = 1, Size = UDim2.fromOffset(180, 84), Position = UDim2.fromOffset(446, 72), ZIndex = 3, Parent = plate }), function() leave = true end)
 	end
+	-- the next level can be bought while he runs. The button is green when he has enough coins
+	local up: any, was = nil, nil :: boolean?
+	local cost = L.millCost(x.world, x.lvl)
+	local function offer(s_: any)
+		local rich = cost ~= nil and s_.coins >= cost
+		if was == rich and up then return end
+		if up then up:Destroy() end
+		was = rich
+		if cost then
+			up = Kit.button("LEVEL " .. x.lvl + 1 .. "   " .. L.fmt(cost), if rich then Theme.Green else Theme.Grey, { Name = "Upgrade", Size = UDim2.fromOffset(330, 62), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -14), Icon = "Coin", TextSize = 27, ZIndex = 7, Parent = plate }, function() if M.buy then M.buy() end end)
+		else
+			up = Kit.block(Theme.Yellow, { Name = "Upgrade", Look = "plate", Studs = 24, Size = UDim2.fromOffset(240, 48), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -14), Radius = 13, Stroke = 4, ZIndex = 7, Parent = plate }, { Kit.text("MAX LEVEL", 25, { Size = UDim2.fromScale(1, 1), ZIndex = 9 }) })
+		end
+	end
+	offer(s)
 	Fx.tween(plate, 0.45, { Position = UDim2.new() }, Enum.EasingStyle.Back)
-	panel = { root = root, plate = plate, way = way, fast = fast, boot = boot, marks = marks, bar = bar, at = 0 }
+	panel = { offer = offer, root = root, plate = plate, way = way, fast = fast, boot = boot, marks = marks, bar = bar, at = 0 }
 end
 local function close()
 	local p = panel
@@ -273,7 +444,6 @@ local function close()
 end
 
 -- ---------- running ----------
-local on: any = nil -- the treadmill under the player
 local off: any = nil -- he has just left this one: it takes him again only after he was away from it
 local speed, since, free, jump = 0, 0, false, false
 -- leaving: seconds when he pushes off, when he lands, when it is over
@@ -287,6 +457,7 @@ local function inside(x: any, p: Vector3, more: number): boolean
 	return math.abs(r.X) < 3.6 + more and math.abs(r.Z - 0.4) < 7.4 + more and r.Y > DECK - 0.8 and r.Y < DECK + 4
 end
 function M.running(): boolean return on ~= nil end
+function M.again() off = nil end -- after the film of a new level he runs on
 local pose: any = nil -- the run; after the belt it melts into the normal animation
 local hop = false
 function M.stop(root: BasePart?, soft: boolean?)
@@ -298,7 +469,7 @@ function M.stop(root: BasePart?, soft: boolean?)
 	if not x then return end
 	on, off, Body.run = nil, x, nil
 	if root then root.Anchored = false end
-	x.big.Text, x.small.Text = x.look.name, "STEP ON AND RUN"
+	x.big.Text, x.small.Text = x.look.name, "LEVEL " .. x.lvl .. "  -  STEP ON"
 	close()
 end
 -- list: all treadmills of the world; gui: where the panel lives; pay: asks the server for the coins
@@ -306,7 +477,12 @@ function M.step(dt: number, t: number, list: { any }, root: BasePart, hum: Human
 	local feet = root.Position - V(0, FEET, 0)
 	local eye = workspace.CurrentCamera.CFrame.Position
 	for _, x in list do
-		if x.turn and (x.cf.Position - eye).Magnitude < 220 then x.turn(t * (if x == on then 1.6 else 0.5)) end
+		if s and M.film == nil and x.lvl < L.mill(s, x.world) then x.set(L.mill(s, x.world)) end
+		if x.turn and (x.cf.Position - eye).Magnitude < 220 then -- faster while he runs, and never a jump
+			x.rate = (x.rate or 0) + ((if x == on then 1.6 else 0.5) - (x.rate or 0)) * (1 - math.exp(-dt * 2))
+			x.at = (x.at or 0) + dt * x.rate
+			x.turn(x.at)
+		end
 		if x.tex and x ~= on and (x.cf.Position - eye).Magnitude < 160 then x.tex.OffsetStudsV = -t * 1.6 % 4.1 end
 	end
 	if pose and not on and not hop then
@@ -412,7 +588,8 @@ function M.step(dt: number, t: number, list: { any }, root: BasePart, hum: Human
 	x.run += dt
 	x.belt = ((x.belt or 0) + speed * dt) % 4.1
 	if x.tex then x.tex.OffsetStudsV = -x.belt end
-	if x.run >= M.GOAL then
+	local goal = L.runTime(s, x.lvl)
+	if x.run >= goal then
 		x.run = 0
 		pay(x)
 		Fx.burst(root.Position + V(0, 2, 0), Theme.Yellow, 16, 20, 1.1)
@@ -425,8 +602,9 @@ function M.step(dt: number, t: number, list: { any }, root: BasePart, hum: Human
 		p.boot.Rotation, p.boot.Position = -8 + 7 * math.sin(x.phase), UDim2.fromOffset(-34, -20 - 6 * math.abs(math.cos(x.phase)))
 		p.at = (p.at + speed * dt * 9) % 42
 		for i, l in p.marks do l.Position = UDim2.new(0, (i - 1) * 42 - 21 + p.at, 0.5, 0) end
-		Kit.fill(p.bar, x.run / M.GOAL)
-		p.bar.Label.Text = "Reward in " .. math.ceil(M.GOAL - x.run) .. "s"
+		p.offer(s)
+		Kit.fill(p.bar, x.run / goal)
+		p.bar.Label.Text = "Reward in " .. math.ceil(goal - x.run) .. "s"
 	end
 end
 return M

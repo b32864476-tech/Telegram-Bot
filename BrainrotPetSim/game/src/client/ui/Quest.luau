@@ -3,7 +3,7 @@
 local Kit = require(script.Parent.Kit)
 local T = Kit.T
 local M = {}
-local PIC: { [string]: string } = { coins = "Coin", egg = "egg_W1E1", auto = "Sword", menu = "Gift", gate = "Lock" }
+local PIC: { [string]: string } = { coins = "Coin", egg = "egg_W1E1", auto = "Sword", menu = "Gift", gate = "Lock", foe = "Sword", power = "Bolt", run = "Boot" }
 function M.build(): any
 	local px = UDim2.fromOffset
 	local box = Kit.block(T.Blue, { Name = "Quest", Look = "plate", Studs = 26, Size = px(640, 88), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -126), Radius = 13, Stroke = 5, ZIndex = 8 })

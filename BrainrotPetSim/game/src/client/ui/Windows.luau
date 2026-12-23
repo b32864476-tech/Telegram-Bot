@@ -137,6 +137,8 @@ end
 
 local Fusion = require(script.Parent.Fusion)
 function W.Fusion(ctx) ctx.petCard = W.petCard; return Fusion.build(ctx) end
+local Mill = require(script.Parent.Mill)
+W.Mill = Mill.build
 
 function W.Index(ctx)
 	local s = ctx.s
@@ -264,6 +266,7 @@ end
 function W.Settings(ctx)
 	local s = ctx.s
 	local w = Kit.window("SETTINGS", "Gear", T.Grey, 640, 100 + #Config.Settings * 69 + 64) -- as high as its lines
+	button("Watch guide", T.Blue, { Name = "Guide", Size = px(190, 46), Position = UDim2.new(1, -250, 0, 14), TextSize = 21, ZIndex = 4, Parent = w.root }, function() if ctx.tour then ctx.tour() end end)
 	local area = new("Frame", { BackgroundTransparency = 1, Size = sc(1, 1), Parent = w.body }, { Kit.list(9) })
 	do -- a code: type it and take the present
 		local r = block(T.Panel2, { Name = "Codes", Size = UDim2.new(1, -8, 0, 64), LayoutOrder = 100, Radius = 14, Parent = area })

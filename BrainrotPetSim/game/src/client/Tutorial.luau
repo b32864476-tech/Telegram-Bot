@@ -288,12 +288,16 @@ end
 
 -- ---------- steps ----------
 -- { text, goal(state) -> world point or nil, done(state) -> bool, button = hud button name }
--- the first egg, the first enemy, the first present: after that the player knows everything that is needed
+-- the first egg, the first enemy, then the guide (client/Tour), the first upgrade, a run, the first present and the way to the second zone.
+-- text may be a function of the state. tour: the guide is shown when this step is done
 T.beat = false -- the first enemy is defeated, see On.Reward
 T.Steps = {
 	{ text = "Go to the spinning egg and open it!", goal = "egg", done = function(s: any) return #s.pets > 0 or (s.eggs or 0) > 0 end },
-	{ text = "Tap an enemy to attack it!", goal = "foe", done = function(_: any) return T.beat end },
+	{ text = "Tap an enemy: your pets fight and bring you coins!", goal = "foe", tour = true, done = function(_: any) return T.beat end },
 	{ text = "Open Rewards: daily present!", goal = "menu", soft = 45, done = function(s: any) return s.daily > 0 end },
+	{ text = function(s: any) local c = L.upgradeCost("power", s.up.power or 0); return if s.coins >= c then "Go to UPGRADES and buy Pet Power!" else "Beat enemies: " .. L.fmt(s.coins) .. " / " .. L.fmt(c) .. " coins for Pet Power" end, goal = "power", done = function(s: any) return (s.up.power or 0) > 0 end },
+	{ text = "Run on a treadmill: it gives coins and speed!", goal = "run", soft = 120, done = function(s: any) return s.speed > 0 end },
+	{ text = function(s: any) local c = L.zonePrice(1, 2); return if s.coins >= c then "Go to the gate and unlock the new zone!" else "New zone: " .. L.fmt(s.coins) .. " / " .. L.fmt(c) .. " coins. Beat enemies, open eggs!" end, goal = "gate", done = function(s: any) return s.unlocked["12"] == true end },
 } :: { any }
 T.since = nil :: number?
 return T

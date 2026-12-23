@@ -57,7 +57,7 @@ function L.clock(sec: number): string
 end
 
 function L.new(now: number): State
-	return { coins = 100, gems = 10, speed = 0, rebirths = 0, world = 1, zone = 1, total = 0, donated = 0, pets = {}, fuse = {}, index = {}, up = {}, boosts = {}, gifts = {}, codes = {}, settings = { music = true, musicVol = 0.7, sfx = true, fast = false, others = true, auto = false, skip = false, speed = true }, passes = {}, daily = 0, spin = 0, spins = 0, unlocked = { ["11"] = true }, joined = now, last = now, playtime = 0, receipts = {}, given = {}, promise = {}, eggs = 0, tutorial = 0, streak = 0, stats = {}, quests = { day = 0, n = {}, got = {} }, goals = {}, book = 0 }
+	return { coins = 100, gems = 10, speed = 0, rebirths = 0, world = 1, zone = 1, total = 0, donated = 0, pets = {}, fuse = {}, mill = {}, index = {}, up = {}, boosts = {}, gifts = {}, codes = {}, settings = { music = true, musicVol = 0.7, sfx = true, fast = false, others = true, auto = false, skip = false, speed = true }, passes = {}, daily = 0, spin = 0, spins = 0, unlocked = { ["11"] = true }, joined = now, last = now, playtime = 0, receipts = {}, given = {}, promise = {}, eggs = 0, tutorial = 0, streak = 0, stats = {}, quests = { day = 0, n = {}, got = {} }, goals = {}, book = 0 }
 end
 -- fills fields that old saves do not have yet
 function L.repair(s: any, now: number): State
@@ -170,9 +170,20 @@ function L.walk(s: State, w: number, z: number, now: number): number
 	local own = math.min(Config.Speed.base * L.boost(s, "walk", w, z, now), 90)
 	return math.min(own + (if s.settings.speed then Config.Speed.gain * (math.clamp(s.speed, 0, Config.Speed.max) / Config.Speed.max) ^ Config.Speed.bend else 0), Config.Speed.top)
 end
--- one reward of a treadmill: coins, speed
-function L.run(s: State): (number, number)
-	return L.scale(s) * 2, math.clamp(Config.Speed.max - s.speed, 0, Config.Speed.step[s.world] or 2)
+-- the level of the treadmills of a world, and what the next one costs (nil: it is the last one)
+function L.mill(s: State, w: number): number return math.clamp(math.floor(tonumber(s.mill[tostring(w)]) or 1), 1, Config.Mill.max[w] or 1) end
+function L.millCost(w: number, lvl: number): number?
+	local max = Config.Mill.max[w]
+	if not max or lvl >= max then return nil end
+	local z = math.clamp(math.ceil(lvl / (max - 1) * 4), 1, 4)
+	return math.floor(L.zone(w, z).reward * Config.Mill.price * Config.Mill.step ^ lvl)
+end
+-- seconds of running for one reward
+function L.runTime(s: State, lvl: number?): number return Config.Mill.time / (1 + Config.Mill.fast * ((lvl or L.mill(s, s.world)) - 1)) end
+-- one reward of a treadmill: coins, speed. lvl: as if it had this level
+function L.run(s: State, lvl: number?): (number, number)
+	local n = (lvl or L.mill(s, s.world)) - 1
+	return L.scale(s) * 2 * (1 + Config.Mill.coins * n), math.clamp(Config.Speed.max - s.speed, 0, (Config.Speed.step[s.world] or 2) + (Config.Mill.speed[s.world] or 1) * n)
 end
 function L.teamPower(s: State): number
 	local n = 0

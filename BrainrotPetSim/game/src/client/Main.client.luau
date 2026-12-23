@@ -9,7 +9,7 @@ L.init(Data)
 local C = script.Parent
 local Mesh, Fx, World, Pets, Puppet, Hatch, Travel, Tutorial = require(C.Mesh), require(C.Fx), require(C.World), require(C.Pets), require(C.Puppet), require(C.Hatch), require(C.Travel), require(C.Tutorial)
 local Meteor, Sky = require(C.Meteor), require(C.Sky)
-local Cam = require(C.Cam)
+local Cam, Tour = require(C.Cam), require(C.Tour)
 local Fuse = require(C.Fuse)
 local Roam, Plates = require(C.Roam), require(C.Plates)
 local Treadmill, Veil = require(script.Parent.Treadmill), require(C.Veil)
@@ -70,7 +70,7 @@ workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 fit()
 local Boss = require(script.Parent.Boss)
 Hatch.gui, Travel.gui, Tutorial.gui, Boss.gui, Meteor.gui = topFull, topFull, topFull, topFull, topFull
-Fuse.gui, Roam.gui = topFull, topFull
+Fuse.gui, Roam.gui, Tour.gui = topFull, topFull, topFull
 
 -- loading picture; studs and icons can be drawn from the very first frame
 task.spawn(Art.load)
@@ -616,6 +616,46 @@ act = function(name: string, ...: any): (boolean, any)
 		if locked or Hatch.busy then return false end
 		if L.fuseLeft(s, now()) == 0 and #s.pets < L.storage(s) then close() end -- at once: an open window would show the new pet before the film
 	end
+	if name == "Mill" then -- the treadmill he stands at is rebuilt before his eyes
+		local _, root = character()
+		if locked or not root then return false end
+		local x: any, near = nil, math.huge
+		for _, q in World.toys do
+			local d = if q.kind == "Treadmill" then (q.cf.Position - root.Position).Magnitude else math.huge
+			if d < near then x, near = q, d end
+		end
+		if not x then return false end
+		local ran = Treadmill.running()
+		Treadmill.film = x -- the new level must not appear before the film
+		local ok, msg, lvl = Act:InvokeServer("Mill")
+		if not ok then
+			Treadmill.film = nil
+			note(msg or "Not now", false); Fx.sound("error")
+			return false
+		end
+		locked = true
+		close()
+		cinema(true)
+		local fine, err = pcall(Treadmill.upgrade, x, lvl, function()
+			local box = Kit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(900, 190), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.24), ZIndex = 41, Parent = topFull })
+			local pop = Kit.new("UIScale", { Scale = 0, Parent = box })
+			Kit.text("LEVEL " .. lvl .. "!", 104, { FontFace = Theme.Round, Size = UDim2.new(1, 0, 0, 120), TextColor3 = x.color(lvl, "main"), Outline = 8, ZIndex = 42, Parent = box })
+			Kit.text("More coins and speed for every run", 30, { FontFace = Theme.Round, Size = UDim2.new(1, 0, 0, 44), Position = UDim2.fromOffset(0, 122), Outline = 4, ZIndex = 42, Parent = box })
+			Fx.tween(pop, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+			task.delay(2, function()
+				Fx.tween(pop, 0.3, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+				task.wait(0.35)
+				box:Destroy()
+			end)
+		end)
+		if not fine then warn(err); Treadmill.film = nil end
+		Cam.back()
+		cinema(false)
+		locked = false
+		if ran then Treadmill.again() end
+		refreshHud()
+		return true
+	end
 	if name == "Spin" and spinning then return false end
 	local args = { ... }
 	if name == "Spin" then Gain.quiet = true end
@@ -1084,6 +1124,19 @@ local GO: { [string]: { any } } = {
 	Wheel = { "Spin the Wheel", "Wheel", Theme.Purple }, Teleport = { "Travel", "Globe", Theme.Blue }, Egg = { "Open Eggs", "Gift", Theme.Green }, [""] = { "Open Chest", "Chest", Theme.Yellow },
 }
 GO.Zone = { "Unlock Zone", "Lock", Theme.Yellow }
+GO.Mill = { "Upgrade", "Boot", Theme.Blue }
+-- behind a treadmill: its next level
+local function millAt(p: Vector3): any
+	for _, x in World.toys do
+		if x.kind ~= "Treadmill" then continue end
+		local r = x.cf:PointToObjectSpace(p)
+		if math.abs(r.X) < 9 and r.Z > 8 and r.Z < 21 and math.abs(r.Y) < 8 then
+			x.spot = x.spot or { kind = "Mill", win = "Mill" }
+			return x.spot
+		end
+	end
+	return nil
+end
 -- the closed zone the player stands next to: E opens the window where the way in can be bought
 local closed: { [number]: any } = {}
 for z = 1, 4 do closed[z] = { kind = "Zone", win = "Zone", zone = z } end
@@ -1151,7 +1204,7 @@ local function walkUp(p: Vector3)
 	for _, q in spots do
 		if (Vector3.new(q.at.X, p.Y, q.at.Z) - p).Magnitude < q.r and math.abs(q.at.Y - p.Y) < 16 then at = q break end
 	end
-	at = at or closedZone(p)
+	if Treadmill.running() then at = nil else at = at or closedZone(p) or millAt(p) end
 	if at == inside then return end
 	local old = inside
 	inside = at
@@ -1389,6 +1442,30 @@ end
 
 -- ---------- tutorial ----------
 local tutBox: any = nil
+local tutStep = 0
+-- the flight over the island, see client/Tour
+local function tour()
+	if locked or Tour.on or World.id == 0 or World.progress < 1 then return end
+	locked = true
+	close()
+	cinema(true)
+	Tutorial.guide(0, Vector3.zero, nil)
+	local ok, err = pcall(Tour.play, s)
+	if not ok then warn(err) end
+	cinema(false)
+	locked = false
+end
+ctx.tour = function() task.spawn(tour) end
+Tour.data = Data
+Treadmill.buy = function() task.spawn(act, "Mill") end
+local function spotOf(name: string): Vector3?
+	for _, q in spots do if q.win == name then return q.at end end
+	return nil
+end
+local function nearFoe(): Vector3?
+	local b = if Pets.target and Pets.target.foe then Pets.target else nearest(1000, true)
+	return if b then b.cf.Position + Vector3.new(0, (if b.foe then 12 else 8.5) * b.s + (if b == Pets.target then 3.5 else 0), 0) else nil
+end
 local function tutorial(t: number, root: BasePart)
 	local step = Tutorial.step
 	local def: any = Tutorial.Steps[step]
@@ -1403,8 +1480,12 @@ local function tutorial(t: number, root: BasePart)
 		tutBox.Parent = hudFull
 	end
 	tutBox.Visible = win == nil and not Treadmill.running() -- there is the panel of the treadmill
-	if tutBox.Label.Text ~= def.text then
-		require(C.ui.Quest).show(tutBox, def.text, def.goal, step, #Tutorial.Steps)
+	local words = if type(def.text) == "function" then def.text(s) else def.text
+	if tutStep == step then
+		if tutBox.Label.Text ~= words then tutBox.Label.Text = words end -- the coins are counted
+	else
+		tutStep = step
+		require(C.ui.Quest).show(tutBox, words, def.goal, step, #Tutorial.Steps)
 		local sc = tutBox:FindFirstChildOfClass("UIScale") or Kit.new("UIScale", { Parent = tutBox })
 		sc.Scale = 0.6
 		Fx.tween(sc, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
@@ -1429,7 +1510,17 @@ local function tutorial(t: number, root: BasePart)
 			if b then goalAt = b.cf.Position + Vector3.new(0, (if b.foe then 12 else 8.5) * b.s + (if b == Pets.target then 3.5 else 0), 0) end
 		elseif def.goal == "gate" then
 			local g = World.gates[2]
-			if g then goalAt = g.cf.Position + Vector3.new(0, 14, 0) end
+			if g and s.coins >= L.zonePrice(1, 2) then goalAt = g.cf.Position + Vector3.new(0, 14, 0) end
+		elseif def.goal == "power" then
+			local at = spotOf("Upgrades")
+			goalAt = if s.coins >= L.upgradeCost("power", s.up.power or 0) then at and at + Vector3.new(0, 7, 0) else nearFoe()
+		elseif def.goal == "run" then
+			local near = math.huge
+			for _, x in World.toys do
+				local open_ = x.kind == "Treadmill" and s.unlocked[World.id .. "" .. Places.zone(World.data, x.cf.Position - Places.Offset[World.id])]
+				local d = if open_ then (x.cf.Position - root.Position).Magnitude else math.huge
+				if d < near then goalAt, near = (x.cf * CFrame.new(0, 7, 5)).Position, d end
+			end
 		elseif def.goal == "auto" and hud then
 			Tutorial.point = hud.auto
 		elseif def.goal == "menu" and hud then
@@ -1441,6 +1532,13 @@ local function tutorial(t: number, root: BasePart)
 		Fx.sound("reveal", 1.3)
 		Tutorial.step += 1
 		task.spawn(function() Act:InvokeServer("Tutorial", step) end)
+		if def.tour then
+			task.spawn(function()
+				task.wait(1.2) -- the coins fly in first
+				while win or prizeCard or locked or Hatch.busy or Treadmill.running() do task.wait(0.3) end
+				tour()
+			end)
+		end
 		if not Tutorial.Steps[Tutorial.step] then
 			task.spawn(function()
 				while win or prizeCard do task.wait(0.2) end
@@ -1631,7 +1729,7 @@ while prizeCard do task.wait(0.1) end
 arrive()
 locked = false
 refreshHud()
-local old = s.tutorial == 1 and (s.total > 3000 or s.rebirths > 0) -- played before the second step existed
+local old = (s.tutorial or 0) >= 1 and s.tutorial < #Tutorial.Steps and (s.unlocked["12"] or s.rebirths > 0) -- played before the later steps existed
 if old then task.spawn(function() Act:InvokeServer("Tutorial", #Tutorial.Steps) end) end
 Tutorial.step = if old or (s.tutorial or 0) >= #Tutorial.Steps then 0 else (s.tutorial or 0) + 1
 -- the starter pack shows itself once, when the player has played a while and nothing else is going on

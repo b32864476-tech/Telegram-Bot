@@ -203,7 +203,7 @@ function A.Toy(env, s, kind, i)
 	local r = k and Core.Toys[k]
 	if not r or not n or not k then return false end
 	local key = s.world .. k .. n
-	if env.now - (env.toy[key] or -1e9) < (if k == "Treadmill" then 20 else 45) or env.now - (env.toy.any or 0) < 1 then return false end
+	if env.now - (env.toy[key] or -1e9) < (if k == "Treadmill" then L.runTime(s) - 1 else 45) or env.now - (env.toy.any or 0) < 1 then return false end
 	if not env.near(k, s.world, n) then return false end
 	env.toy[key], env.toy.any = env.now, env.now
 	local coins = if k == "Pen" then L.arena(s, env.now) else L.scale(s) * r * 4
@@ -215,6 +215,20 @@ function A.Toy(env, s, kind, i)
 	end
 	Core.coins(s, coins)
 	return true, "+" .. L.fmt(coins) .. " coins" .. (if fast > 0 then "   +" .. fast .. " speed" else "")
+end
+-- the next level of the treadmills of this world
+function A.Mill(env, s)
+	local w = s.world
+	local lvl = L.mill(s, w)
+	local cost = L.millCost(w, lvl)
+	if not cost then return false, "It is at the highest level" end
+	local near = false
+	for i = 1, 5 do near = near or env.near("Treadmill", w, i) == true end
+	if not near then return false, "Go to a treadmill" end
+	if s.coins < cost then return false, "Not enough coins" end
+	s.coins -= cost
+	s.mill[tostring(w)] = lvl + 1
+	return true, nil, lvl + 1
 end
 function A.Tutorial(_, s, step)
 	local n = int(step, 0, 20)
