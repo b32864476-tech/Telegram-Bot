@@ -136,12 +136,14 @@ M.POSE = {
 	kneel = build({ high = 1.92, nod = 0.42, ra = 1.05, la = 0.1, ro = -0.3, lo = 0.16, rl = 0.05, ll = -1.5, rp = { 0.45, 2 }, lp = { -0.05, 0.55 }, roll = 0.04, head = 0.1 }),
 	kneel2 = build({ high = 2.05, nod = 0.56, ra = 0.95, la = -0.1, ro = -0.32, lo = 0.18, rl = 0, ll = -1.45, rp = { 0.4, 2 }, lp = { -0.1, 0.62 }, roll = -0.03, head = 0.05 }),
 	bent = build({ high = 2.6, nod = 0.46, ra = 0.62, la = -0.05, ro = -0.18, lo = 0.12, rl = 0.12, ll = -0.35, rp = { 0, 1.98 }, lp = { -0.35, 1.88 }, roll = 0.03, head = 0.1 }),
-	-- off a treadmill: the belt takes the feet away, he swings his arms, crouches, jumps with a turn, lands softly in his knees
-	tip = build({ high = 2.94, nod = -0.24, ra = 1.35, la = 0.75, ro = 0.55, lo = 0.75, rl = 0.42, ll = -0.12, roll = 0.06, head = 0.2 }),
-	tip2 = build({ high = 2.8, nod = 0.2, ra = 0.5, la = 1.5, ro = 0.8, lo = 0.5, rl = -0.2, ll = 0.35, roll = -0.08, head = -0.1 }),
-	leap = build({ high = 2.9, nod = 0.12, ra = 2.35, la = 2, ro = 0.5, lo = 0.6, rl = 0.6, ll = -0.45, rp = { 0.12, 2.25 }, lp = { -0.1, 2.1 }, head = -0.12 }),
-	reach = build({ high = 2.95, nod = 0.08, ra = 1.2, la = 1.1, ro = 0.85, lo = 0.9, rl = 0.18, ll = -0.1, head = 0.12 }),
-	absorb = build({ high = 1.98, nod = 0.66, ra = 0.55, la = 0.35, ro = 0.5, lo = 0.55, rl = 0, ll = -0.85, rp = { 0.36, 2 }, lp = { -0.4, 1.7 }, head = -0.25 }),
+	-- off a treadmill: finds his balance with open arms, bends the knees, pushes off, draws the legs up in the air, reaches for the ground, lands softly in both knees
+	sway = build({ high = 2.9, nod = -0.13, ra = 0.55, la = 0.4, ro = 0.85, lo = 0.95, rl = 0.2, ll = -0.14, roll = 0.05, head = 0.14 }),
+	squat = build({ high = 2.2, nod = 0.52, ra = -0.6, la = -0.65, ro = 0.22, lo = 0.22, rl = 0, ll = -0.36, rp = { 0.28, 2 }, lp = { -0.22, 1.94 }, head = -0.25 }),
+	spring = build({ high = 3, nod = 0.02, ra = 0.75, la = 0.7, ro = 0.35, lo = 0.35, rl = 0.12, ll = 0.02, head = -0.05 }),
+	tuck = build({ high = 2.95, nod = 0.24, ra = 0.95, la = 0.85, ro = 0.7, lo = 0.75, rl = 0.62, ll = 0.4, rp = { 0.12, 2.42 }, lp = { 0.05, 2.34 }, head = 0 }),
+	touch = build({ high = 2.96, nod = 0.1, ra = 0.6, la = 0.55, ro = 0.72, lo = 0.75, rl = 0.12, ll = -0.05, head = 0.14 }),
+	soft = build({ high = 2.02, nod = 0.62, ra = 0.7, la = 0.55, ro = 0.42, lo = 0.46, rl = 0, ll = -0.42, rp = { 0.34, 2 }, lp = { -0.24, 1.92 }, head = -0.28 }),
+	ease = build({ high = 2.62, nod = 0.26, ra = 0.12, la = 0.05, ro = 0.16, lo = 0.18, rl = 0.02, ll = -0.24, rp = { 0.12, 2 }, lp = { -0.12, 1.97 }, head = -0.12 }),
 	-- the trip: gathers strength, still lower, shoots up straight with the arms at the body, lands on one knee
 	gather = build({ high = 2.45, nod = 0.36, ra = -0.4, la = -0.45, ro = 0.14, lo = 0.14, rl = 0, ll = -0.42, rp = { 0.15, 2 }, lp = { -0.3, 1.98 }, head = -0.25 }),
 	load = build({ high = 2.05, nod = 0.62, ra = -0.8, la = -0.85, ro = 0.14, lo = 0.14, rl = 0, ll = -0.8, rp = { 0.3, 2 }, lp = { -0.4, 1.76 }, head = -0.1 }),

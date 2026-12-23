@@ -180,7 +180,7 @@ Python 3.13 и `pip install bpy numpy scipy scikit-image pillow` (bpy 5.3.1 тр
 - Getting up after the blast: `GETUP` in `Meteor.luau`, poses `hands`, `hands2`, `kneel`, `kneel2`, `bent` in `Body.POSE`.
 
 ## Treadmills, speed, water (23.12, seen in the real Studio)
-- `client/Treadmill.luau`: look of the treadmill per world (`LOOK`), auto run, bottom panel `Run`, STEP OFF (`LEAVE` poses from `Body.POSE`: tip, tip2, load, leap, reach, absorb). The root is anchored only 0.7 s after stepping on: the server must see the player there first, or the reward is refused.
+- `client/Treadmill.luau`: look of the treadmill per world (`LOOK`), auto run, bottom panel `Run`, STEP OFF (`LEAVE` poses from `Body.POSE`: sway, squat, spring, tuck, touch, soft, ease; the way back is one path without jumps in speed: `EDGE`, `LAND`, `REST`). The root is anchored only 0.7 s after stepping on: the server must see the player there first, or the reward is refused.
 - Speed: `Config.Speed` (points per reward by world, `max` 1500, 10 points = 1 stud/s, nobody walks faster than `top` 200), `L.walk`, `L.run`, state field `speed`, `settings.speed` = switch. The switch is `Hud.speed`, the last slot of the team bar, click only.
 - Water: `Mesh.waves()` (net of light) and `Mesh.stream()` (strokes of the current), both 512 px and seamless; moved by `W.move`, which `W.wind` runs every frame. Water is opaque: the engine draws names UNDER see-through surfaces.
 - Secret pet sign: `Sign.pet`, as it was before (name, SECRET, bonus).
@@ -192,3 +192,7 @@ Python 3.13 и `pip install bpy numpy scipy scikit-image pillow` (bpy 5.3.1 тр
 - `client/Veil.luau`: every frame after the camera scripts it moves `LocalTransparencyModifier` of players and pets by the state of `Hatch.busy` and `Treadmill.running()`; names, particles, lights and pet signs go with them. Only on the own screen. `Pets.veil` tells `Pets.step` to keep signs and trails off.
 - With Auto Hatch nobody comes back between two eggs (`Veil.auto`).
 - Not checked: other players (Studio had one player), Auto Hatch with several eggs in a row.
+
+## Treadmill: place and music (23.12)
+- The runner stands exactly on one spot (`spot` in `Treadmill.step`; measured: 0 studs in 240 frames).
+- The music was silent there because `Fx.near` fades it out within 12 studs of a zone border and the treadmills stand at one. While `Treadmill.running()` it is 1.

@@ -1186,7 +1186,7 @@ local function guard(t: number, root: BasePart, hum: Humanoid)
 		Fx.zoneMusic(World.id, z)
 		refreshHud()
 	end
-	Fx.near = math.clamp((Places.border(rel) - 12) / 45, 0, 1)
+	Fx.near = if Treadmill.running() then 1 else math.clamp((Places.border(rel) - 12) / 45, 0, 1) -- the treadmills stand close to a border, but the runner hears his music
 	-- next to the wall of a closed zone: buy it or hear the price
 	for q = 1, 4 do
 		if t > warned and not s.unlocked[World.id .. "" .. q] then

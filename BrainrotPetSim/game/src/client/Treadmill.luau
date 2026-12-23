@@ -229,9 +229,11 @@ end
 local on: any = nil -- the treadmill under the player
 local off: any = nil -- he has just left this one: it takes him again only after he was away from it
 local speed, since, free, jump = 0, 0, false, false
--- leaving: seconds when he jumps, when he lands, when it is over
-local JUMP, UP, OFF = 0.46, 0.98, 1.75
-local LEAVE = { { 0, "tip" }, { 0.14, "tip" }, { 0.28, "tip2" }, { 0.42, "load" }, { 0.6, "leap" }, { 0.88, "reach" }, { 1.08, "absorb" }, { 1.2, "absorb" }, { 1.5, "rise" }, { 1.75, "stand" } }
+-- leaving: seconds when he pushes off, when he lands, when it is over
+local JUMP, UP, OFF = 0.6, 1.2, 2
+local EDGE, LAND, REST = 6.2, 13.2, 14 -- where on the way back this happens (studs behind the middle)
+local FALL = 74 -- the pull to the ground of this jump: softer than the one of the game, one can see the pose
+local LEAVE = { { 0, "sway" }, { 0.24, "sway" }, { 0.5, "squat" }, { 0.66, "spring" }, { 0.9, "tuck" }, { 1.17, "touch" }, { 1.36, "soft" }, { 1.46, "soft" }, { 1.74, "ease" }, { 2, "stand" } }
 UIS.JumpRequest:Connect(function() jump = true end)
 local function inside(x: any, p: Vector3, more: number): boolean
 	local r = x.cf:PointToObjectSpace(p)
@@ -274,7 +276,7 @@ function M.step(dt: number, t: number, list: { any }, root: BasePart, hum: Human
 		for _, x in list do
 			if x ~= off and inside(x, feet, 0) then
 				on, speed, since, free, jump, leave = x, 0, t, false, false, false
-				x.metres = 0
+				x.metres, x.from = 0, root.CFrame
 				if not Body.fly or Body.fly == pose then
 					pose = { k = 0, pose = Body.sprint(0, 0) }
 					Body.fly = pose
@@ -292,31 +294,42 @@ function M.step(dt: number, t: number, list: { any }, root: BasePart, hum: Human
 	if not moving and t - since > 0.35 then free = true end -- the keys that brought him here do not count
 	if hum.Health <= 0 or not gui then M.stop(root) return end
 	if (jump or leave) and t - since > 0.4 then
-		local from = Body.sprint(x.phase, math.clamp((speed - 6) / 22, 0, 1))
 		local z0 = (x.cf:ToObjectSpace(root.CFrame)).Z
-		local carry = math.clamp(speed / 30, 0.45, 1)
+		local a0, w0, f0 = x.phase, 4.5 + speed * 0.31, math.clamp((speed - 6) / 22, 0, 1)
 		M.stop(root, true)
 		root.Anchored, hop = true, true
 		local f = pose
 		task.spawn(function()
 			local jumped, landed = false, false
+			local side = (LAND - EDGE) / (UP - JUMP) -- the speed over the ground in the air; the belt brings him up to it, so there is no jerk
+			local air = UP - JUMP
+			local vy = FALL * air / 2 - DECK / air
 			pcall(Fx.run, OFF, function(q)
 				local t_ = q * OFF
 				if hum.Health <= 0 or f and Body.fly ~= f then error("stopped") end
-				if landed and t_ > UP + 0.24 and hum.MoveDirection.Magnitude > 0.1 then error("walks") end -- he may go on at once
-				-- the pose melts out of the last step of the run
+				if landed and t_ > UP + 0.3 and hum.MoveDirection.Magnitude > 0.1 then error("walks") end -- he may go on at once
+				-- the run gets slower and slower for two more steps and melts into the jump
 				if f then
-					local p, k = Body.track(LEAVE, t_), Fx.smooth(t_ / 0.16)
-					for i = 1, #p do p[i] = (from[i] or 0) + (p[i] - (from[i] or 0)) * k end
+					local p = Body.track(LEAVE, t_)
+					local k = Fx.smooth((t_ - 0.04) / 0.4)
+					if k < 1 then
+						local u = math.min(t_, 0.44)
+						local run = Body.sprint(a0 + w0 * (u - u * u / 0.88 * 0.7), f0 * (1 - t_))
+						for i = 1, #run do p[i] = run[i] + ((p[i] or 0) - run[i]) * k end
+					end
 					f.pose, f.k = p, 1
 				end
-				-- the belt carries him back, then he flies in an arc and turns around
-				local away = math.clamp(t_ / JUMP, 0, 1)
-				local fly = math.clamp((t_ - JUMP) / (UP - JUMP), 0, 1)
-				local slide = z0 + 6.2 * carry * away * away
-				local z = slide + (14 - slide) * fly
-				local y = FEET + DECK * (1 - fly) + 15 * fly * (1 - fly) + 0.1
-				root.CFrame = x.cf * CF(0, y, z) * A(0, math.pi * Fx.smooth((t_ - JUMP + 0.06) / (UP - JUMP)), 0)
+				local z, y = REST, 0
+				if t_ < JUMP then
+					local k = t_ / JUMP
+					z, y = z0 + (EDGE - z0) * (3 * k * k - 2 * k * k * k) + side * JUMP * (k * k * k - k * k), DECK
+				elseif t_ < UP then
+					local w = t_ - JUMP
+					z, y = EDGE + side * w, DECK + vy * w - FALL * w * w / 2
+				else
+					z = REST - (REST - LAND) * math.exp(-(t_ - UP) * side / (REST - LAND)) -- the shoes slide out
+				end
+				root.CFrame = x.cf * CF(0, FEET + y, z)
 				if t_ > JUMP and not jumped then jumped = true; Fx.sound("jump", 1.1, 0.7) end
 				if t_ > UP and not landed then
 					landed = true
@@ -341,8 +354,9 @@ function M.step(dt: number, t: number, list: { any }, root: BasePart, hum: Human
 	if t - since > 0.7 and not root.Anchored then root.Anchored = true end -- not at once: first the server has to see that he is here
 	if not root.Anchored then root.AssemblyLinearVelocity = Vector3.zero end
 	speed += (30 - speed) * (1 - math.exp(-dt * 0.55))
-	local want = x.cf * CF(0, DECK + FEET, 0.6 + 0.35 * math.sin(t * 0.9)) + x.cf.RightVector * 0.18 * math.sin(t * 1.3)
-	root.CFrame = root.CFrame:Lerp(want, 1 - math.exp(-dt * 9))
+	-- he glides to the middle once and then stands there like nailed: only his body runs
+	local spot = x.cf * CF(0, DECK + FEET, 0.6)
+	root.CFrame = if t - since < 0.3 then x.from:Lerp(spot, Fx.smooth((t - since) / 0.3)) else spot
 	Body.run = math.max(speed, 5)
 	local fast = math.clamp((speed - 6) / 22, 0, 1)
 	x.phase += dt * (4.5 + speed * 0.31)

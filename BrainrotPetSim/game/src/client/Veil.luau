@@ -58,7 +58,7 @@ RunS:BindToRenderStep("BPS_Veil", Enum.RenderPriority.Camera.Value + 3, function
 	if Hatch.busy then lastEgg = now end
 	local egg = now - lastEgg < (if M.auto then 1.2 else 0.05)
 	if Treadmill.running() then lastRun = now end
-	local run = now - lastRun < 1 -- they come back when he has landed: before that they would run through the picture of his jump
+	local run = now - lastRun < 1.25 -- they come back when he has landed: before that they would run through the picture of his jump
 	local o1, o2, o3 = own, others, team
 	own, others, team = go(own, egg, dt), go(others, egg or run, dt), go(team, egg or run, dt)
 	-- the last write at 0 gives everything back as it was
