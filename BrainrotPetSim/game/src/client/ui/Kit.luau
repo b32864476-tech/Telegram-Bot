@@ -70,6 +70,45 @@ function Kit.text(text: string, size: number, props: Props?): any
 	return l
 end
 
+-- the outline does not meet in the middle of a wide hole (6, 8, 9, B), the map shines through it: ink lies under such holes, the outside stays as it is.
+-- where the hole is: x in parts of the letter, y and height in parts of the text size, from the middle of the line
+local HOLE: { [string]: { number } } = {
+	["0"] = { 0.5, 0, 0.36 }, ["4"] = { 0.42, 0.03, 0.2 }, ["6"] = { 0.5, 0.1, 0.24 }, ["8"] = { 0.5, 0, 0.44 }, ["9"] = { 0.5, -0.1, 0.24 },
+	A = { 0.5, 0.02, 0.16 }, B = { 0.47, 0, 0.44 }, D = { 0.47, 0, 0.36 }, O = { 0.5, 0, 0.36 }, P = { 0.5, -0.12, 0.2 }, Q = { 0.5, 0, 0.32 },
+	a = { 0.48, 0.09, 0.18 }, d = { 0.46, 0.09, 0.18 }, o = { 0.5, 0.09, 0.18 }, p = { 0.54, 0.09, 0.18 },
+}
+local wide: { [string]: number } = {}
+local function width(face: Font, size: number, c: string): number
+	local key = face.Family .. size .. c
+	if not wide[key] then
+		local q = Instance.new("GetTextBoundsParams")
+		q.Text, q.Font, q.Size, q.Width = string.rep(c, 20), face, size, 10000 -- one letter alone is rounded up
+		local ok, v = pcall(function() return game:GetService("TextService"):GetTextBoundsAsync(q) end)
+		if not ok then return size * 0.6 end
+		wide[key] = v.X / 20
+	end
+	return wide[key]
+end
+function Kit.plug(l: any, under: any) -- l begins at its left side, under: a frame behind it, just as large
+	local round = 0
+	local function draw()
+		round += 1
+		local mine, t, size, x, spots = round, l.Text, l.TextSize, 0, {}
+		for c in t:gmatch(".") do
+			local w, o = width(l.FontFace, size, c), HOLE[c]
+			if o then table.insert(spots, { x + w * o[1], o[2] * size, o[3] * size }) end
+			x += w
+		end
+		if mine ~= round then return end -- the number has changed while the letters were measured
+		under:ClearAllChildren()
+		for _, o in spots do
+			new("Frame", { Name = "Ink", BackgroundColor3 = T.Ink, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size * 0.22, o[3]), Position = UDim2.new(0, o[1], 0.5, o[2]), Parent = under }, { Kit.corner(4) })
+		end
+	end
+	l:GetPropertyChangedSignal("Text"):Connect(draw)
+	task.spawn(draw)
+end
+
 -- letters in the colours of a mutation; a white light runs over them every five seconds.
 -- a gradient of Roblox covers the whole label, the word is often shorter: so the colours are squeezed to where the letters really stand
 local shining: { any } = {}

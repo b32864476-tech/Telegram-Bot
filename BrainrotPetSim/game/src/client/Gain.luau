@@ -55,7 +55,7 @@ end
 function M.pour(k: string, from: Vector2, n: number, amount: number?)
 	local hud = M.hud
 	if not hud or not M.layer then return end
-	local pill = hud[k].Parent
+	local pill = hud[k].Parent.Parent -- the row: picture, number, plus
 	if Fx.low then n = math.ceil(n / 2) end
 	n = math.min(n, 40 - busy)
 	if amount then task.delay(0.55, function() if pill.Parent then plus(k, pill, amount) end end) end

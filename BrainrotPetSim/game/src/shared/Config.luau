@@ -104,7 +104,7 @@ return {
 	-- black outline around pets and things of the map: true = back again
 	Outline = false,
 	-- light of all worlds: 1 = normal, 0.9 = darker, 1.1 = brighter
-	WorldLight = 1,
+	WorldLight = 0.82,
 	-- for testing: only inside Roblox Studio you start with this much and it is filled up again. Players of the published game never get it. 0 = off (then Studio saves progress as usual)
 	StudioCoins = 1e27, StudioGems = 1e7,
 	-- a player comes back: coins the pets have earned (rate: share of what they earn while playing, for at most `most` seconds). After at least `away` seconds the card

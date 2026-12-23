@@ -192,6 +192,8 @@ local function passes(p: Player, d: P)
 	for _, g in Config.Passes do
 		if g.id ~= 0 then
 			local ok, own = pcall(function() return Market:UserOwnsGamePassAsync(p.UserId, g.id) end)
+			-- Roblox says that the maker of the game owns every pass. Fast Hatch would show the maker the eggs twice as fast as everybody sees them
+			if g.key == "Fast" and game.CreatorType == Enum.CreatorType.User and p.UserId == game.CreatorId then own = false end
 			if ok and own then Core.own(d.s, g, now()) elseif ok then d.s.passes[g.key] = nil end
 		else
 			d.s.passes[g.key] = nil

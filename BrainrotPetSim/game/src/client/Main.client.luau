@@ -236,6 +236,7 @@ local hud: any = nil
 local win: { name: string, root: any, scale: any, w: any }? = nil
 local zone = 0
 local locked = false -- cinematics on the screen
+local hatching = false -- an egg is paid, its film begins in a moment
 local act: (string, ...any) -> (boolean, any)
 
 local function goal(): (string, number, string)
@@ -372,6 +373,7 @@ local function close()
 end
 local build: (string, boolean) -> ()
 function build(name: string, animate: boolean)
+	if hatching and name == "Egg" and not animate then return end -- the pets of the window would blink and the new one would be seen before the film
 	if name == "Starter" and not animate then -- nothing on it changes, except that it is bought
 		if s.passes.Starter then close() end
 		return
@@ -605,11 +607,13 @@ act = function(name: string, ...: any): (boolean, any)
 		travel(w, z)
 		return true
 	end
-	if name == "Hatch" and (locked or Hatch.busy) then return false end
+	if name == "Hatch" and (locked or hatching or Hatch.busy) then return false end
 	if name == "Spin" and spinning then return false end
 	local args = { ... }
 	if name == "Spin" then Gain.quiet = true end
+	if name == "Hatch" then hatching = true end
 	local ok, msg, extra = Act:InvokeServer(name, ...)
+	if name == "Hatch" then hatching = false end
 	if name == "Spin" and not ok then Gain.release() end
 	if name == "Code" and ok then ctx.ui.code = nil end
 	if name == "Hatch" then

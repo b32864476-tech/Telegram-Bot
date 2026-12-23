@@ -298,7 +298,8 @@ function DO.Sound(a: Attack): boolean
 	strike(a, 1.1)
 	say(a, "boom", 0.7, 1.1); say(a, "sonic", 1.3, 0.6); say(a, "smash", 0.7, 0.7)
 	for i = 0, 2 do task.delay(i * 0.09, Vfx.ring, a.mid() + V(0, i * 3, 0), if i % 2 == 0 then a.color else a.c2, 60) end
-	return phase(a, H, H + 0.3, function(k) for _, q in notes do for _, p in q do p.Size *= 0.9 end end; a.p.pitch = -0.1 * (1 - k) end)
+	local seen = H
+	return phase(a, H, H + 0.3, function(k, t) local less = 0.9 ^ ((t - seen) * 60); seen = t; for _, q in notes do for _, p in q do p.Size *= less end end; a.p.pitch = -0.1 * (1 - k) end)
 end
 -- something round and sharp is thrown like a disc, flies around the boss and cuts right through: a pizza or a saw
 function DO.Disc(a: Attack): boolean
@@ -681,10 +682,10 @@ function DO.Cannon(a: Attack): boolean
 	list[n].born = H * 0.62
 	local trail = air(a, { sparks(a.color, 1.8, 60, 14), { Pic = "smoke", Rate = 40, LightInfluence = 0.6, LightEmission = 0.1, Size = seq(0, 2, 1, 6), Transparency = seq(0, 0.35, 1, 1), Speed = R(1, 4), Lifetime = R(0.4, 0.8), Rotation = R(0, 360) } })
 	say(a, "tick", 0.7, 1); say(a, "rise", 1.4, 0.5)
-	local kick = 0
+	local kick, seen = 0, 0
 	shiver(a, 0.4)
 	if not phase(a, 0, H, function(k, t)
-		kick *= 0.86
+		kick *= 0.86 ^ ((t - seen) * 60); seen = t -- by the clock, not by frames
 		a.p.lift = out * (7 * smooth(k * 5) + 3 * kick) + V(0, 1.5 * kick, 0); a.p.pitch = 0.3 + 0.5 * kick; a.p.spin = 0
 		for i, q in list do
 			local fly = H - 0.02 - H * 0.62

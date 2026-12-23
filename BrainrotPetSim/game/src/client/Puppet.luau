@@ -108,6 +108,16 @@ function P.new(folder: string, name: string, scale: number, parent: Instance, ti
 	self.folder = folderI
 	return self
 end
+-- an unseen point in the middle of the pet for its name and ribbon. It goes with the body but never turns with a limb: the first part of a model can be a wheel
+function P.heart(self: any): BasePart
+	local p = Instance.new("Part")
+	p.Name, p.Transparency, p.Size = "Heart", 1, Vector3.one * 0.2
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow, p.Massless = true, false, false, false, false, true
+	p.Parent = self.folder
+	self.gear = self.gear or {}
+	table.insert(self.gear, { part = p, off = Vector3.new(0, self.height * 0.5 / self.scale, 0), limb = "C", size = p.Size })
+	return p
+end
 -- how wide and how high a pet is with everything its mutation adds, in the units of its model
 function P.reach(id: string, mut: string?): (number, number)
 	local look = Mut.get(mut)
@@ -185,6 +195,8 @@ function P.pose(self: any, cf: CFrame, state: any, parts: { BasePart }, frames: 
 			local c: CFrame
 			if l == "A" then
 				c = body
+			elseif l == "C" then
+				c = CFrame.new(root.Position) * cf.Rotation
 			elseif l == "H" then
 				-- it floats: goes along with the head but never tips over with it and stays above whatever comes up
 				local a, b = body * (s.top * k), head * (s.top * k)

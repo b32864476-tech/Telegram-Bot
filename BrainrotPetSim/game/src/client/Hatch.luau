@@ -180,6 +180,7 @@ function H.play(eggId: string, got: { { id: string, new: boolean, mut: string?, 
 	end
 	Fx.run(T * 0.44 + (if top >= 5 then 0.7 else 0), function(k)
 		local t = k * (T * 0.44)
+		light.Brightness = 0.7 + 4.3 * (1 - smooth(k * 4)) -- the lamp of the burst goes down, light pets (silver, diamond) would be burnt white
 		cam.CFrame = shot * CFrame.new(0, (if n > 1 then -1.9 else -1.5) * smooth(k * 2.4), (if n > 1 then 6 else 8) * smooth(k * 2.4) - 0.8 * smooth(k)) -- back and down: the whole pet is seen above its card
 		for q, p in rays do
 			p.CFrame = CFrame.lookAt(center - from * 5, eye) * CFrame.Angles(0, 0, q / 9 * math.pi * 2 + os.clock() * 0.5) * CFrame.new(0, 14, 0)
@@ -215,7 +216,7 @@ function H.play(eggId: string, got: { { id: string, new: boolean, mut: string?, 
 		local m = smooth(k)
 		cam.CFrame = start:Lerp(back, m)
 		cam.FieldOfView = fov + (backFov - fov) * m
-		light.Brightness = 5 * (1 - m)
+		light.Brightness = 0.7 * (1 - m)
 		for _, x in pets do
 			x.cf = CFrame.new((x.spot or x.at):Lerp(target, m) + Vector3.new(0, 4 * k * (1 - k) * 5, 0)) * CFrame.Angles(0, face + m * 5, 0)
 			x.grow = math.max(1 - m, 0.03)

@@ -333,11 +333,16 @@ function Fx.number(at: Vector3, text: string, color: Color3, size: number)
 end
 
 -- ---------- camera ----------
-local shake = 0
-function Fx.shake(v: number) shake = math.max(shake, v) end
+local shake, shook = 0, os.clock()
+function Fx.shake(v: number)
+	if shake < 0.01 then shook = os.clock() end
+	shake = math.max(shake, v)
+end
 function Fx.shaken(): CFrame
 	if shake < 0.01 then return CFrame.identity end
-	shake *= 0.9
+	local now = os.clock()
+	shake *= 0.9 ^ ((now - shook) * 60) -- by the clock, not by frames: the same on 30, 60 and 120 Hz and when two scenes ask in one frame
+	shook = now
 	local t = os.clock() * 28
 	return CFrame.new(math.noise(t, 1) * shake, math.noise(t, 7) * shake, 0) * CFrame.Angles(math.noise(t, 13) * shake * 0.03, math.noise(t, 21) * shake * 0.03, math.noise(t, 33) * shake * 0.03)
 end
@@ -369,14 +374,16 @@ Fx.Sky = {
 function Fx.mood(w: number, t: number)
 	local m = Fx.Sky[w]
 	local q = Config.WorldLight
+	if w == 2 or w == 4 then q = (1 + q) / 2 end -- space and hell are dark by themselves
 	local cc, at, bloom = get("ColorCorrectionEffect"), get("Atmosphere"), get("BloomEffect")
-	bloom.Intensity, bloom.Size, bloom.Threshold = 0.22, 20, 2.1
+	bloom.Intensity, bloom.Size, bloom.Threshold = 0.1, 20, 2.1
+	Lighting.EnvironmentSpecularScale = 0 -- no sky in the plastic: the floor and the trees looked wet and glossy
 	-- the sky is a painted picture (Sky.luau): no clouds, sun rays or far blur that cost frames
 	for _, x in { workspace.Terrain:FindFirstChildOfClass("Clouds"), Lighting:FindFirstChildOfClass("SunRaysEffect") } do x:Destroy() end
 	Sky.set(w, t > 0.5)
 	local function k(c: Color3): Color3 return Color3.new(math.min(c.R * q, 1), math.min(c.G * q, 1), math.min(c.B * q, 1)) end
 	Fx.tween(Lighting, t, { Ambient = k(m.amb:Lerp(Color3.new(), 0.14)), OutdoorAmbient = k(m.out:Lerp(Color3.new(), 0.12)), ColorShift_Top = Color3.new(m.top.R * 0.1, m.top.G * 0.1, m.top.B * 0.1), Brightness = m.bright * q, ClockTime = m.clock }, Enum.EasingStyle.Sine)
 	Fx.tween(at, t, { Density = m.density + 0.07, Color = m.fog, Decay = m.fogs, Haze = 0.6, Glare = 0 }, Enum.EasingStyle.Sine)
-	Fx.tween(cc, t, { TintColor = m.tint, Saturation = m.sat, Contrast = 0.07, Brightness = 0 }, Enum.EasingStyle.Sine)
+	Fx.tween(cc, t, { TintColor = m.tint, Saturation = m.sat - 0.06, Contrast = 0.07, Brightness = 0 }, Enum.EasingStyle.Sine)
 end
 return Fx

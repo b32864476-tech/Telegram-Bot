@@ -399,7 +399,7 @@ function W.Egg(ctx)
 	local can = s.coins >= e.price
 	button(L.fmt(e.price), if can then T.Green else T.Red, { Size = px(250, 66), Position = UDim2.new(0.5, -404, 0, 304), Icon = "Coin", TextSize = 27, Parent = w.body }, function() ctx.act("Hatch", e.id, 1) end)
 	button(if s.passes.Triple then "x3   " .. L.fmt(e.price * 3) else "Open 3", if s.passes.Triple then T.Yellow else T.Grey, { Size = px(250, 66), Position = UDim2.new(0.5, -125, 0, 304), TextSize = 27, Parent = w.body }, function() if s.passes.Triple then ctx.act("Hatch", e.id, 3) else ctx.act("Pass", "Triple") end end)
-	button(if ctx.ui.auto then "Auto: On" else "Auto Hatch", if ctx.ui.auto then T.Orange else T.Blue, { Size = px(250, 66), Position = UDim2.new(0.5, 154, 0, 304), TextSize = 27, Parent = w.body }, function() ctx.ui.auto = not ctx.ui.auto; ctx.redraw(); if ctx.ui.auto then ctx.act("Hatch", e.id, 1) end end)
+	button(if ctx.ui.auto then "Auto: On" else "Auto Hatch", if ctx.ui.auto then T.Orange else T.Blue, { Size = px(250, 66), Position = UDim2.new(0.5, 154, 0, 304), TextSize = 27, Parent = w.body }, function() ctx.ui.auto = not ctx.ui.auto; if ctx.ui.auto then ctx.act("Hatch", e.id, 1) else ctx.redraw() end end)
 	return w
 end
 return W

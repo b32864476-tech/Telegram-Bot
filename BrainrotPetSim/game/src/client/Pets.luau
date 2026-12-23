@@ -65,7 +65,7 @@ local function loadSquad(p: Player, key: string, at: Vector3)
 		-- a light ribbon in the colours of the pet
 		local trail: Trail? = nil
 		local tag: BillboardGui? = nil
-		local core = rig.parts[1]
+		local core = rig.parts[1] and rig:heart()
 		if core then
 			local info = L.pet(id)
 			local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
@@ -80,7 +80,7 @@ local function loadSquad(p: Player, key: string, at: Vector3)
 			q.Parent = core
 			trail = q
 			local boost = info.boost
-			tag = Sign.tag(core, (rig.tall or rig.height) - rig.off[1].Y * SIZE * big + 1.9, {
+			tag = Sign.tag(core, (rig.tall or rig.height) - rig.height * 0.5 + 1.9, {
 				name = info.name, rarity = info.rarity, boost = "+" .. L.petBoost({ uid = "", id = id, tier = tonumber(tier) or 1, mut = mut, size = if grown then size else nil }) .. "% " .. boost.title,
 				color = Theme.Boost[boost.kind] or Theme.Yellow, far = if p == me then 130 else 60,
 				label = Mut.label(mut, tonumber(tier)), look = Mut.look(mut, tonumber(tier)), size = grown and grown.name,
