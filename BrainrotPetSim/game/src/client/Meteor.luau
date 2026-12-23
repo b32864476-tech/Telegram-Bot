@@ -11,6 +11,7 @@ local Fx, Vfx, Mesh, Puppet = require(script.Parent.Fx), require(script.Parent.V
 local Soil, Block, Body, Travel = require(script.Parent.Soil), require(script.Parent.Block), require(script.Parent.Body), require(script.Parent.Travel)
 local Planet, Hatch = require(script.Parent.Planet), require(script.Parent.Hatch)
 local Kit = require(script.Parent.ui.Kit)
+local Cam = require(script.Parent.Cam)
 export type Gift = { id: string, mut: string?, size: string?, new: boolean }
 local M = {}
 M.busy = false
@@ -138,7 +139,7 @@ function M.reset()
 			local root = me.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root then root.Anchored = false end
 		end
-		workspace.CurrentCamera.CameraType, workspace.CurrentCamera.FieldOfView = Enum.CameraType.Custom, 70
+		Cam.back()
 		hush += 1
 		local mine = hush
 		task.delay(5, function() if hush == mine then Fx.silent = false end end) -- the music of the world comes back later
@@ -185,12 +186,12 @@ local function blaze(look: any, parent: Instance): ((CFrame, number, number) -> 
 		for k, v in tail do if o[k] == nil then o[k] = v end end
 		return Fx.emitter(core, o)
 	end
-	local flame = make({ Pic = "flame", Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, hot), ColorSequenceKeypoint.new(0.3, look.fire), ColorSequenceKeypoint.new(1, dim(look.fire, 0.45)) }), LightEmission = 0.55, Brightness = 2, Size = seq(0, BIG * 1.1, 0.25, BIG * 1.7, 1, BIG * 0.3), Transparency = seq(0, 0.25, 0.6, 0.45, 1, 1), Speed = R(BIG * 3, BIG * 9), Lifetime = R(0.3, 0.75) })
-	local skin = make({ Pic = "flame", LockedToPart = true, Color = ColorSequence.new(hot, look.fire), LightEmission = 0.55, Brightness = 2, Size = seq(0, BIG * 0.7, 0.4, BIG * 1.5, 1, BIG * 0.6), Transparency = seq(0, 1, 0.2, 0.4, 0.6, 0.55, 1, 1), Speed = R(BIG * 2.5, BIG * 7), Lifetime = R(0.25, 0.55), SpreadAngle = Vector2.new(14, 14), ZOffset = 1 })
+	local flame = make({ Pic = "flame", Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, hot), ColorSequenceKeypoint.new(0.3, look.fire), ColorSequenceKeypoint.new(1, dim(look.fire, 0.45)) }), LightEmission = 0.5, Brightness = 1.2, Size = seq(0, BIG * 1.1, 0.25, BIG * 1.7, 1, BIG * 0.3), Transparency = seq(0, 0.25, 0.6, 0.45, 1, 1), Speed = R(BIG * 3, BIG * 9), Lifetime = R(0.3, 0.75) })
+	local skin = make({ Pic = "flame", LockedToPart = true, Color = ColorSequence.new(hot, look.fire), LightEmission = 0.5, Brightness = 1.2, Size = seq(0, BIG * 0.7, 0.4, BIG * 1.5, 1, BIG * 0.6), Transparency = seq(0, 1, 0.2, 0.4, 0.6, 0.55, 1, 1), Speed = R(BIG * 2.5, BIG * 7), Lifetime = R(0.25, 0.55), SpreadAngle = Vector2.new(14, 14), ZOffset = 1 })
 	local smoke = make({ Pic = "smoke2", Color = ColorSequence.new(look.fire:Lerp(C(120, 112, 124), 0.5), C(96, 92, 108)), LightEmission = 0.25, LightInfluence = 0.4, Size = seq(0, BIG * 0.7, 0.4, BIG * 2, 1, BIG * 3.4), Transparency = seq(0, 0.7, 0.2, 0.45, 1, 1), Speed = R(BIG, BIG * 3), Lifetime = R(0.9, 1.9), ZOffset = -2 })
-	local bit = make({ Pic = look.bit, Color = ColorSequence.new(look.glow:Lerp(WHITE, 0.35), look.glow), LightEmission = 0.7, Brightness = 2, Size = seq(0, BIG * 0.24, 0.6, BIG * 0.17, 1, 0), Speed = R(BIG, BIG * 7), Lifetime = R(0.7, 1.7), SpreadAngle = Vector2.new(26, 26) })
-	local spark = make({ Pic = "streak", Orientation = Enum.ParticleOrientation.VelocityParallel, Color = ColorSequence.new(hot, look.fire), LightEmission = 1, Brightness = 2.5, Size = seq(0, BIG * 0.5, 1, 0), Squash = NumberSequence.new(-1), Speed = R(BIG * 5, BIG * 14), Lifetime = R(0.25, 0.6), Rotation = R(0), RotSpeed = R(0), SpreadAngle = Vector2.new(20, 20) })
-	local star = make({ Pic = "flare", Color = ColorSequence.new(hot), LightEmission = 1, Brightness = 2, LockedToPart = true, Size = seq(0, BIG * 4, 0.5, BIG * 5.4, 1, BIG * 4), Transparency = seq(0, 1, 0.3, 0.45, 0.7, 0.45, 1, 1), Speed = R(0), Lifetime = R(0.16), RotSpeed = R(0), ZOffset = -1 })
+	local bit = make({ Pic = "ember", Color = ColorSequence.new(look.fire, dim(look.fire, 0.6)), LightEmission = 0.5, Brightness = 1.4, Size = seq(0, BIG * 0.24, 0.6, BIG * 0.17, 1, 0), Speed = R(BIG, BIG * 7), Lifetime = R(0.7, 1.7), SpreadAngle = Vector2.new(26, 26) })
+	local spark = make({ Pic = "streak", Orientation = Enum.ParticleOrientation.VelocityParallel, Color = ColorSequence.new(hot, look.fire), LightEmission = 0.8, Brightness = 1.4, Size = seq(0, BIG * 0.5, 1, 0), Squash = NumberSequence.new(-1), Speed = R(BIG * 5, BIG * 14), Lifetime = R(0.25, 0.6), Rotation = R(0), RotSpeed = R(0), SpreadAngle = Vector2.new(20, 20) })
+	local star = make({ Pic = "flare", Color = ColorSequence.new(look.fire), LightEmission = 0.8, Brightness = 0.8, LockedToPart = true, Size = seq(0, BIG * 4, 0.5, BIG * 5.4, 1, BIG * 4), Transparency = seq(0, 1, 0.3, 0.45, 0.7, 0.45, 1, 1), Speed = R(0), Lifetime = R(0.16), RotSpeed = R(0), ZOffset = -1 })
 	local lamp = Instance.new("PointLight")
 	lamp.Color, lamp.Range, lamp.Shadows, lamp.Brightness, lamp.Parent = hot, 60, false, 0, core
 	return function(cf, k, thick)
@@ -200,7 +201,7 @@ local function blaze(look: any, parent: Instance): ((CFrame, number, number) -> 
 		skin.Rate = many(70) * k
 		if thick > 2 and smoke.Lifetime.Max < 2 then smoke.Lifetime, smoke.Size = R(1.6, 3.2), seq(0, BIG * 0.9, 0.4, BIG * 3, 1, BIG * 5) end -- a long track over the whole sky
 		star.Rate = 14
-		lamp.Brightness = 6 * flick * (0.3 + 0.7 * k)
+		lamp.Brightness = 2.5 * flick * (0.3 + 0.7 * k)
 	end, function() for _, e in core:GetChildren() do if e:IsA("ParticleEmitter") then e.Enabled = false elseif e:IsA("PointLight") then e.Brightness = 0 end end end
 end
 -- a ball of fire with a column of smoke over it
@@ -288,13 +289,12 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 		flash.BackgroundTransparency = 1 - smooth((k - 0.86) / 0.14)
 	end)
 	noLines()
-	Fx.sound("sonic", 1.1, 0.8)
 	-- under the white cloud everything is exchanged
 	root.CFrame = face
 	Body.stay[char] = CFrame.lookAt(home - u * 13, home)
 	fog(0)
 	local day = { Lighting.ClockTime, Lighting.Brightness, Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.ColorShift_Top } :: { any }
-	Lighting.ClockTime, Lighting.Brightness, Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.ColorShift_Top = 14, 3, C(140, 146, 168), C(140, 146, 168), BLACK
+	Lighting.ClockTime, Lighting.Brightness, Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.ColorShift_Top = 14, 2.2, C(140, 146, 168), C(140, 146, 168), BLACK
 	-- the planet hangs exactly over the real island, so the whole flight is one line without a cut: birth -> entry (into the air) -> grave
 	local HIGH, WIDE = 1200, 640
 	local birth0, entry0, BOW, AIR = V(1150, 598, 1100), V(6, 4, 331), 60, 0.985
@@ -424,7 +424,7 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 			local gone = smooth(k / 0.85)
 			space:view(eye1, 1 - gone)
 			Planet.solid(space, 1 - smooth((k - 0.2) / 0.8))
-			Lighting.ClockTime, Lighting.Brightness = 14 + (day[1] - 14) * gone, 3 + (day[2] - 3) * gone
+			Lighting.ClockTime, Lighting.Brightness = 14 + (day[1] - 14) * gone, 2.2 + (day[2] - 2.2) * gone
 			Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.ColorShift_Top = C(140, 146, 168):Lerp(day[3], gone), C(140, 146, 168):Lerp(day[4], gone), BLACK:Lerp(day[5], gone)
 			fog(1.7 * gone)
 			burn(0.75 + 0.55 * q_, 0.9 + 0.4 * q_); tear(0.45 + 0.75 * q_, 0.8 + 0.6 * q_); deep(0.5 * (1 - q_), 1); rumble(0.3 + 0.8 * q_, 0.9 + 0.2 * q_); wind(0.9 * k, 1.2 + 0.4 * k)
@@ -435,7 +435,7 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 			M.stage = "fall"
 			for _, p in far_ do p.Parent = folder end -- the sea stays until the camera is low
 			space.box.Parent = nil
-			Fx.sound("sonic", 1, 1); Fx.sound("pass", 1, 1.3)
+			Fx.sound("pass", 1, 1.3)
 		end
 		local k = t / T3
 		-- for a while still at its side, then the camera stays behind over the island and only looks
@@ -489,7 +489,7 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 		cam.FieldOfView = f2 + 9 * exp(-t * 5)
 		flash.BackgroundTransparency = 0.25 + 0.75 * smooth(t / 0.35)
 		fog(0.64 + 0.36 * k)
-		lamp.Brightness = 5 * (1 - 0.6 * k)
+		lamp.Brightness = 2 * (1 - 0.6 * k)
 		if Body.fly then Body.fly.k = smooth(t / 0.18) end
 		rumble(1.2 - 0.9 * k, 0.8); burn(0.35 - 0.2 * k, 0.8)
 	end)
@@ -539,7 +539,7 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 		eye = mid + A(0, 0.35 * k, 0) * (eye - mid)
 		cam.CFrame = CFrame.lookAt(eye, mid) * jog(0.1 + 1.1 * k ^ 3)
 		cam.FieldOfView = 54 - 10 * smooth(k)
-		lamp.Brightness, lamp.Range = 2 + 12 * g, 40 + 20 * k
+		lamp.Brightness, lamp.Range = 0.8 + 6 * g, 40 + 10 * k
 		crater.set(1, 0.6 + 1.6 * g)
 		glints.Rate, fumes.Rate = many(20) + many(130) * g, many(16) + many(30) * k
 		hum(0.25 + 0.9 * k, 0.8 + 1.7 * g); rumble(0.3 + 0.8 * g, 0.7 + 0.5 * k); burn(0.15 + 0.6 * g, 0.8 + 0.5 * k)
@@ -607,7 +607,9 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 	task.wait(0.35)
 
 	-- ---------- 10: the sight comes back; something dark comes out of the smoke
-	Body.fly = { arms = 0.7, legs = 0.1, head = 0.3, wave = 0, k = 1, low = 0.55, hand = 0 }
+	-- the player: thrown on the back, sits up, shakes the head, stands up, sees the dark figure
+	Body.fly = { k = 1, pose = Body.POSE.lie }
+	local GETUP: { any } = { { 1.0, "lie" }, { 1.75, "sit" }, { 2.15, "sit" }, { 2.75, "kneel" }, { 3.35, "stand" }, { 3.8, "amazed" } }
 	local flown = false
 	run("figure", 4.3, function(t, k)
 		local see = smooth(t / 2.3)
@@ -621,13 +623,15 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 		local eye = h1 + side * (1.5 * k) + u * (2.4 * smooth(k)) + V(0, 0.4 * sin(t * 1.4), 0)
 		cam.CFrame = CFrame.lookAt(eye, (hit + V(0, 3, 0)):Lerp(p + V(0, tall * 0.35, 0), 0.35 + 0.5 * come)) * A(0, 0, 0.06 * sin(t * 1.7) * (1 - see)) * jog(0.12)
 		cam.FieldOfView = 60 - 6 * smooth(k)
-		if Body.fly then Body.fly.k = 1 - smooth((t - 1.1) / 1.3) end
-		lamp.Brightness = 4 * (1 - 0.6 * k)
+		if Body.fly then
+			Body.fly.pose = Body.track(GETUP, t)
+			Body.fly.pose[13] += 0.5 * sin((t - 1.7) * 15) * smooth((t - 1.7) / 0.15) * (1 - smooth((t - 2.3) / 0.35)) -- shakes the head
+		end
+		lamp.Brightness, lamp.Range = 1.2 * (1 - 0.6 * k), 32 -- more than this burns the picture out in the real engine
 		crater.set(1, 0.9 - 0.5 * k)
 		deep(0.5 * see, 1.3); rumble(0.15 + 0.15 * see, 0.6)
 		if t > 1.3 and not flown then flown = true; Fx.sound("ghost", 0.75, 1.6); Fx.sound(look.cry, look.pitch * 0.8, 0.6) end
 	end)
-	Body.fly = nil
 	ring(0, 1)
 
 	-- ---------- 11: it trembles, harder and harder
@@ -641,6 +645,12 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 		local g = k * k
 		local n = os.clock() * 34
 		pet(CF(goal + V(math.noise(n, 1), math.noise(n, 5) * 0.6, math.noise(n, 9)) * (0.25 + 1.5 * g)) * float(4.3 + t) * A(math.noise(n, 13) * 0.5 * g, math.noise(n, 17) * 0.8 * g, math.noise(n, 21) * 0.5 * g), 4.3 + t, 1 + 0.1 * g + 0.05 * k * sin(t * 50))
+		if Body.fly then -- a step back, an arm before the face, it shivers
+			local p_ = Body.track({ { 0, "amazed" }, { 0.35, "amazed" }, { 0.95, "shield" } }, t)
+			local s_ = 0.07 * g
+			p_[2] += s_ * sin(t * 47); p_[4] += s_ * sin(t * 53); p_[11] += 0.4 * s_ * sin(t * 41)
+			Body.fly.pose = p_
+		end
 		mark.OutlineColor = C(172, 176, 188):Lerp(WHITE, g)
 		local s = smooth(k)
 		cam.CFrame = CFrame.lookAt(c1.Position:Lerp(h2, s), (c1.Position + c1.LookVector * (core - c1.Position).Magnitude):Lerp(core, s)) * jog(0.1 + 0.7 * g)
@@ -670,6 +680,15 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 	run("secret", 3.15, function(t, k)
 		local pop = 1 + 0.35 * exp(-t * 5) * cos(t * 17)
 		pet(CF(goal) * float(6.05 + t), 6.05 + t, pop)
+		if Body.fly then -- lowers the arm, cannot believe it, then jumps for joy
+			local p_ = Body.track({ { 0, "shield" }, { 0.35, "shield" }, { 0.8, "amazed" }, { 1.35, "amazed" }, { 1.7, "joy" }, { 2.75, "joy" }, { 3.15, "stand" } }, t)
+			local j = smooth((t - 1.55) / 0.2) * (1 - smooth((t - 2.65) / 0.25))
+			local hop = math.abs(sin((t - 1.6) * 6.6)) * j
+			p_[9] -= 1.3 * hop
+			p_[2] += 0.25 * sin(t * 13) * j; p_[4] -= 0.25 * sin(t * 13) * j
+			p_[6] -= 0.45 * hop; p_[8] -= 0.3 * hop
+			Body.fly.pose = p_
+		end
 		-- the camera goes round the pet: the crater leaves the picture and is out of focus, there the halves sink into the ground
 		local a = 0.72 * smooth(t / 2.6) * (if (A(0, 0.1, 0) * -u):Dot(side) > 0 then 1 else -1)
 		local eye = core + A(0, a, 0) * (h2 - core) * (1 + 0.3 / wide2 * smooth(t / 1.2)) + V(0, 0.5 * k, 0)
@@ -680,13 +699,14 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 		local gone = smooth((t - 0.35) / 2.3)
 		for i, x in rest do put(q.half, x[2] - V(0, BIG * 1.5 * gone * gone, 0), x[1]) end
 		for _, p in q.half.parts do p.Transparency = smooth((gone - 0.35) / 0.65) end
-		lamp.Brightness = 1.6 * (1 - gone)
+		lamp.Brightness = 0.48 * (1 - gone)
 	end)
 	fumes.Rate = 0
 	for _, p in q.half.parts do p.CFrame = FAR end
 	table.remove(stuff, assert(table.find(stuff, crater.box))) -- the ground heals by itself, slowly
 	Travel.heal(crater, stones, hit, look.glow, 0.3)
 
+	Body.fly = nil
 	-- ---------- 13: into the bag; the interface comes back, the camera goes behind the player
 	Fx.tween(card, 0.3, { Scale = 0 }, Enum.EasingStyle.Back, HEAD)
 	Fx.sound("whoosh", 1.5, 0.8)

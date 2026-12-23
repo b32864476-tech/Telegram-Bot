@@ -9,6 +9,7 @@ L.init(Data)
 local C = script.Parent
 local Mesh, Fx, World, Pets, Puppet, Hatch, Travel, Tutorial = require(C.Mesh), require(C.Fx), require(C.World), require(C.Pets), require(C.Puppet), require(C.Hatch), require(C.Travel), require(C.Tutorial)
 local Meteor = require(C.Meteor)
+local Cam = require(C.Cam)
 require(C.Body)
 -- the server builds R6 characters itself, so the camera is told whom to follow
 local function follow(c: Model)
@@ -520,7 +521,7 @@ local function travel(w: number, z: number)
 	if not fine then
 		warn(good)
 		Travel.reset()
-		workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
+		Cam.back()
 		local _, root = character()
 		if root then root.Anchored = false end
 	elseif not good then
@@ -560,7 +561,7 @@ act = function(name: string, ...: any): (boolean, any)
 			if not fine then
 				warn(err)
 				Hatch.busy = false
-				workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
+				Cam.back()
 			end
 			cinema(false)
 			locked = false
@@ -791,7 +792,7 @@ function On.Break(i: number)
 			local ok, err = pcall(Boss.death, b, film_, b.prize)
 			if not ok then
 				warn(err)
-				if film_ then workspace.CurrentCamera.CameraType = Enum.CameraType.Custom end
+				if film_ then Cam.back() end
 			end
 			if film_ then
 				cinema(false)
@@ -1051,7 +1052,7 @@ local function cannon(x: any, root: BasePart)
 	Fx.burst(to - Vector3.new(0, FEET, 0), Color3.fromRGB(230, 230, 230), 30, 24, 3, true)
 	Fx.sound("boom", 1.7, 0.6)
 	Fx.shake(0.6)
-	cam.CameraType = Enum.CameraType.Custom
+	Cam.back()
 	flying, locked = false, false
 	toy("Cannon", x.i)
 end
@@ -1096,7 +1097,7 @@ local function toys(dt: number, t: number, root: BasePart, hum: Humanoid)
 					local fine, err = pcall(cannon, x, root)
 					if not fine then warn(err) end
 					root.Anchored = false -- whatever happens, the player can move again
-					workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
+					Cam.back()
 					flying, locked = false, false
 					cinema(false)
 				end)

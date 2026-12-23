@@ -136,6 +136,22 @@ function Fx.loop(name: string, at: Instance?): ((number, number) -> (), (number)
 	if at then s.RollOffMaxDistance, s.Parent = 160, at end
 	if b[4] then s.PlaybackRegionsEnabled, s.LoopRegion = true, NumberRange.new(b[4], b[5]) end
 	if Fx.sfx then s:Play() end
+	if b[4] and b[5] - b[4] < 15 then -- a short piece: its seam and its repeating would be heard. Two voices of different length melt into each other
+		local s2 = s:Clone()
+		s2.Parent = s.Parent
+		if Fx.sfx then s2:Play(); s2.TimePosition = (b[4] + b[5]) / 2 end
+		local vol, long = 0, b[5] - b[4]
+		local function part(x: Sound): number return math.sin(math.pi * math.clamp((x.TimePosition - b[4]) / long, 0, 1)) end
+		local con = RS.Heartbeat:Connect(function()
+			local p1, p2 = part(s), part(s2)
+			local sum = math.max(math.sqrt(p1 * p1 + p2 * p2), 0.35) -- together always equally loud
+			s.Volume, s2.Volume = vol * p1 / sum, vol * p2 / sum
+		end)
+		return function(v, p) vol = v * b[3]; s.PlaybackSpeed, s2.PlaybackSpeed = math.max(p * b[2], 0.05), math.max(p * b[2] * 0.87, 0.05) end, function(t)
+			con:Disconnect()
+			for _, x in { s, s2 } do Fx.tween(x, t, { Volume = 0 }); Debris:AddItem(x, t + 0.1) end
+		end
+	end
 	return function(v, p) s.Volume, s.PlaybackSpeed = v * b[3], math.max(p * b[2], 0.05) end, function(t)
 		Fx.tween(s, t, { Volume = 0 })
 		Debris:AddItem(s, t + 0.1)

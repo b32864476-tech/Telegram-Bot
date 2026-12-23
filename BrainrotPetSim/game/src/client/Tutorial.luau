@@ -235,13 +235,14 @@ function T.welcome(ready: () -> (), scene: ((CFrame, Vector3) -> boolean)?)
 			cam.FieldOfView = fov + (70 - fov) * m
 		end)
 	end
-	cam.CameraType = Enum.CameraType.Custom
+	Cam.back()
 end
 
 -- ---------- arrows ----------
 local folder = Instance.new("Folder")
 folder.Name, folder.Parent = "Guide", workspace
 local Mesh = require(script.Parent.Mesh)
+local Cam = require(script.Parent.Cam)
 type Piece = { parts: { BasePart }, off: { CFrame }, size: { Vector3 } }
 local arrow: Piece?, ring: Piece? = nil, nil
 local trail: { Piece } = {}

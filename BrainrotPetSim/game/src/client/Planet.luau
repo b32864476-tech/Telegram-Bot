@@ -23,7 +23,13 @@ function M.picture(name: string, n: number, pixels: buffer): any -- name: only f
 	local ok, r, light = pcall(function() return AssetService:CreateDataModelContentAsync(c) end)
 	return if ok and r == Enum.CreateContentResult.Success then light else c
 end
-function M.mesh(name: string, s: Shape): MeshPart
+-- The points are moved so that the middle of their box is 0: the real engine keeps the 0 of the mesh as the middle of the part.
+-- second result: where that middle was
+function M.mesh(name: string, s: Shape): (MeshPart, Vector3)
+	local lo, hi = s.v[1], s.v[1]
+	for _, p in s.v do lo, hi = lo:Min(p), hi:Max(p) end
+	local mid = (lo + hi) / 2
+	for i, p in s.v do s.v[i] = p - mid end
 	local em = AssetService:CreateEditableMesh()
 	assert(em, "editable mesh budget is used up")
 	local A = Enum.MeshAttribute
@@ -44,7 +50,7 @@ function M.mesh(name: string, s: Shape): MeshPart
 	p.Name = name
 	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow, p.Massless = true, false, false, false, false, true
 	p.Material, p.Color = Enum.Material.SmoothPlastic, Color3.new(1, 1, 1)
-	return p
+	return p, mid
 end
 -- pictures are stored in blocks of 4 x 4 points with two colours each (DXT1)
 local function unpack_(name: string, n: number, files: number): buffer
@@ -104,7 +110,7 @@ local function cap(radius: number, edge: number, rings: number, slices: number):
 	end
 	return s
 end
--- six sides seen from inside. All normals look at the sun, so the whole sky is lit evenly
+-- six sides seen from inside. All normals look away from the sun: the sky is lit evenly and never shows a white shine
 local function dome(radius: number, sun: Vector3): Shape
 	local s: Shape = { v = {}, n = { sun }, uv = {}, f = {} }
 	local side = { { V(1, 0, 0), V(0, 0, 1) }, { V(-1, 0, 0), V(0, 0, -1) }, { V(0, 0, 1), V(-1, 0, 0) }, { V(0, 0, -1), V(1, 0, 0) }, { V(0, 1, 0), V(1, 0, 0) }, { V(0, -1, 0), V(1, 0, 0) } }
@@ -226,14 +232,13 @@ function M.make(at: Vector3, axis: Vector3, sun: Vector3): Space
 		local face = CFrame.fromMatrix(at, x, z:Cross(x), z)
 		local balls = {}
 		for i, q in { { "Earth", 1024, 4, M.R, EDGE, 60, 96 }, { "Isle", 512, 1, M.R + 0.25, ISLE, 16, 96 } } :: { any } do
-			local part = M.mesh(q[1], cap(q[4], q[5], q[6], q[7]))
+			local part, mid = M.mesh(q[1], cap(q[4], q[5], q[6], q[7]))
 			;(part :: any).TextureContent = M.picture(q[1], q[2], unpack_(q[1], q[2], q[3]))
-			-- the middle of a part is the middle of its box, not of the ball
-			part.CFrame = face * CFrame.new(0, 0, q[4] * (1 + cos(q[5])) / 2)
+			part.CFrame = face * CFrame.new(mid)
 			part.Parent = box
 			balls[i] = part
 		end
-		local sky = M.mesh("Stars", dome(M.DOME, sun.Unit))
+		local sky = M.mesh("Stars", dome(M.DOME, -sun.Unit))
 		;(sky :: any).TextureContent = M.picture("Stars", 1024, stars(1024))
 		sky.CFrame, sky.Transparency, sky.Parent = CFrame.new(at), 1, box
 		local air = Instance.new("Part")

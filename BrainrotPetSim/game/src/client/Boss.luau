@@ -9,6 +9,7 @@ local Fx, Vfx, Mob, Chest = require(script.Parent.Fx), require(script.Parent.Vfx
 local Travel, Hatch, Puppet, Mesh, Block = require(script.Parent.Travel), require(script.Parent.Hatch), require(script.Parent.Puppet), require(script.Parent.Mesh), require(script.Parent.Block)
 local Kit = require(script.Parent.ui.Kit)
 local Acts = require(script.Parent.BossActs)
+local Cam = require(script.Parent.Cam)
 local M = {}
 M.gui = nil :: Frame?
 M.now = os.time :: () -> number -- the clock of the server
@@ -241,7 +242,7 @@ function M.death(b: any, mine: boolean, prize: any?)
 		film(from, back, smooth(k))
 		cam.FieldOfView = fov + (fov0 - fov) * smooth(k)
 	end)
-	cam.CameraType, cam.FieldOfView = Enum.CameraType.Custom, fov0
+	Cam.back(fov0)
 	for _, q in bars do q:Destroy() end
 	flash:Destroy()
 	title:Destroy()

@@ -13,6 +13,7 @@ local Theme = require(Shared.Theme)
 local Places = require(Shared.Places)
 local BODY = require(Shared.Config).BodyScale
 local World = require(script.Parent.World)
+local Cam = require(script.Parent.Cam)
 local FEET = 3 * BODY -- from the middle of the player down to the ground
 local T = {}
 T.busy = false
@@ -512,7 +513,7 @@ function T.play(from: number, w: number, go: () -> CFrame?): boolean
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.Anchored = false
 	cam.CFrame, cam.FieldOfView = final, 70
-	cam.CameraType = Enum.CameraType.Custom
+	Cam.back()
 	Fx.refreshMusic()
 	T.busy = false
 	gui:Destroy()

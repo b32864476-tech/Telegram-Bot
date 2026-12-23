@@ -6,6 +6,7 @@ local Puppet, Fx, Pets = require(script.Parent.Puppet), require(script.Parent.Fx
 local Kit = require(script.Parent.ui.Kit)
 local Mut = require(Shared.Mutations)
 local L, Theme, Config = require(Shared.Logic), require(Shared.Theme), require(Shared.Config)
+local Cam = require(script.Parent.Cam)
 local H = {}
 H.busy = false
 H.gui = nil :: Frame?
@@ -219,7 +220,7 @@ function H.play(eggId: string, got: { { id: string, new: boolean, mut: string?, 
 		end
 		show(pets)
 	end)
-	cam.CameraType = Enum.CameraType.Custom
+	Cam.back()
 	folder:Destroy()
 	flash:Destroy()
 	dof:Destroy()
