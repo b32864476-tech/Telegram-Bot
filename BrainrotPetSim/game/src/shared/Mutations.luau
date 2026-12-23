@@ -94,6 +94,7 @@ end
 M.Names = {
 	Common = { rgb(226, 234, 250), rgb(158, 174, 210) }, Uncommon = { rgb(168, 255, 96), rgb(44, 200, 48) }, Rare = { rgb(104, 222, 255), rgb(36, 118, 255) }, Epic = { rgb(226, 140, 255), rgb(140, 56, 250) },
 	Legendary = { rgb(255, 236, 54), rgb(255, 126, 8) }, Mythic = { rgb(255, 96, 96), rgb(196, 0, 26) }, Secret = { rgb(84, 84, 98), rgb(6, 6, 10) },
+	SecretLight = { rgb(248, 232, 255), rgb(182, 106, 255) }, -- the same name on a dark plate, where black letters get lost
 } :: { [string]: { Color3 } }
 -- a light runs over these and over all mutations every five seconds
 M.Shine = { Legendary = true, Mythic = true, Secret = true } :: { [string]: boolean }

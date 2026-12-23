@@ -377,15 +377,23 @@ if ONLY == "meteor" then -- somebody comes back and gets the secret pet: from th
 	click(find("PLAY"), 0.3)
 	F.cursor = nil
 	local stage, marks = "", {}
+	local out_
 	if not Me.ready then for _, v in E.warns do print("WARN", v) end end
 	go(60, function()
 		if Me.stage ~= stage then stage = Me.stage; table.insert(marks, stage .. "=" .. R.n) end
+		if Me.look and (stage == "fall" or stage == "wait" or stage == "beside" or stage == "air") then -- where the meteor is in the picture: 0 = the middle, 1 = the edge
+			local q = cam.CFrame:PointToObjectSpace(Me.look)
+			local e = math.abs(q.Y / -q.Z) / math.tan(math.rad(cam.FieldOfView / 2)) / 0.82
+			if stage == "fall" and R.n % 6 == 0 then table.insert(marks, string.format("%.2f", e)) end
+			out_ = math.max(out_ or 0, if stage == "wait" then 0 else e)
+		end
 		return stage == "over"
 	end)
 	go(3)
 	R.stop()
 	for k, v in later do fs.writeFile(k, v) end
 	for _, v in E.warns do print("WARN", v) end
+	if Me.way then local o, a = {}, Me.way(0); for i = 1, 27 do local b = Me.way(i / 2); table.insert(o, math.floor((b - a).Magnitude * 2)); a = b end print("speed " .. table.concat(o, " ")) end
 	print("stages " .. table.concat(marks, " "))
 	print("done meteor") process.exit(0)
 end

@@ -7,7 +7,7 @@ local M = {}
 M.R = 300 -- radius of the planet in studs
 M.DOME = 1000
 local V = Vector3.new
-local pi, sin, cos, asin = math.pi, math.sin, math.cos, math.asin
+local pi, sin, cos, _asin = math.pi, math.sin, math.cos, math.asin
 local SQ, EDGE, ISLE = 0.8, math.rad(100), math.rad(20) -- the same projection as in gen/planet.py
 type Shape = { v: { Vector3 }, n: { Vector3 }, uv: { Vector2 }, f: { { number } } }
 -- never holds a frame for long
@@ -262,6 +262,15 @@ function M.view(s: Space, eye: Vector3, fade: number)
 	s.halo.Size = V(math.min(r, 2040), math.min(r, 2040), 0.05)
 	s.halo.CFrame = CFrame.lookAt(s.at + d.Unit * near, eye)
 	s.light.ImageTransparency = 1 - math.clamp((far - near) / 40, 0, 1) * fade
+end
+-- somewhere else, turned another way: face.ZVector is where the island looks
+function M.place(s: Space, face: CFrame)
+	for _, p in s.planet do p.CFrame = face * s.face:ToObjectSpace(p.CFrame) end
+	s.at, s.face = face.Position, face
+end
+-- 1: the ball is there, 0: it has dissolved in the haze
+function M.solid(s: Space, k: number)
+	for _, p in s.planet do p.Transparency = 1 - k end
 end
 function M.free(s: Space) s.box:Destroy() end
 return M

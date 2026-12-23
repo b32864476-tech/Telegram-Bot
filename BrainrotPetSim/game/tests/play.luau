@@ -147,6 +147,22 @@ if process.env.PART == "back" then
 	if mode == "secret" then
 		for _, k in { "up", "out", "wait", "beside", "air", "fall", "blow", "swing", "glow", "figure", "tremble", "secret", "end", "over" } do expect(seen[k], "no stage " .. k) end
 		expect(not find("CLAIM"), "a card after the film")
+		do -- the meteor: one smooth line, after the camera has started it never brakes; no jump of speed or direction
+			local T, last, v0 = Me.span, nil, nil
+			for i = 0, (T[1] + T[2] + T[3]) * 20 do
+				local p = Me.way(i / 20)
+				if last then
+					local v = (p - last) * 20
+					if v0 then
+						expect(math.abs(v.Magnitude / v0.Magnitude - 1) < 0.08, string.format("the speed of the meteor jumps at %.2f: %.0f -> %.0f", i / 20, v0.Magnitude, v.Magnitude))
+						expect(v.Unit:Dot(v0.Unit) > 0.995, string.format("the meteor turns sharply at %.2f", i / 20))
+						if i / 20 > T[1] + 0.1 then expect(v.Magnitude > v0.Magnitude * 0.99, string.format("the meteor brakes at %.2f", i / 20)) end
+					end
+					v0 = v
+				end
+				last = p
+			end
+		end
 		expect(Fx.silent, "the music is back at once")
 		E.go(4); expect(Fx.silent, "the music is back before 5 seconds")
 		E.go(2)
