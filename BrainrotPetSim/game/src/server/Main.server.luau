@@ -112,6 +112,31 @@ local function near(p: Player, what: string, w: number, i: number): boolean
 	return false
 end
 
+-- the bodies for the stands of the spawn: whoever leads a table now. The players place and move their own copies
+local shown = Instance.new("Folder")
+shown.Name, shown.Parent = "Leaders", game:GetService("ReplicatedStorage")
+local function body(name: string, user: number)
+	local ok, model = pcall(function()
+		local desc = if user > 0 then Players:GetHumanoidDescriptionFromUserIdAsync(user) else Instance.new("HumanoidDescription")
+		return Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R6)
+	end)
+	if not ok or not model then return end -- next time
+	local old = shown:FindFirstChild(name)
+	if old then old:Destroy() end
+	model.Name = name
+	model:SetAttribute("User", user)
+	model.Parent = shown
+end
+local function leaders()
+	if not shown:FindFirstChild("Nobody") then body("Nobody", 0) end
+	for _, b in Config.Boards do
+		local top = (boards[b.id] or {})[1]
+		local now_ = shown:FindFirstChild(b.id)
+		if top and (not now_ or now_:GetAttribute("User") ~= top.id) then body(b.id, top.id) end
+	end
+end
+task.spawn(leaders)
+
 local function character(p: Player)
 	local d = all[p]
 	if not d then return end
@@ -478,10 +503,11 @@ task.spawn(function()
 		if tick % 240 == 20 then
 			task.spawn(function()
 				for p, d in all do
-					Store.post("Coins", p.UserId, d.s.total); Store.post("Power", p.UserId, L.teamPower(d.s))
+					Store.post("Coins", p.UserId, d.s.total)
 					Store.post("Rebirths", p.UserId, d.s.rebirths); Store.post("Donated", p.UserId, d.s.donated)
 				end
 				for _, b in Config.Boards do boards[b.id] = Store.top(b.id, 25) end
+				leaders()
 				Push:FireAllClients("Boards", boards)
 			end)
 		end

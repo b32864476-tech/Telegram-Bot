@@ -159,6 +159,61 @@ function M.track(keys: { any }, t: number): { number }
 	end
 	return out
 end
+-- ---------- dances: closed rings of poses, one pose on every beat
+local function swap(q: any): any -- the same pose seen in a mirror
+	return { high = q.high, nod = q.nod, roll = -(q.roll or 0), ra = q.la, la = q.ra, ro = q.lo, lo = q.ro, rl = q.ll, ll = q.rl, rx = q.lx, lx = q.rx, rp = q.lp, lp = q.rp, head = q.head, turn = -(q.turn or 0), face = -(q.face or 0), side = -(q.side or 0) }
+end
+local FOOT = { 0, 2 } -- the leg keeps standing on the ground while the body sinks
+local step_ = { high = 2.84, nod = 0.06, roll = 0.09, ra = 1.75, la = -0.45, ro = 0.35, lo = 0.3, rl = 0, ll = 0.12, rx = 0.14, lx = 0.1, rp = FOOT, lp = FOOT, head = 0.08, turn = 0.3, face = 0.28, side = 0.3 }
+local dip = { high = 2.6, nod = 0.16, ra = 0.75, la = 0.75, ro = 0.45, lo = 0.45, rl = 0, ll = 0, rx = 0.2, lx = 0.2, rp = FOOT, lp = FOOT, head = 0.1 }
+local up = { high = 2.98, nod = -0.05, roll = 0.06, ra = 2.95, la = 2.6, ro = 0.3, lo = 0.45, rl = 0, ll = 0.35, rx = 0.08, lx = 0.06, lp = { 0.05, 2.25 }, rp = FOOT, head = -0.22, turn = 0.15, side = 0.12 }
+local wing = { high = 2.94, nod = 0, ra = 0.1, la = 0.1, ro = 1.45, lo = 1.45, rl = 0, ll = 0.3, rx = 0.05, lx = 0.05, lp = { 0.05, 2.2 }, rp = FOOT, head = -0.05 }
+local roll_ = { high = 2.8, nod = 0.1, roll = -0.05, ra = 1.35, la = 1.1, ro = -0.1, lo = -0.1, rl = 0.05, ll = -0.05, rx = 0.12, lx = 0.12, rp = FOOT, lp = FOOT, head = 0.12, turn = -0.2, face = -0.2, side = -0.15 }
+local function with(q: any, x: any): any local o = table.clone(q) for k, v in x do o[k] = v end return o end
+local function ring(beat: number, list: { any }): any
+	local keys = {}
+	for i, q in list do
+		local p = build(q)
+		p[N + 1], p[N + 2] = q.face or 0, q.side or 0
+		keys[i] = p
+	end
+	return { beat = beat, keys = keys }
+end
+local T2 = math.pi * 2
+M.DANCE = ring(0.5, {
+	step_, swap(step_), step_, swap(step_), -- from side to side
+	roll_, swap(roll_), roll_, swap(roll_), -- the arms roll in front of the chest
+	dip, up, dip, swap(up), -- down and up to the sky
+	dip, with(wing, { face = T2 * 0.33 }), with(swap(wing), { face = T2 * 0.75 }), with(dip, { face = T2, high = 2.75 }), -- one turn on the spot
+})
+-- the others stand proudly, look around and greet
+local calm = { high = 3, nod = -0.02, ra = -0.2, la = -0.2, ro = 0.28, lo = 0.28, rx = 0.07, lx = 0.07 }
+local hello = with(calm, { ra = 2.75, ro = 0.25, roll = 0.03, head = -0.05, turn = 0.1 })
+M.GREET = ring(0.42, { calm, calm, with(calm, { turn = 0.35 }), with(calm, { turn = 0.35, high = 2.99 }), calm, with(calm, { turn = -0.35 }), with(calm, { turn = -0.35 }), calm, hello, with(hello, { ro = 0.75 }), hello, with(hello, { ro = 0.75 }), hello, with(hello, { ro = 0.75 }), hello, calm })
+-- the pose at a moment, how far the body is turned, how far it steps aside
+function M.ring(d: any, t: number): ({ number }, number, number)
+	local keys, n = d.keys, #d.keys
+	local x = t / d.beat
+	local i = math.floor(x)
+	local k = x - i
+	local a, b, c, e = keys[(i - 1) % n + 1], keys[i % n + 1], keys[(i + 1) % n + 1], keys[(i + 2) % n + 1]
+	local k2, k3 = k * k, k * k * k
+	local out = table.create(N + 2, 0)
+	for j = 1, N + 2 do
+		local p0, p1, p2, p3 = a[j], b[j], c[j], e[j]
+		if j == N + 1 then -- whole turns are the same direction: always the short way
+			p0 = p1 + (p0 - p1 + math.pi) % T2 - math.pi
+			p2 = p1 + (p2 - p1 + math.pi) % T2 - math.pi
+			p3 = p2 + (p3 - p2 + math.pi) % T2 - math.pi
+		end
+		local d0, d1, d2 = p1 - p0, p2 - p1, p3 - p2
+		-- goes through a pose without stopping, rests a moment where it turns back
+		local m1 = if d0 * d1 <= 0 then 0 else 2 * d0 * d1 / (d0 + d1)
+		local m2 = if d1 * d2 <= 0 then 0 else 2 * d1 * d2 / (d1 + d2)
+		out[j] = (2 * k3 - 3 * k2 + 1) * p1 + (k3 - 2 * k2 + k) * m1 + (3 * k2 - 2 * k3) * p2 + (k3 - k2) * m2
+	end
+	return out, out[N + 1], out[N + 2]
+end
 local posed: { [Model]: boolean } = {}
 local function apply(char: Model, f: any)
 	local t, w, k = os.clock(), f.wave, math.clamp(f.k, 0, 1)

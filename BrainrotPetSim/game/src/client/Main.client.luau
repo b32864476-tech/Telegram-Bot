@@ -86,7 +86,7 @@ pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false
 
 -- ---------- icons, buttons ----------
 local Gain, Mob, Air, Water = require(C.Gain), require(C.Mob), require(C.Air), require(C.Water)
-local Chest = require(C.Chest)
+local Chest, Stars = require(C.Chest), require(C.Stars)
 Gain.layer = topFull
 task.spawn(Art.load)
 Kit.drawIcon, Kit.drawStuds = Art.draw, Art.studs
@@ -449,6 +449,7 @@ local bossHere: (any) -> ()
 local function enter(w: number): boolean -- builds a world and waits until its centre is ready
 	World.id = 0
 	Pets.clearStands()
+	Stars.clear()
 	local ok, _, dead = Act:InvokeServer("World")
 	local ready = false
 	task.spawn(function()
@@ -458,6 +459,7 @@ local function enter(w: number): boolean -- builds a world and waits until its c
 			Air.set(w)
 			Water.set(w)
 			Pets.fill(Data)
+			Stars.fill(Data)
 			refreshHud()
 			bossHere(w)
 		end
@@ -925,7 +927,7 @@ local function drawBoards()
 		end
 	end
 end
-function On.Boards(b: any) boards = b; drawBoards() end
+function On.Boards(b: any) boards = b; drawBoards(); Stars.show(b) end
 
 -- ---------- places you can walk up to ----------
 local PLACES = { { "Shop", "Shop", 25 }, { "EggShop", "Fusion", 25 }, { "UpgradeShop", "Upgrades", 25 }, { "Altar", "Rebirth", 20 }, { "Wheel", "Wheel", 20 }, { "Portal", "Teleport", 15 }, { "Chest", "", 11 } }
@@ -1341,6 +1343,7 @@ RunS.RenderStepped:Connect(function(dt: number)
 	local eye = workspace.CurrentCamera.CFrame.Position
 	Kit.stepShine(os.clock())
 	Pets.step(dt, t, parts, frames)
+	Stars.step(t, dt, parts, frames)
 	Pets.stepStands(dt, t, eye, parts, frames)
 	Mob.step(dt, t, eye, parts, frames)
 	Water.step(t, eye, parts, frames)
@@ -1417,7 +1420,7 @@ Air.set(w0)
 Water.set(w0)
 findSpots()
 drawBoards()
-task.spawn(function() Pets.fill(Data) end)
+task.spawn(function() Pets.fill(Data); Stars.show(boards); Stars.fill(Data) end)
 bossHere(w0)
 Fx.zoneMusic(w0, 0)
 -- the server has already decided what this return brings. The film with the meteor is ready before the loading screen goes away, or it is not shown at all

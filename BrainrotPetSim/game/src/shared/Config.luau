@@ -97,7 +97,7 @@ return {
 	} :: { { text: string, icon: string, coins: number?, gems: number?, boost: string?, w: number } },
 	WheelWait = 3600,
 	Settings = { { id = "music", name = "Music" }, { id = "musicVol", name = "Music Volume" }, { id = "sfx", name = "Sounds" }, { id = "fast", name = "Low Graphics" }, { id = "others", name = "Show Other Pets" }, { id = "auto", name = "Auto Farm" }, { id = "skip", name = "Short Egg Animation" } },
-	Boards = { { id = "Coins", name = "MOST COINS" }, { id = "Power", name = "STRONGEST TEAM" }, { id = "Rebirths", name = "MOST REBIRTHS" }, { id = "Donated", name = "TOP SUPPORTERS" } },
+	Boards = { { id = "Coins", name = "MOST COINS" }, { id = "Rebirths", name = "MOST REBIRTHS" }, { id = "Donated", name = "TOP SUPPORTERS" } },
 	-- black outline around pets and things of the map: true = back again
 	Outline = false,
 	-- light of all worlds: 1 = normal, 0.9 = darker, 1.1 = brighter
@@ -115,6 +115,8 @@ return {
 	-- music ids: calm tracks of the official Roblox library (APM Music), free to use in every game. 0 = silent; you can put your own ids here
 	-- one track for a whole world (W1..W5), or for one zone of all worlds (Hub, Meadow...), or for one zone of one world (W2Hub, W4Lava...)
 	Music = { W1 = 9043887091, W1Beach = 9043853700, W1Arcade = 9043887320, W1Lava = 1839849040, W2 = 9042043110, W3 = 9042042581, W4 = 1839848807, W5 = 1839848843, Hub = 0, Meadow = 0, Beach = 0, Arcade = 0, Lava = 0 } :: { [string]: number },
+	-- quiet track beside the dancing top supporter (APM: Move To The Beat), and its loudness
+	DanceMusic = 9039306951, DanceVolume = 0.22,
 	-- the tracks are recorded with different loudness, this makes them equal
 	MusicVolume = { W1 = 0.15, W1Beach = 0.26, W1Arcade = 0.15, W1Lava = 0.18, W2 = 0.36, W3 = 0.7, W4 = 0.2, W5 = 0.2 } :: { [string]: number },
 	-- your own sound effects. 0 = the ones chosen in client/Fx
