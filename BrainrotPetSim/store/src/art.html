@@ -4,7 +4,7 @@
 .shot{position:absolute;left:0;top:0;background-size:cover}
 .logo{position:absolute}.logo img{position:absolute;top:0}
 .studs{position:absolute;inset:0;background-size:64px 64px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Crect x='7' y='17' width='40' height='40' fill='%23000' opacity='.13'/%3E%3Crect x='12' y='12' width='40' height='40' fill='%23fff' opacity='.10'/%3E%3Cpath d='M12 12h40v40h-4V16H12z' fill='%23fff' opacity='.22'/%3E%3C/svg%3E")}
-</style><body><script src=flat.js></script><script>
+</style><body><script>
 const q=new URLSearchParams(location.search),B=document.body,add=(h)=>B.insertAdjacentHTML('beforeend',h)
 const W={B:.769,R:.74,A:.786,I:.339,N:.806,O:.846,T:.635}
 function logo(cx,top,em){let x=0,h='',tot=0;for(const c of 'BRAINROT')tot+=W[c]+.05;for(const r of 'BF'){x=0;[...'BRAINROT'].forEach((c,i)=>{h+=`<img src="../../out/icons/Logo${r}${i+1}.png" style="left:${x*em}px;width:${(W[c]+.05+.3)*em}px;height:${1.3*em}px">`;x+=W[c]+.05})}
@@ -28,6 +28,7 @@ add('<svg style="position:absolute;inset:0" width=1920 height=1080>'+[1,2,3,4].m
 n.forEach((x,i)=>text(x.replace(' ','|'),x.includes(' ')?890:930,50,16,i*384-40,1920-i*384-344,['#fff','#fff','#cfe6ff']));text('5 WORLDS&#160; 110 PETS',50,140,30);[[1,230,240,330,390],[1,600,205,230,435],[1,885,245,325,370],[2,365,240,305,385],[2,780,235,300,380]].forEach((b,i)=>king(b,i*384+178-(i==4?6:0),884))}
 if(k=='icon'){const s=innerWidth/512;shot('icon',868*s,-192*s,-1*s);logo(256*s,-5*s,76*s);text('PET SIMULATOR',79*s,49*s,13*s)}
 if(k=='pass'){const c=q.get('c').split('-').map(x=>'#'+x),badge=q.get('b'),rays=[...Array(12)].map((_,i)=>`<path d="M256 256L${256+500*Math.cos(i*.5236-.13)} ${256+500*Math.sin(i*.5236-.13)}L${256+500*Math.cos(i*.5236+.13)} ${256+500*Math.sin(i*.5236+.13)}z" fill="#fff" opacity=".16"/>`).join('')
-add(`<div style="position:absolute;inset:0;background:${c[1]}"></div><svg style="position:absolute;inset:0" viewBox="0 0 512 512"><circle cx=256 cy=256 r=236 fill="${c[0]}"/><clipPath id=disc><circle cx=256 cy=256 r=236 /></clipPath><g clip-path="url(#disc)">${rays}</g><circle cx=256 cy=256 r=236 fill=none stroke="#160a33" stroke-width=26 /><circle cx=256 cy=256 r=233 fill=none stroke="#fff" stroke-width=9 /><g transform="${badge?'translate(41 24) scale(.84)':'translate(46 46) scale(.82)'}">${FLAT[q.get('i')]()}</g></svg>`)
+add(`<div style="position:absolute;inset:0;background:radial-gradient(circle,${c[0]},${c[1]} 72%)"></div><div class=studs></div><svg style="position:absolute;inset:0" viewBox="0 0 512 512">${rays}<circle cx=256 cy=256 r=236 fill=none stroke="#0b0d3e" stroke-width=26 /><circle cx=256 cy=256 r=233 fill=none stroke="#fff" stroke-width=9 /></svg>
+<img src="../../out/icons/${q.get('i')}.png" style="position:absolute;left:${badge?96:91}px;top:${badge?66:86}px;width:${badge?320:330}px;filter:drop-shadow(0 10px 8px #0006)">`)
 if(badge)text(badge,346,118,24)}
 </script>
