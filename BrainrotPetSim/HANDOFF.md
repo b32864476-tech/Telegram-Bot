@@ -187,3 +187,8 @@ Python 3.13 и `pip install bpy numpy scipy scikit-image pillow` (bpy 5.3.1 тр
 - Meteor film: `borders(false)` hides zone borders and the `Sand` floor for the whole flight, `borders(true)` brings them back at the blow. Space to island goes through a fire flash (stage "air").
 - `Config.StudioReturn` = "secret" now: the film plays at every start in Studio.
 - Not checked: phone layout, treadmills of the second zones, leaving a treadmill by walking or jumping, how other players see the run (they get the normal walk), more than 7 pet slots together with the speed slot.
+
+## Melting away (23.12, seen in the real Studio)
+- `client/Veil.luau`: every frame after the camera scripts it moves `LocalTransparencyModifier` of players and pets by the state of `Hatch.busy` and `Treadmill.running()`; names, particles, lights and pet signs go with them. Only on the own screen. `Pets.veil` tells `Pets.step` to keep signs and trails off.
+- With Auto Hatch nobody comes back between two eggs (`Veil.auto`).
+- Not checked: other players (Studio had one player), Auto Hatch with several eggs in a row.

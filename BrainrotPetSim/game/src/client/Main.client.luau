@@ -10,7 +10,7 @@ local C = script.Parent
 local Mesh, Fx, World, Pets, Puppet, Hatch, Travel, Tutorial = require(C.Mesh), require(C.Fx), require(C.World), require(C.Pets), require(C.Puppet), require(C.Hatch), require(C.Travel), require(C.Tutorial)
 local Meteor, Sky = require(C.Meteor), require(C.Sky)
 local Cam = require(C.Cam)
-local Treadmill = require(script.Parent.Treadmill)
+local Treadmill, Veil = require(script.Parent.Treadmill), require(C.Veil)
 require(C.Body)
 -- the server builds R6 characters itself, so the camera is told whom to follow
 local function follow(c: Model)
@@ -565,6 +565,7 @@ act = function(name: string, ...: any): (boolean, any)
 	if name == "Hatch" then
 		if ok then
 			local auto = ctx.ui.auto
+			Veil.auto = auto == true
 			close()
 			ctx.ui.auto = auto
 			locked = true
