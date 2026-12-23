@@ -4,6 +4,8 @@ return {
 	IconSheet = "", -- "rbxassetid://..." of out/icons_atlas.png if you upload it; empty = the game draws the icons itself
 	StartSlots = 3, StartStorage = 60, StorageStep = 20,
 	ClickDamage = 2, HitTime = 0.5, HitRange = 60, HatchTime = 4.2, HatchRange = 30,
+	-- speed from the treadmills: points for one reward in the worlds 1-5, the most one can have, points for one stud per second; top: nobody walks faster than this
+	Speed = { base = 26, step = { 2, 3, 4, 5, 6 }, max = 1500, per = 10, top = 200 },
 	CritMult = 3, EventEvery = 480, EventTime = 60, EventMult = 2,
 	RebirthBase = 1e7, RebirthStep = 30, RebirthBonus = 0.5,
 	Tiers = { { name = "Normal", mult = 1 }, { name = "Golden", mult = 3 }, { name = "Rainbow", mult = 8 } }, FuseCount = 5,

@@ -111,34 +111,60 @@ local function studImage(): any
 	return stud
 end
 M.studImage = studImage
--- light lines of water, repeats without seams
+-- ---------- pictures of the water, both repeat without seams
+local function wrapped(a: number, n: number): number local d = math.abs(a) return math.min(d, n - d) end
+-- soft hills that repeat after n: a sum of waves with whole numbers of periods
+local function hills(n: number, seed: number, few: number, many: number): (number, number) -> number
+	local r = Random.new(seed)
+	local list = {}
+	for i = 1, 9 do
+		local kx, ky = r:NextInteger(-many, many), r:NextInteger(few, many)
+		list[i] = { kx * 2 * math.pi / n, ky * 2 * math.pi / n, r:NextNumber(0, 6.28), 1 / (1 + 0.5 * math.sqrt(kx * kx + ky * ky)) }
+	end
+	return function(x, y)
+		local v = 0
+		for _, q in list do v += q[4] * math.sin(q[1] * x + q[2] * y + q[3]) end
+		return v
+	end
+end
+-- the net of light: thin bright lines with a soft glow, thick and thin places, and darker deep spots between them
 local wave: any = nil
 function M.waves(): any
 	if wave ~= nil then return wave end
 	wave = false
 	local ok, res = pcall(function()
-		local n, m = 256, 7
+		local n, m = 512, 8
 		local px, py = {}, {}
 		local r = Random.new(5)
-		for i = 1, m * m do px[i], py[i] = ((i - 1) % m + r:NextNumber()) / m * n, ((i - 1) // m + r:NextNumber()) / m * n end
+		for i = 1, m * m do px[i], py[i] = ((i - 1) % m + r:NextNumber(0.08, 0.92)) / m * n, ((i - 1) // m + r:NextNumber(0.08, 0.92)) / m * n end
+		local bend, bend2, thick = hills(n, 3, 1, 4), hills(n, 8, 1, 4), hills(n, 12, 1, 3)
 		local b = buffer.create(n * n * 4)
-		for y = 0, n - 1 do
-			for x = 0, n - 1 do
-				local a, c = 1e9, 1e9 -- the two nearest points; a line runs where they are equally far
+		local clock = os.clock()
+		for y0 = 0, n - 1 do
+			for x0 = 0, n - 1 do
+				local x, y = (x0 + 5 * bend(x0, y0)) % n, (y0 + 5 * bend2(x0, y0)) % n -- the lines are bent, not straight
+				local a1, c1 = 1e9, 1e9 -- the two nearest points; a line runs where they are equally far
 				local cx, cy = x * m // n, y * m // n
 				for j = -1, 1 do
 					for i = -1, 1 do
 						local k = (cy + j) % m * m + (cx + i) % m + 1
-						local dx, dy = math.abs(px[k] - x), math.abs(py[k] - y)
-						dx, dy = math.min(dx, n - dx), math.min(dy, n - dy)
-						local d = math.sqrt(dx * dx + dy * dy)
-						if d < a then a, c = d, a elseif d < c then c = d end
+						local dx, dy = wrapped(px[k] - x, n), wrapped(py[k] - y, n)
+						local q = dx * dx + dy * dy
+						if q < a1 then a1, c1 = q, a1 elseif q < c1 then c1 = q end
 					end
 				end
-				local v = math.clamp(1 - (c - a) / 5, 0, 1)
-				buffer.writeu32(b, (y * n + x) * 4, math.floor(v * v * 170) * 16777216 + 0xFFFFFF)
+				local gap = math.sqrt(c1) - math.sqrt(a1)
+				local w = math.clamp(3.4 + 1.6 * thick(x0, y0), 1.6, 6.5)
+				local line, glow = math.clamp(1 - gap / w, 0, 1), math.clamp(1 - gap / (w * 4.5), 0, 1)
+				local light = line ^ 1.4 * 0.78 + glow * glow * 0.24
+				local deep = math.clamp((gap - 16) / 40, 0, 1) * 0.13 -- the middle of a cell
+				if light > deep then
+					buffer.writeu32(b, (y0 * n + x0) * 4, math.floor(math.min(light, 1) * 255) * 16777216 + 0xFFFFFF)
+				else
+					buffer.writeu32(b, (y0 * n + x0) * 4, math.floor(deep * 255) * 16777216 + 0x5A1E00) -- ABGR: deep blue
+				end
 			end
-			if y % 32 == 0 then task.wait() end
+			if os.clock() - clock > 0.012 then task.wait() clock = os.clock() end
 		end
 		local img = AssetService:CreateEditableImage({ Size = Vector2.new(n, n) })
 		img:WritePixelsBuffer(Vector2.zero, Vector2.new(n, n), b)
@@ -148,6 +174,47 @@ function M.waves(): any
 	end)
 	if ok then wave = res; M.hold("wave", res, "Texture") end
 	return wave
+end
+-- the current: long bent strokes of light and little bubbles, they run over the net and show where the water flows
+local stream: any = nil
+function M.stream(): any
+	if stream ~= nil then return stream end
+	stream = false
+	local ok, res = pcall(function()
+		local n = 512
+		local sum = table.create(n * n, 0)
+		local r = Random.new(11)
+		local clock = os.clock()
+		for i = 1, 74 do
+			local dot = i > 52
+			local x0, y0 = r:NextNumber(0, n), r:NextNumber(0, n)
+			local long, wide, power = if dot then r:NextNumber(3, 5) else r:NextNumber(44, 128), if dot then r:NextNumber(2.6, 4.4) else r:NextNumber(1.8, 4.2), r:NextNumber(0.45, 0.95)
+			local sway, turn = r:NextNumber(3, 10), r:NextNumber(0, 6.28)
+			for y = -math.floor(long), math.floor(long) do
+				local t = y / long
+				local w = wide * math.sqrt(1 - t * t) + 0.4 -- pointed at both ends
+				local mid = x0 + (if dot then 0 else sway * math.sin(t * 2.6 + turn))
+				for x = math.floor(mid - w * 2), math.ceil(mid + w * 2) do
+					local v = math.exp(-((x - mid) / w) ^ 2 * 1.6) * power * (1 - t ^ 4)
+					local at = (math.floor(y0 + y) % n) * n + x % n + 1
+					if v > sum[at] then sum[at] = v end
+				end
+			end
+			if os.clock() - clock > 0.012 then task.wait() clock = os.clock() end
+		end
+		local b = buffer.create(n * n * 4)
+		for i = 1, n * n do
+			buffer.writeu32(b, (i - 1) * 4, math.floor(math.min(sum[i], 1) * 255) * 16777216 + 0xFFFFFF)
+			if i % 16384 == 0 then task.wait() end
+		end
+		local img = AssetService:CreateEditableImage({ Size = Vector2.new(n, n) })
+		img:WritePixelsBuffer(Vector2.zero, Vector2.new(n, n), b)
+		local c = Content.fromObject(img)
+		local ok2, q, light = pcall(function() return AssetService:CreateDataModelContentAsync(c) end)
+		return if ok2 and q == Enum.CreateContentResult.Success then light else c
+	end)
+	if ok then stream = res; M.hold("stream", res, "Texture") end
+	return stream
 end
 
 -- trees, stones and mountains of blocks have small studs; shops and toys keep the big ones
@@ -358,9 +425,9 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 		local still = g.neon and calm(folder, base or name)
 		local wet = still and (string.find(name, "^Water") or name == "VoidFall" or name == "GoldFall") -- water never burns, it is the same in all worlds
 		part.Material = if g.neon and not wet then Enum.Material.Neon else Enum.Material.SmoothPlastic
-		if g.neon then part.Color = if wet then sea(g.layers[1].colors[1]) elseif still and name == "LavaFall" then Color3.fromRGB(228, 104, 18) elseif still then soft(g.layers[1].colors[1]) else g.layers[1].colors[1] end
+		if g.neon then part.Color = if wet then sea(g.layers[1].colors[1]) elseif still and name == "LavaFall" then (if part.Size.Y > part.Size.Z then Color3.fromRGB(255, 170, 48) else Color3.fromRGB(255, 140, 30)) elseif still then soft(g.layers[1].colors[1]) else g.layers[1].colors[1] end
 		if g.name == "Glass" then part.Transparency = 0.65 end
-		if g.name == "Water" then part.Transparency, part.Reflectance = 0.4, 0.05 end
+		if g.name == "Water" then part.Transparency, part.Reflectance = 0, 0.05 end
 		part.Name = if g.neon then "Neon" else g.name
 		dress(part, g.neon)
 		local rest: Instance? = nil

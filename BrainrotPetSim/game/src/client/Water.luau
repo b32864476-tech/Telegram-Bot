@@ -7,7 +7,7 @@ local Places = require(script.Parent.Parent.Shared.Places)
 local M = {}
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local sin, floor, clamp, sqrt = math.sin, math.floor, math.clamp, math.sqrt
-type Piece = { p: { BasePart }, off: { CFrame }, full: { Vector3 }, s: Vector3, fade: number }
+type Piece = { p: { BasePart }, off: { CFrame }, full: { Vector3 }, s: Vector3 }
 type Fall = { cf: CFrame, w: number, h: number, z: number, low: boolean, edge: boolean, on: boolean, tick: number?, jets: { Piece }, puffs: { Piece }, rings: { Piece }, drops: { Piece } }
 local folder: Folder? = nil
 local falls: { Fall } = {}
@@ -21,7 +21,7 @@ local function piece(name: string, tint: Color3?): Piece?
 	local m = Mesh.get("Props", name)
 	if not m then return nil end
 	local parts = Mesh.place(m, CF(0, -500, 0), Vector3.one, folder :: any)
-	local q: Piece = { p = parts, off = {}, full = {}, s = Vector3.one, fade = 0 }
+	local q: Piece = { p = parts, off = {}, full = {}, s = Vector3.one }
 	for i, p in parts do
 		p.CastShadow, p.CanCollide, p.CanQuery = false, false, false
 		q.full[i], q.off[i] = m.items[i].part.Size, CF(m.items[i].offset)
@@ -37,13 +37,6 @@ local function put(q: Piece, cf: CFrame, s: Vector3, parts: { BasePart }, frames
 		if new then p.Size = (q.full[i] * s):Max(V(0.05, 0.05, 0.05)) end
 		table.insert(parts, p)
 		table.insert(frames, cf * CF(q.off[i].Position * s))
-	end
-end
-local function fade(q: Piece, x: number)
-	x = floor(x * 16 + 0.5) / 16
-	if q.fade ~= x then
-		q.fade = x
-		for _, p in q.p do p.Transparency = x end
 	end
 end
 local function many(n: number, name: string, tint: Color3?): { Piece }
@@ -101,13 +94,12 @@ local function stepFall(f: Fall, n: number, t: number, eye: Vector3, parts: { Ba
 		local at = (cf * CF(((i - 0.5) / #f.puffs - 0.5) * f.w * 1.04 + (dice(i, floor(x) + 2) - 0.5) * 3, base + 0.6 + 1.5 * k, 3.9 * f.z + 0.5 * (i % 3))).Position
 		put(q, CF(at) * A(0, math.atan2(eye.X - at.X, eye.Z - at.Z), 0.3 * sin(i + t)), V(1, 1, 1) * s * (0.25 + 0.75 * grow), parts, frames)
 	end
-	for i, q in f.rings do
+	for i, q in f.rings do -- they sink at the end: anything see-through here would make the names in front of it pale
 		local x = t * 0.62 + i / #f.rings
 		local turn, k = floor(x), x % 1
 		local out = 1 - (1 - k) ^ 2
-		fade(q, 0.1 + 0.9 * k * k)
 		local s = 1.5 + 6.5 * out
-		put(q, cf * CF((dice(i, turn) - 0.5) * f.w * 0.85, if f.low then 0.42 else 0.8, 4.6 * f.z + 5 * dice(i, turn + 4)), V(s, 1, s), parts, frames)
+		put(q, cf * CF((dice(i, turn) - 0.5) * f.w * 0.85, (if f.low then 0.42 else 0.8) - 0.9 * k ^ 4, 4.6 * f.z + 5 * dice(i, turn + 4)), V(s, 1, s), parts, frames)
 	end
 	for i, q in f.drops do
 		local x = t * (1.05 + 0.4 * dice(i, 1)) + dice(i, 8)
@@ -124,12 +116,12 @@ function M.step(t: number, eye: Vector3, parts: { BasePart }, frames: { CFrame }
 		local on = (f.cf.Position - eye).Magnitude < (if Fx.low then 240 else 520)
 		if on and #f.jets == 0 then
 			local k = if Fx.low then 0.5 else 1
-			neon = if World.river.lava then Color3.fromRGB(236, 134, 34) else World.river.foam
+			neon = if World.river.lava then Color3.fromRGB(252, 124, 42) else World.river.foam
 			f.jets = many(clamp(math.ceil(f.w / 3.2 * k), 3, 24) * 3, "WaterJet", neon)
 			f.puffs = if f.edge then {} else many(math.ceil(clamp(f.w / 5, 4, 16) * k), "WaterPuff", neon)
 			f.rings = if f.edge then {} else many(math.ceil(clamp(f.w / 12, 3, 7) * k), "WaterRing", neon)
 			for i, q in f.jets do
-				if (i - 1) // 3 % 2 == 1 then for _, p in q.p do p.Color = p.Color:Lerp(World.river.color, 0.42) end end -- every second stream is deeper
+				if (i - 1) // 3 % 2 == 1 then for _, p in q.p do p.Color = if World.river.lava then Color3.fromRGB(250, 90, 20) else p.Color:Lerp(World.river.color, 0.42) end end -- every second stream is deeper
 			end
 			f.drops = many(math.ceil(clamp(f.w / 5, 6, 14) * k), "WaterDrop", neon or World.river.drop)
 			neon = nil

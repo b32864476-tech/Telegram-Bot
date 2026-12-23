@@ -205,13 +205,18 @@ function A.Toy(env, s, kind, i)
 	local r = k and Core.Toys[k]
 	if not r or not n or not k then return false end
 	local key = s.world .. k .. n
-	if env.now - (env.toy[key] or -1e9) < 45 or env.now - (env.toy.any or 0) < 1 then return false end
+	if env.now - (env.toy[key] or -1e9) < (if k == "Treadmill" then 20 else 45) or env.now - (env.toy.any or 0) < 1 then return false end
 	if not env.near(k, s.world, n) then return false end
 	env.toy[key], env.toy.any = env.now, env.now
 	local coins = L.scale(s) * r * 2
 	L.bump(s, "toy", 1)
+	local fast = 0
+	if k == "Treadmill" then
+		coins, fast = L.run(s)
+		s.speed += fast
+	end
 	Core.coins(s, coins)
-	return true, "+" .. L.fmt(coins) .. " coins"
+	return true, "+" .. L.fmt(coins) .. " coins" .. (if fast > 0 then "   +" .. fast .. " speed" else "")
 end
 function A.Tutorial(_, s, step)
 	local n = int(step, 0, 20)

@@ -178,3 +178,12 @@ Python 3.13 и `pip install bpy numpy scipy scikit-image pillow` (bpy 5.3.1 тр
 - Pet cards: `Kit.scene` (home world of the pet, drawn by `Sky.scene`), `Kit.rarity`, `Kit.power`, used in Pets, Index, Egg, Fuse, team bar, hatch card, rewards.
 - Meteor: `Lighting.ExposureCompensation` goes down from the blast to the end of the film, `M.reset` puts it back to 0.
 - Getting up after the blast: `GETUP` in `Meteor.luau`, poses `hands`, `hands2`, `kneel`, `kneel2`, `bent` in `Body.POSE`.
+
+## Treadmills, speed, water (23.12, seen in the real Studio)
+- `client/Treadmill.luau`: look of the treadmill per world (`LOOK`), auto run, bottom panel `Run`, STEP OFF (`LEAVE` poses from `Body.POSE`: tip, tip2, load, leap, reach, absorb). The root is anchored only 0.7 s after stepping on: the server must see the player there first, or the reward is refused.
+- Speed: `Config.Speed` (points per reward by world, `max` 1500, 10 points = 1 stud/s, nobody walks faster than `top` 200), `L.walk`, `L.run`, state field `speed`, `settings.speed` = switch. The switch is `Hud.speed`, the last slot of the team bar, click only.
+- Water: `Mesh.waves()` (net of light) and `Mesh.stream()` (strokes of the current), both 512 px and seamless; moved by `W.move`, which `W.wind` runs every frame. Water is opaque: the engine draws names UNDER see-through surfaces.
+- Secret pet sign: `Sign.pet`, as it was before (name, SECRET, bonus).
+- Meteor film: `borders(false)` hides zone borders and the `Sand` floor for the whole flight, `borders(true)` brings them back at the blow. Space to island goes through a fire flash (stage "air").
+- `Config.StudioReturn` = "secret" now: the film plays at every start in Studio.
+- Not checked: phone layout, treadmills of the second zones, leaving a treadmill by walking or jumping, how other players see the run (they get the normal walk), more than 7 pet slots together with the speed slot.

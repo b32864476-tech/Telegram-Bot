@@ -10,6 +10,7 @@ local C = script.Parent
 local Mesh, Fx, World, Pets, Puppet, Hatch, Travel, Tutorial = require(C.Mesh), require(C.Fx), require(C.World), require(C.Pets), require(C.Puppet), require(C.Hatch), require(C.Travel), require(C.Tutorial)
 local Meteor, Sky = require(C.Meteor), require(C.Sky)
 local Cam = require(C.Cam)
+local Treadmill = require(script.Parent.Treadmill)
 require(C.Body)
 -- the server builds R6 characters itself, so the camera is told whom to follow
 local function follow(c: Model)
@@ -242,7 +243,7 @@ local function refreshCtx()
 	ctx.event, ctx.eventLeft = now() < eventEnd, L.clock(eventEnd - now())
 end
 -- films: the whole interface glides over the edge of the screen it is nearest to, and comes back when the film is over
-local SIDE = { Menu = { -1, 0, 300 }, coins = { -1, 0, 520 }, gems = { -1, 0, 520 }, Right = { 1, 0, 300 }, Goal = { 0, -1, 220 }, Event = { 0, -1, 260 }, Team = { 0, 1, 220 } } :: { [string]: { number } }
+local SIDE = { Menu = { -1, 0, 300 }, coins = { -1, 0, 520 }, gems = { -1, 0, 520 }, speed = { -1, 0, 520 }, Right = { 1, 0, 300 }, Goal = { 0, -1, 220 }, Event = { 0, -1, 260 }, Team = { 0, 1, 220 }, Run = { 0, 1, 420 } } :: { [string]: { number } }
 local away, film = 0, 0
 local TOAST = UDim2.new(0.5, 0, 0.21, 0)
 local function slide()
@@ -276,7 +277,7 @@ local function cinema(on: boolean, now_: boolean?)
 		if film == mine and on then hudGui.Enabled = false end
 	end)
 end
-local shown = { coins = 0, gems = 0 } :: { [string]: number }
+local shown = { coins = 0, gems = 0, speed = 0 } :: { [string]: number }
 local teamKey, boostKey = "", ""
 local before: { [string]: number }? = nil -- presents that were waiting a moment ago
 local NEWS = { Quests = "Quest done! Your prize is in Rewards", Goals = "Goal reached! Your prize is in Rewards", Index = "Pet index: a new prize is waiting!" } :: { [string]: string }
@@ -297,7 +298,7 @@ local function refreshHud()
 	hud.event.Label.Text = "BRAINROT HOUR   2x COINS   " .. ctx.eventLeft
 	local k = {}
 	for _, p in L.team(s) do table.insert(k, p.uid .. p.tier) end
-	local tk = table.concat(k) .. L.slots(s)
+	local tk = table.concat(k) .. L.slots(s) .. tostring(s.settings.speed)
 	if tk ~= teamKey and not Kit.down then teamKey = tk; Hud.team(hud, ctx) end
 	local bk = ""
 	for id, t in s.boosts do if t > now() then bk ..= id .. t end end
@@ -320,7 +321,7 @@ local function refreshHud()
 end
 local function count(dt: number) -- numbers roll up instead of jumping
 	if not hud or not s then return end
-	for _, k in { "coins", "gems" } do
+	for _, k in { "coins", "gems", "speed" } do
 		if Gain.held(k) and s[k] > shown[k] then continue end
 		local v = shown[k] + (s[k] - shown[k]) * (1 - math.exp(-dt * 9))
 		if math.abs(v - s[k]) < math.max(1, s[k] * 1e-4) then v = s[k] end
@@ -745,13 +746,17 @@ Push.OnClientEvent:Connect(function(name: string, ...: any)
 end)
 function On.State(st: any, t: number, session: number)
 	local first = s == nil
-	if s then Gain.change("coins", st.coins - s.coins); Gain.change("gems", st.gems - s.gems) end
+	if s then Gain.change("coins", st.coins - s.coins); Gain.change("gems", st.gems - s.gems); Gain.change("speed", st.speed - s.speed) end
+	if s and s.settings.speed ~= st.settings.speed then
+		note(if st.settings.speed then "Speed boost is ON" else "Speed boost is OFF: you walk normally", st.settings.speed)
+		Fx.sound(if st.settings.speed then "whoosh" else "close", 1.3, 0.6)
+	end
 	s = st
 	shift, joined = t - os.time(), os.clock() - session
 	Fx.sfx, Fx.music, Fx.volume, Pets.others = s.settings.sfx, s.settings.music, s.settings.musicVol, s.settings.others
 	if Fx.low ~= s.settings.fast then Fx.low = s.settings.fast; game:GetService("Lighting").GlobalShadows = not Fx.low; Fx.mood(World.id > 0 and World.id or 1, 0.2) end
 	Fx.refreshMusic()
-	if first then shown.coins, shown.gems = s.coins, s.gems end
+	if first then shown.coins, shown.gems, shown.speed = s.coins, s.gems, s.speed end
 	if hud then
 		local on = s.settings.auto
 		if hud.autoOn ~= on then hud.autoOn = on; hud.repaint(on) end
@@ -1077,8 +1082,12 @@ local function squash(x: any)
 		Fx.tween(p, 0.7, { Size = r[1], CFrame = r[2] }, Enum.EasingStyle.Elastic)
 	end
 end
+local mills = {}
 local function toys(dt: number, t: number, root: BasePart, hum: Humanoid)
-	if flying or locked then return end
+	if flying or locked then Treadmill.stop(root) return end
+	table.clear(mills)
+	for _, x in World.toys do if x.kind == "Treadmill" then table.insert(mills, x) end end
+	Treadmill.step(dt, t, mills, root, hum, hud and hud.root, function(x) toy(x.kind, x.i) end, s)
 	local p = root.Position - Vector3.new(0, FEET - 3, 0)
 	for _, x in World.toys do
 		local rel = x.cf:PointToObjectSpace(p)
@@ -1113,11 +1122,6 @@ local function toys(dt: number, t: number, root: BasePart, hum: Humanoid)
 					cinema(false)
 				end)
 				return
-			end
-		elseif x.kind == "Treadmill" then
-			if math.abs(rel.X) < 3.4 * x.sc.X and math.abs(rel.Z) < 5.6 * x.sc.Z and rel.Y > 1 and rel.Y < 9 then
-				root.CFrame += x.cf.LookVector * -1 * 9 * dt * (if hum.MoveDirection.Magnitude > 0.1 then 1 else 0.6)
-				if t > (toyWait[x] or 0) and hum.MoveDirection.Magnitude > 0.1 then toyWait[x] = t + 46; toy(x.kind, x.i) end
 			end
 		elseif x.kind == "Hoop" then
 			if rel.Magnitude < 6 * x.sc.X and t > (toyWait[x] or 0) then
@@ -1280,7 +1284,7 @@ local function tutorial(t: number, root: BasePart)
 		tutBox = require(C.ui.Quest).build()
 		tutBox.Parent = hudFull
 	end
-	tutBox.Visible = win == nil
+	tutBox.Visible = win == nil and not Treadmill.running() -- there is the panel of the treadmill
 	if tutBox.Label.Text ~= def.text then
 		require(C.ui.Quest).show(tutBox, def.text, def.goal, step, #Tutorial.Steps)
 		local sc = tutBox:FindFirstChildOfClass("UIScale") or Kit.new("UIScale", { Parent = tutBox })

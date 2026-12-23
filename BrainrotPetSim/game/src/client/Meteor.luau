@@ -11,7 +11,7 @@ local Fx, Vfx, Mesh, Puppet = require(script.Parent.Fx), require(script.Parent.V
 local Soil, Block, Body, Travel = require(script.Parent.Soil), require(script.Parent.Block), require(script.Parent.Body), require(script.Parent.Travel)
 local Planet, Hatch = require(script.Parent.Planet), require(script.Parent.Hatch)
 local Kit = require(script.Parent.ui.Kit)
-local Cam = require(script.Parent.Cam)
+local Cam, World = require(script.Parent.Cam), require(script.Parent.World)
 export type Gift = { id: string, mut: string?, size: string?, new: boolean }
 local M = {}
 M.busy = false
@@ -122,6 +122,20 @@ local loops: { (number) -> () } = {}
 local stuff: { Instance } = {}
 local function keep(o: any): any table.insert(stuff, o) return o end
 local running, hush = 0, 0
+-- the striped borders of the closed zones are not in the film: from above they look like strange walls around the island
+-- the floor under the sea goes too: from so far the engine draws it through the water as a patch
+local sand: { BasePart } = {}
+local function borders(on: boolean)
+	if on then
+		for _, p in sand do p.Parent = World.folder end
+		table.clear(sand)
+	else
+		for _, p in if World.folder then World.folder:GetChildren() else {} do if p.Name == "Sand" then table.insert(sand, p :: BasePart); p.Parent = nil end end
+	end
+	for _, f in World.fences do
+		for _, p in f.parts do p.Parent = if on then World.folder else nil end
+	end
+end
 function M.reset()
 	running += 1
 	for _, stop in loops do pcall(stop, 0.3) end
@@ -129,6 +143,7 @@ function M.reset()
 	for _, o in stuff do o:Destroy() end
 	Lighting.ExposureCompensation = 0
 	table.clear(stuff)
+	borders(true)
 	if set then set.box:Destroy(); set = nil end
 	Fx.deaf(0)
 	local me = Players.LocalPlayer
@@ -276,6 +291,7 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 	-- ---------- 1: from the player straight up into space
 	local e0, t0 = eye0.Position, cam.FieldOfView
 	local top = V(e0.X, math.max(foot.Y + 1000, e0.Y + 300), e0.Z)
+	borders(false)
 	Fx.sound("launch", 1, 1); Fx.sound("rise", 0.8, 0.7)
 	run("up", 1.7, function(t, k)
 		local go = k ^ 3.1
@@ -323,15 +339,15 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 			lo, hi = V(math.min(lo.X, a.X), a.Y, math.min(lo.Z, a.Z)), V(math.max(hi.X, b.X), b.Y, math.max(hi.Z, b.Z))
 		end
 		local m, w2, d2 = (lo + hi) / 2, hi.X - lo.X, hi.Z - lo.Z
-		for i = -1, 1 do
-			for j = -1, 1 do
+		for i = -2, 2 do
+			for j = -2, 2 do
 				if i ~= 0 or j ~= 0 then
 					for a = 0, math.ceil(w2 / 2048) - 1 do
 						for b = 0, math.ceil(d2 / 2048) - 1 do
 							local p = Instance.new("Part")
 							local n1, n2 = w2 / math.ceil(w2 / 2048), d2 / math.ceil(d2 / 2048)
 							p.Name, p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow, p.Color, p.Material = "FarSea", true, false, false, false, false, seas[1].Color, seas[1].Material
-							p.Size, p.CFrame = V(n1, 1, n2), CF(lo.X + i * w2 + (a + 0.5) * n1, m.Y - 0.3, lo.Z + j * d2 + (b + 0.5) * n2)
+							p.Reflectance, p.Size, p.CFrame = seas[1].Reflectance, V(n1, 1, n2), CF(lo.X + i * w2 + (a + 0.5) * n1, m.Y, lo.Z + j * d2 + (b + 0.5) * n2)
 							p.Parent = space.box
 							table.insert(far_, p)
 						end
@@ -418,24 +434,31 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 		if t < T2 then
 			cam.CFrame = CFrame.lookAt(eye1, see, tilt) * jog(0.12 + 0.12 * q_)
 			cam.FieldOfView = 62 + 10 * smooth((q_ - 0.4) / 0.6)
-			-- into the air: the stars go out, the ball dissolves in the haze, under it is the real island
+			-- into the air: the meteor burns up brighter and brighter until its fire covers the whole picture. Behind the fire space is exchanged for the real island
 			local k = math.clamp((t - 2.7) / (T2 - 2.7), 0, 1)
 			M.stage = if k > 0 then "air" else "beside"
 			if k > 0 and once(2) then Fx.sound("sonic", 0.75, 1.5); Fx.sound("thunder", 1.2, 0.9) end
-			local gone = smooth(k / 0.85)
-			space:view(eye1, 1 - gone)
-			Planet.solid(space, 1 - smooth((k - 0.2) / 0.8))
+			local heat_ = if k < 0.5 then smooth(k / 0.46) ^ 1.6 else 1 - smooth((k - 0.54) / 0.46)
+			local gone = if k < 0.5 then 0 else 1
+			flash.BackgroundColor3 = look.fire:Lerp(WHITE, 0.2 + 0.4 * heat_)
+			flash.BackgroundTransparency = 1 - heat_
+			blur.Size = 20 * heat_
+			cam.FieldOfView += 16 * heat_
+			cam.CFrame *= jog(0.9 * heat_)
+			if gone == 0 then space:view(eye1, 1) elseif once(3) then
+				for _, p in far_ do p.Parent = folder end -- the sea stays until the camera is low
+				space.box.Parent = nil
+			end
 			Lighting.ClockTime, Lighting.Brightness = 14 + (day[1] - 14) * gone, 2.2 + (day[2] - 2.2) * gone
 			Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.ColorShift_Top = C(140, 146, 168):Lerp(day[3], gone), C(140, 146, 168):Lerp(day[4], gone), BLACK:Lerp(day[5], gone)
-			fog(0.15 + 0.1 * gone) -- thin: in the real engine a thicker air hides the whole island
+			fog(0.25 * gone) -- thin: in the real engine a thicker air hides the whole island
 			burn(0.75 + 0.55 * q_, 0.9 + 0.4 * q_); tear(0.45 + 0.75 * q_, 0.8 + 0.6 * q_); deep(0.5 * (1 - q_), 1); rumble(0.3 + 0.8 * q_, 0.9 + 0.2 * q_); wind(0.9 * k, 1.2 + 0.4 * k)
 			return
 		end
 		t -= T2
-		if once(3) then
+		if once(4) then
 			M.stage = "fall"
-			for _, p in far_ do p.Parent = folder end -- the sea stays until the camera is low
-			space.box.Parent = nil
+			flash.BackgroundTransparency, blur.Size = 1, 0
 			Fx.sound("pass", 1, 1.3)
 		end
 		local k = t / T3
@@ -459,6 +482,7 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 	burn(0.25, 0.8); tear(0, 1); wind(0.15, 0.8); rumble(1.2, 0.8)
 	local crater = Travel.broken(hit, look.glow, 5, 2.3)
 	keep(crater.box)
+	borders(true) -- behind the flash of the blow
 	local stones = Travel.rubble(hit, look.glow, 30, 2.3)
 	for _, x in stones do x.p.CFrame, x.p.Parent = CF(x.at) * x.r, crater.box end
 	crater.set(1, 1)

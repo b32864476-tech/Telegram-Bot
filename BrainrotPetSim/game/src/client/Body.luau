@@ -3,6 +3,7 @@
 -- A cinematic can take my own body over for a while: it blends from the default animation into a flight pose and back.
 local RunS, Players = game:GetService("RunService"), game:GetService("Players")
 local M = {}
+M.run = nil :: number? -- the speed on a treadmill: he runs on the spot
 M.fly = nil :: any -- { arms, legs, head, wave, k } while a cinematic moves my own body
 M.stay = {} :: { [Model]: CFrame } -- where the pets of a player wait while the body is not on the ground
 M.others = {} :: { [Model]: any } -- the same for other players whose trip is shown here
@@ -59,7 +60,10 @@ RunS.PreAnimation:Connect(function()
 	-- a cinematic holds the body: under its pose the player simply stands. Without this the arms went up (falling) when the pose let go
 	if M.fly then r.posed = os.clock() end
 	local held = os.clock() - r.posed < 0.7
-	if M.fly or held and flat <= 0.75 and state ~= Enum.HumanoidStateType.Jumping then
+	if M.run then -- also under the pose of M.sprint: the other players see these steps
+		play(r, "walk", 0.15)
+		r.tracks.walk:AdjustSpeed(math.min(M.run / 14.5 / size, 1.7))
+	elseif M.fly or held and flat <= 0.75 and state ~= Enum.HumanoidStateType.Jumping then
 		play(r, "idle", 0.1)
 	elseif state == Enum.HumanoidStateType.Seated then
 		play(r, "sit", 0.3)
@@ -73,7 +77,7 @@ RunS.PreAnimation:Connect(function()
 		if os.clock() - r.jump > 0.3 and not held then play(r, "fall", 0.3) end
 	elseif flat > 0.75 then
 		play(r, "walk", 0.1)
-		r.tracks.walk:AdjustSpeed(flat / 14.5 / size) -- the steps match the ground
+		r.tracks.walk:AdjustSpeed(math.min(flat / 14.5 / size, 3)) -- the steps match the ground
 	else
 		play(r, "idle", 0.1)
 	end
@@ -132,6 +136,12 @@ M.POSE = {
 	kneel = build({ high = 1.92, nod = 0.42, ra = 1.05, la = 0.1, ro = -0.3, lo = 0.16, rl = 0.05, ll = -1.5, rp = { 0.45, 2 }, lp = { -0.05, 0.55 }, roll = 0.04, head = 0.1 }),
 	kneel2 = build({ high = 2.05, nod = 0.56, ra = 0.95, la = -0.1, ro = -0.32, lo = 0.18, rl = 0, ll = -1.45, rp = { 0.4, 2 }, lp = { -0.1, 0.62 }, roll = -0.03, head = 0.05 }),
 	bent = build({ high = 2.6, nod = 0.46, ra = 0.62, la = -0.05, ro = -0.18, lo = 0.12, rl = 0.12, ll = -0.35, rp = { 0, 1.98 }, lp = { -0.35, 1.88 }, roll = 0.03, head = 0.1 }),
+	-- off a treadmill: the belt takes the feet away, he swings his arms, crouches, jumps with a turn, lands softly in his knees
+	tip = build({ high = 2.94, nod = -0.24, ra = 1.35, la = 0.75, ro = 0.55, lo = 0.75, rl = 0.42, ll = -0.12, roll = 0.06, head = 0.2 }),
+	tip2 = build({ high = 2.8, nod = 0.2, ra = 0.5, la = 1.5, ro = 0.8, lo = 0.5, rl = -0.2, ll = 0.35, roll = -0.08, head = -0.1 }),
+	leap = build({ high = 2.9, nod = 0.12, ra = 2.35, la = 2, ro = 0.5, lo = 0.6, rl = 0.6, ll = -0.45, rp = { 0.12, 2.25 }, lp = { -0.1, 2.1 }, head = -0.12 }),
+	reach = build({ high = 2.95, nod = 0.08, ra = 1.2, la = 1.1, ro = 0.85, lo = 0.9, rl = 0.18, ll = -0.1, head = 0.12 }),
+	absorb = build({ high = 1.98, nod = 0.66, ra = 0.55, la = 0.35, ro = 0.5, lo = 0.55, rl = 0, ll = -0.85, rp = { 0.36, 2 }, lp = { -0.4, 1.7 }, head = -0.25 }),
 	-- the trip: gathers strength, still lower, shoots up straight with the arms at the body, lands on one knee
 	gather = build({ high = 2.45, nod = 0.36, ra = -0.4, la = -0.45, ro = 0.14, lo = 0.14, rl = 0, ll = -0.42, rp = { 0.15, 2 }, lp = { -0.3, 1.98 }, head = -0.25 }),
 	load = build({ high = 2.05, nod = 0.62, ra = -0.8, la = -0.85, ro = 0.14, lo = 0.14, rl = 0, ll = -0.8, rp = { 0.3, 2 }, lp = { -0.4, 1.76 }, head = -0.1 }),
@@ -239,6 +249,27 @@ function M.ring(d: any, t: number): ({ number }, number, number)
 	sole(out)
 	return out, out[N + 1], out[N + 2]
 end
+-- a real run, not a fast walk. a: the angle in the ring of two steps, k: 0 jogs .. 1 sprints
+-- the chest leans forward and turns against the hips, the arms swing from the chest to behind the back, a foot that comes forward is lifted,
+-- the other one pushes off the ground, and between two steps the body flies for a moment
+function M.sprint(a: number, k: number): { number }
+	local s, c = sin(a), math.cos(a)
+	local lean, wide = 0.14 + 0.16 * k, 0.55 + 0.3 * k
+	local s2 = s + 0.12 * sin(2 * a) -- comes forward faster than it goes back
+	local p = build({
+		high = 2.86 - (0.05 + 0.06 * k) * math.cos(2 * a + 0.5), nod = lean + 0.035 * math.cos(2 * a), roll = 0.045 * s,
+		rl = wide * s2 + 0.1, ll = -wide * (s - 0.12 * sin(2 * a)) + 0.1, rx = 0.03, lx = 0.03,
+		ra = 0.32 - (0.85 + 0.3 * k) * s, la = 0.32 + (0.85 + 0.3 * k) * s, ro = 0.05 + 0.13 * s, lo = 0.05 - 0.13 * s,
+		head = -lean * 0.85 - 0.03 * math.cos(2 * a), turn = 0.09 * s,
+	})
+	sole(p)
+	p[15], p[17] = math.max(p[15], -0.1), math.max(p[17], -0.1) -- a leg never leaves the body
+	p[15] += (0.3 + 0.28 * k) * math.max(c, 0) ^ 1.5
+	p[17] += (0.3 + 0.28 * k) * math.max(-c, 0) ^ 1.5
+	p[14], p[16] = 0.12 * math.max(c, 0), 0.12 * math.max(-c, 0)
+	p[20] = -0.13 * s
+	return p
+end
 local posed: { [Model]: boolean } = {}
 local function apply(char: Model, f: any)
 	local t, w, k = os.clock(), f.wave, math.clamp(f.k, 0, 1)
@@ -250,7 +281,7 @@ local function apply(char: Model, f: any)
 		joint(torso, "Left Shoulder", CFrame.new(-p[18] * sin(p[10]) * z, -p[18] * math.cos(p[10]) * z, 0) * A(-p[3], 0, -p[4]), k)
 		joint(torso, "Right Hip", CFrame.new(p[14] * z, p[15] * z, 0) * A(-p[5], 0, p[6]), k)
 		joint(torso, "Left Hip", CFrame.new(-p[16] * z, p[17] * z, 0) * A(-p[7], 0, -p[8]), k)
-		joint(root, "RootJoint", CFrame.new(0, 0, -p[9] * z) * A(p[10], p[11], 0), k)
+		joint(root, "RootJoint", CFrame.new(0, 0, -p[9] * z) * A(p[10], p[11], p[20] or 0), k)
 		joint(torso, "Neck", A(p[12], 0, p[13]), k)
 		return
 	end

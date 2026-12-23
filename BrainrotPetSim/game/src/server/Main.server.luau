@@ -81,7 +81,7 @@ local function look(p: Player, d: P)
 	end
 	local c = p.Character
 	local h = c and c:FindFirstChildOfClass("Humanoid")
-	if h then h.WalkSpeed = math.min(26 * L.boost(d.s, "walk", d.s.world, d.s.zone, now()), 90) end
+	if h then h.WalkSpeed = L.walk(d.s, d.s.world, d.s.zone, now()) end
 end
 local function sync(p: Player, d: P)
 	if Store.rich then

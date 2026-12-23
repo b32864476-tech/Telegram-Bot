@@ -34,17 +34,20 @@ function Hud.build(ctx: any): any
 		h.badges[name] = { root = badge, scale = new("UIScale", { Scale = 0, Parent = badge }), n = 0, text = text("+1", 24, { Size = UDim2.fromScale(1, 1), ZIndex = 9, Parent = badge }) }
 	end
 	-- money in the corner below: only the picture and fat outlined letters. Gems above, coins under them with a plus that opens the shop
-	local function money(name: string, ic: string, value: string, col: Color3, y: number)
+	local function money(name: string, ic: string, value: string, col: Color3, y: number, pic: number?, size: number?)
 		local p = new("Frame", { Name = name, BackgroundTransparency = 1, Size = px(460, 64), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 18, 1, y), Parent = root }, {
-			Kit.list(10, true), icon(ic, { Size = px(64, 64), LayoutOrder = 1, ZIndex = 3 }),
+			-- pic: the drawing of some icons is small in its square, those are drawn bigger around the same middle
+			Kit.list(10, true), new("Frame", { Name = "Pic", BackgroundTransparency = 1, Size = px(64, 64), LayoutOrder = 1, ZIndex = 3 }, { icon(ic, { Size = px(pic or 64, pic or 64), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 3 }) }),
 		})
-		h[name] = text(value, 44, { FontFace = T.Round, Outline = 5, TextColor3 = col, Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 2, ZIndex = 3, Parent = p })
+		h[name] = text(value, size or 44, { FontFace = T.Round, Outline = 5, TextColor3 = col, Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 2, ZIndex = 3, Parent = p })
 		return p
 	end
 	money("gems", "Gem", L.fmt(s.gems), Color3.fromRGB(64, 206, 255), -86)
 	local coins = money("coins", "Coin", L.fmt(s.coins), Color3.fromRGB(255, 200, 36), -16)
 	local more = new("TextButton", { Name = "More", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = px(44, 44), LayoutOrder = 3, ZIndex = 3, Parent = coins }, { icon("Plus", { ZIndex = 3 }) })
 	if Kit.press then Kit.press(more); Kit.click(more, function() ctx.open("Shop", "Coins") end) end
+	-- speed from the treadmills, in the colour of its boot; it is switched on and off with the last button beside the pets
+	money("speed", "Boot", L.fmt(s.speed), Color3.fromRGB(62, 130, 250), -156, 78, 49)
 	-- zone name and progress to the next one; the globe says that a tap opens the travel window
 	local goal = block(T.Purple, { Class = "TextButton", Text = "", AutoButtonColor = false, Look = "plate", Name = "Goal", Studs = 25, Size = px(400, 84), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 22), Radius = 18, Stroke = 4, Parent = root })
 	h.zone = text(ctx.zoneName, 25, { Size = UDim2.new(1, -72, 0, 34), Position = px(58, 5), Parent = goal })
@@ -93,6 +96,7 @@ function Hud.team(h: any, ctx: any)
 	Kit.list(9, true, Enum.HorizontalAlignment.Center).Parent = h.team
 	local t, n = L.team(ctx.s), L.slots(ctx.s)
 	local z = if n > 7 then 66 else 88
+	Hud.speed(h, ctx)
 	local k = z / 88
 	for i = 1, n do
 		local p = t[i]
@@ -104,6 +108,16 @@ function Hud.team(h: any, ctx: any)
 			if Kit.press then Kit.press(add); Kit.click(add, function() ctx.open("Inventory") end) end
 		end
 	end
+end
+-- the last slot: the speed from the treadmills on or off, so a very fast player can walk normally
+function Hud.speed(h: any, ctx: any)
+	local on, z = ctx.s.settings.speed, if L.slots(ctx.s) > 7 then 66 else 88
+	local k = z / 88
+	local b = block(if on then T.Green else T.Grey, { Name = "Speed", Class = "TextButton", Text = "", AutoButtonColor = false, Size = px(z, z + 4), LayoutOrder = 99, Radius = 16, Stroke = 4, Look = "plate", Studs = 22, Parent = h.team }, {
+		icon("Boot", { Size = px(66 * k, 66 * k), Position = px(11 * k, 0), ImageTransparency = 0, ImageColor3 = if on then Color3.new(1, 1, 1) else Color3.fromRGB(170, 170, 180), ZIndex = 3 }),
+		text(if on then "ON" else "OFF", 22 * k, { Size = UDim2.new(1, 0, 0, 26 * k), Position = UDim2.new(0, 0, 1, -29 * k), ZIndex = 4 }),
+	})
+	if Kit.press then Kit.press(b); Kit.click(b, function() ctx.act("Setting", "speed", not ctx.s.settings.speed) end) end
 end
 function Hud.boosts(h: any, ctx: any)
 	Kit.clear(h.boosts)

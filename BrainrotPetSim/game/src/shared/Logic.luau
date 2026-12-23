@@ -6,7 +6,7 @@ local L = {}
 
 export type OwnedPet = { uid: string, id: string, tier: number, mut: string?, size: string?, eq: boolean?, lock: boolean? }
 export type State = {
-	coins: number, gems: number, rebirths: number, world: number, zone: number, total: number, donated: number,
+	coins: number, gems: number, speed: number, rebirths: number, world: number, zone: number, total: number, donated: number,
 	pets: { OwnedPet }, index: { [string]: boolean }, up: { [string]: number }, boosts: { [string]: number },
 	gifts: { [string]: boolean }, codes: { [string]: boolean }, settings: { [string]: any }, passes: { [string]: boolean },
 	daily: number, spin: number, spins: number, unlocked: { [string]: boolean }, joined: number, last: number, playtime: number,
@@ -56,7 +56,7 @@ function L.clock(sec: number): string
 end
 
 function L.new(now: number): State
-	return { coins = 100, gems = 10, rebirths = 0, world = 1, zone = 1, total = 0, donated = 0, pets = {}, index = {}, up = {}, boosts = {}, gifts = {}, codes = {}, settings = { music = true, musicVol = 0.7, sfx = true, fast = false, others = true, auto = false, skip = false }, passes = {}, daily = 0, spin = 0, spins = 0, unlocked = { ["11"] = true }, joined = now, last = now, playtime = 0, receipts = {}, given = {}, promise = {}, eggs = 0, tutorial = 0, streak = 0, stats = {}, quests = { day = 0, n = {}, got = {} }, goals = {}, book = 0 }
+	return { coins = 100, gems = 10, speed = 0, rebirths = 0, world = 1, zone = 1, total = 0, donated = 0, pets = {}, index = {}, up = {}, boosts = {}, gifts = {}, codes = {}, settings = { music = true, musicVol = 0.7, sfx = true, fast = false, others = true, auto = false, skip = false, speed = true }, passes = {}, daily = 0, spin = 0, spins = 0, unlocked = { ["11"] = true }, joined = now, last = now, playtime = 0, receipts = {}, given = {}, promise = {}, eggs = 0, tutorial = 0, streak = 0, stats = {}, quests = { day = 0, n = {}, got = {} }, goals = {}, book = 0 }
 end
 -- fills fields that old saves do not have yet
 function L.repair(s: any, now: number): State
@@ -162,6 +162,15 @@ function L.boost(s: State, kind: string, w: number, z: number, now: number): num
 	if s.passes.VIP and (kind == "coins" or kind == "gems" or kind == "dmg") then m *= 1.25 end
 	-- faster than this nobody can play
 	return if kind == "walk" then math.min(m, 2.6) elseif kind == "speed" then math.min(m, 5) elseif kind == "magnet" then math.min(m, 8) else m
+end
+-- how fast the player walks; what he has trained on the treadmills can be switched off (settings.speed)
+function L.walk(s: State, w: number, z: number, now: number): number
+	local own = math.min(Config.Speed.base * L.boost(s, "walk", w, z, now), 90)
+	return math.min(own + (if s.settings.speed then math.clamp(s.speed, 0, Config.Speed.max) / Config.Speed.per else 0), Config.Speed.top)
+end
+-- one reward of a treadmill: coins, speed
+function L.run(s: State): (number, number)
+	return L.scale(s) * 2, math.clamp(Config.Speed.max - s.speed, 0, Config.Speed.step[s.world] or 2)
 end
 function L.teamPower(s: State): number
 	local n = 0

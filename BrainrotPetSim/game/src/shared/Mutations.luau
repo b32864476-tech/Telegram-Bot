@@ -104,7 +104,6 @@ for id, m in BY do LETTERS[id] = { m.top, m.low } end
 LETTERS.StandDonated = M.Names.Legendary
 LETTERS.StandCoins = { rgb(196, 255, 90), rgb(20, 206, 110) }
 LETTERS.StandRebirths = { rgb(255, 156, 236), rgb(176, 74, 255) }
-LETTERS.StandSecret = { rgb(120, 246, 255), rgb(48, 132, 255) }
 LETTERS.Golden = { rgb(255, 226, 60), rgb(255, 150, 8) }
 LETTERS.Ruby = { rgb(255, 60, 116), rgb(178, 0, 34) }
 LETTERS.Magma = { rgb(255, 196, 30), rgb(224, 34, 8) }

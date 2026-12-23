@@ -5,6 +5,7 @@ local Shared = script.Parent.Parent.Shared
 local Sign = require(script.Parent.ui.Sign)
 local Mesh, Fx = require(script.Parent.Mesh), require(script.Parent.Fx)
 local Foes = require(Shared.Foes)
+local Treadmill = require(script.Parent.Treadmill)
 local Config, L, Places, Theme = require(Shared.Config), require(Shared.Logic), require(Shared.Places), require(Shared.Theme)
 local W = {}
 W.id = 0
@@ -266,16 +267,18 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 		local thick = if spots and spots.plates then 0.2 else 1
 		local sea = solid(Vector3.new(q[3], thick, q[4]), CFrame.new(mid + Vector3.new(0, top - thick / 2, 0)))
 		sea.Name, sea.CanCollide = "Sea", false
-		sea.Color, sea.Material, sea.Transparency = style.color, if style.lava then Enum.Material.Neon else Enum.Material.SmoothPlastic, style.clear
+		-- not see-through: the engine draws names and signs under every see-through surface. The light floor is mixed into the colour instead
+		sea.Color, sea.Material, sea.Transparency = style.color:Lerp(style.floor, style.clear * 0.7), if style.lava then Enum.Material.Neon else Enum.Material.SmoothPlastic, 0
 		sea.Reflectance = if style.lava then 0 else 0.06
 		local img = Mesh.waves()
 		if img then
 			pcall(function()
-				-- two layers of the same net glide across each other: it ripples everywhere, in the rivers and up to the horizon
-				for n, x in { { 64, 0.35 }, { 92, 0.62 } } do
+				-- the net of light goes with the current, the strokes of the stream run faster over it: one sees that it flows
+				for n, x in { { 56, 0.3, img }, { 74, 0.42, Mesh.stream() } } do
+					if not x[3] then continue end
 					local tex = Instance.new("Texture") :: any
 					tex.Face, tex.StudsPerTileU, tex.StudsPerTileV, tex.Transparency, tex.ZIndex = Enum.NormalId.Top, x[1], x[1], x[2], n
-					tex.ColorMapContent = img
+					tex.ColorMapContent = x[3]
 					tex.Parent = sea
 					table.insert(waves, { tex = tex, u = q[1] % x[1], v = q[2] % x[1], size = x[1], back = n == 2 }) -- the picture goes on from plate to plate
 				end
@@ -285,7 +288,7 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 			local floor = O.Y + data.seaY - W.WADE
 			local sand = solid(Vector3.new(q[3], 4, q[4]), CFrame.new(mid + Vector3.new(0, floor - 2, 0)))
 			sand.Name, sand.Transparency, sand.CanQuery = "Sand", 0, true
-			sand.Color, sand.Material = style.floor, Enum.Material.SmoothPlastic
+			sand.Color, sand.Material = sea.Color, Enum.Material.SmoothPlastic -- like the water: from very far away it shines through the thin sea as a pale patch
 			local field = Mesh.fieldImage()
 			if field then
 				pcall(function()
@@ -311,9 +314,10 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 		end)
 	end
 	table.insert(W.move, function(_, t)
-		local k = if style.lava then 0.45 else 1
-		local u, v = t * 5.2 * k + 1.6 * math.sin(t * 1.1), t * 3 * k + 2.2 * math.sin(t * 0.8)
-		local u2, v2 = -t * 3.4 * k + 1.8 * math.sin(t * 0.9 + 1), t * 5.6 * k + 1.5 * math.sin(t * 1.3)
+		local k = if style.lava then 0.4 else 1
+		-- the net sways a little from side to side, the stream runs straight on
+		local u, v = 1.5 * math.sin(t * 0.7) + 0.6 * math.sin(t * 1.7), -t * 7 * k - 0.9 * math.sin(t * 0.9)
+		local u2, v2 = 0.8 * math.sin(t * 0.5 + 1), -t * 15 * k
 		for _, x in waves do
 			if x.back then x.tex.OffsetStudsU, x.tex.OffsetStudsV = (u2 + x.u) % x.size, (v2 + x.v) % x.size else x.tex.OffsetStudsU, x.tex.OffsetStudsV = (u + x.u) % x.size, (v + x.v) % x.size end
 		end
@@ -354,6 +358,14 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 		if fall then kind = style.fall end -- lava in the inferno, star light in space
 		local cf = CFrame.new(O + Vector3.new(p[2], p[3], p[4])) * CFrame.Angles(0, math.rad(p[5]), 0)
 		local sc = Vector3.new(p[6], p[7], p[8])
+		if kind == "Treadmill" then -- every world has its own one, made in Treadmill.luau
+			local x = Treadmill.build(id, cf, F)
+			x.kind, x.i, x.sc = kind, index[i], sc
+			table.insert(W.toys, x)
+			breathe(30)
+			if not live() then return end
+			continue
+		end
 		local exact = EXACT[kind] or string.sub(kind, 1, 4) == "Cave" -- one walks into a cave
 		local model, tone = kind, nil :: Color3?
 		if FORMS[kind] then
@@ -578,6 +590,7 @@ local parts, frames = {}, {}
 local lampTime = 0
 function W.wind(t: number, at: Vector3)
 	stepFences(t)
+	for _, f in W.move do f(0, t) end -- the water flows
 	-- only the lamps around the player burn
 	lampTime += 1
 	if lampTime % 20 == 0 then

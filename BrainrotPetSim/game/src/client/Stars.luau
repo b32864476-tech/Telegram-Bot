@@ -86,7 +86,7 @@ function M.fill(data: any)
 					if folder ~= f then if rig then rig:destroy() end return end -- the next world came while it was built
 					if rig then
 						local tag = hang(p + Vector3.new(0, rig.height + 3.4, 0))
-						Sign.star(tag, "StandSecret", "SECRET PET", d.name, d.boost.text)
+						Sign.pet(tag, d.name, d.rarity, d.boost.text)
 						table.insert(stars, { kind = "Secret", at = CFrame.new(p), rig = rig, tag = tag, pose = nil, seed = i })
 					end
 					break

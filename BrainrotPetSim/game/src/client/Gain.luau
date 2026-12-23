@@ -7,9 +7,9 @@ M.layer = nil :: any -- full-screen frame with a UIScale
 M.hud = nil :: any
 M.quiet = false -- the wheel is still turning: the prize waits
 M.press, M.pressAt = nil :: Vector2?, 0
-local ICON = { coins = "Coin", gems = "Gem" }
-local hold: { [string]: number } = { coins = 0, gems = 0 }
-local pend: { [string]: number } = { coins = 0, gems = 0 }
+local ICON = { coins = "Coin", gems = "Gem", speed = "Boot" }
+local hold: { [string]: number } = { coins = 0, gems = 0, speed = 0 }
+local pend: { [string]: number } = { coins = 0, gems = 0, speed = 0 }
 local lastReward, busy = -10, 0
 
 function M.held(k: string): boolean return M.quiet or os.clock() < hold[k] end
