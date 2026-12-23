@@ -189,6 +189,7 @@ local function reward(title: string, icon: string, msg: string, color: Color3, s
 		local bit = Kit.new("Frame", { BackgroundColor3 = COL[i % #COL + 1], Size = px(z, z), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Rotation = math.random(0, 90), ZIndex = 21, Parent = r.root }, { Kit.corner(4), Kit.stroke(3) })
 		Fx.tween(bit, 0.7, { Position = UDim2.new(0.5, math.cos(a) * d, 0.5, math.sin(a) * d * 0.75), Rotation = math.random(-300, 300) }, Enum.EasingStyle.Quart)
 		task.delay(0.6, function() if bit.Parent then Fx.tween(bit, 0.7, { Position = bit.Position + px(0, 260), Size = px(0, 0) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In) end end)
+		task.delay(1.3, function() bit:Destroy() end) -- a frame of size zero still shows its outline as a black dot
 	end
 	task.spawn(function()
 		while r.pic.Parent do
