@@ -234,3 +234,4 @@ Python 3.13 и `pip install bpy numpy scipy scikit-image pillow` (bpy 5.3.1 тр
 
 ### Обложки с королями и 2D-значки (23.12)
 Новые кадры `store/src/shots` (короли на чёрном и зелёном фоне вырезаются в `art.html`, функция `king`). Плоские 2D-значки геймпассов отменены владельцем, в `store/passes` снова первые. В самой игре значки не менялись. На сайт ничего не загружено.
+- **Sharp covers (23.12):** main and duel shots are stitched from 6 zoomed captures each (2620x1584, `store/src/stitch.html`); kings on the worlds cover come from FOV 42 shots `kings1..3`. The world backgrounds there are still `gen/view/worlds` (1018 px high, shown at 1130).

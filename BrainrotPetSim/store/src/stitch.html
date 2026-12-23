@@ -1,0 +1,15 @@
+<!doctype html><meta charset=utf8><style>body{margin:0;overflow:hidden}canvas{display:block}</style><canvas id=c></canvas><script>
+// joins 6 zoomed shots (FOV 42, yaw 30/0/-30, pitch 19.8 then -19.8) into one sharp picture of the FOV 70 view: stitch.html?dir=<folder>&n=main reads main1..6.jpg
+const q=new URLSearchParams(location.search),W=2620,H=1584,R=Math.PI/180,f=H/2/Math.tan(35*R),c=document.getElementById('c');c.width=W;c.height=H
+const T=[[30,19.8],[0,19.8],[-30,19.8],[30,-19.8],[0,-19.8],[-30,-19.8]]
+Promise.all(T.map((_,i)=>new Promise(r=>{const m=new Image;m.onload=()=>r(m);m.src=`${q.get('dir')}/${q.get('n')}${i+1}.jpg`}))).then(ms=>{
+const S=ms.map(m=>{const k=document.createElement('canvas');k.width=m.width;k.height=m.height;const g=k.getContext('2d');g.drawImage(m,0,0);return g.getImageData(0,0,m.width,m.height)}),w=S[0].width,h=S[0].height,F=h/2/Math.tan(21*R)
+const g=c.getContext('2d'),o=g.createImageData(W,H),d=o.data;let holes=0
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){const X=(x+.5-W/2)/f,Y=-(y+.5-H/2)/f,Z=-1;let r=0,gg=0,b=0,s=0
+for(let i=0;i<6;i++){const a=T[i][0]*R,p=T[i][1]*R,x1=X*Math.cos(a)-Z*Math.sin(a),z1=X*Math.sin(a)+Z*Math.cos(a),y2=Y*Math.cos(p)+z1*Math.sin(p),z2=-Y*Math.sin(p)+z1*Math.cos(p);if(z2>=0)continue
+const u=w/2+F*x1/-z2-.5,v=h/2-F*y2/-z2-.5;if(u<1||v<1||u>=w-2||v>=h-2)continue
+const e=Math.min(u,v,w-u,h-v),k=Math.pow(e/60,8)+1e-9,x0=u|0,y0=v|0,fx=u-x0,fy=v-y0,D=S[i].data,j=(y0*w+x0)*4,n=j+w*4,A=(1-fx)*(1-fy),B=fx*(1-fy),C=(1-fx)*fy,E=fx*fy
+r+=k*(D[j]*A+D[j+4]*B+D[n]*C+D[n+4]*E);gg+=k*(D[j+1]*A+D[j+5]*B+D[n+1]*C+D[n+5]*E);b+=k*(D[j+2]*A+D[j+6]*B+D[n+2]*C+D[n+6]*E);s+=k}
+const l=(y*W+x)*4;if(!s)holes++;d[l]=r/s;d[l+1]=gg/s;d[l+2]=b/s;d[l+3]=255}
+g.putImageData(o,0,0);document.title='holes '+holes;console.log('holes',holes)})
+</script>
