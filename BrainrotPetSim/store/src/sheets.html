@@ -1,0 +1,5 @@
+<style>body{margin:0;width:1600px;height:1600px;overflow:hidden;background:#fff;position:relative}div{position:absolute;left:0;width:1600px;background-size:1600px auto}</style><script>
+const d=(f,t,h,y,w=1600,x=0)=>`<div style="top:${t}px;height:${h}px;background-image:url(../chatgpt/${f});background-size:${w}px auto;background-position:${x}px ${y}px"></div>`
+document.write(location.hash=='#a'
+ ? '<img src="../chatgpt/4_logo.png" style="position:absolute;left:200px;top:20px;width:1200px">'+d('1_pets.jpg',300,640,-310)+d('3_duel.jpg',950,650,-280)
+ : d('5_eggs.jpg',0,720,-330,2000,-178)+d('6_bosses.jpg',730,870,-205,1785,-20))</script>
