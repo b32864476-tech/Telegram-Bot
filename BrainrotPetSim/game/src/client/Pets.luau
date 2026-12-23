@@ -11,11 +11,14 @@ M.others = true
 M.dizzy = {} :: { [Player]: number } -- until when the pets of a player are stunned by a boss
 M.target = nil :: any -- breakable my pets are attacking
 M.begun = false -- my pets have reached the target and hit it at least once
+M.told = 0 -- when the server heard of it last
 M.onStrike = nil :: ((any) -> ())?
 M.enemy = {} :: { [Player]: { i: number, t: number } }
 M.hidden = false
 M.veil = 0 -- 1: the pets have melted away, see Veil
 M.keep = false -- a new pet has been won and is about to be shown: the team waits for it
+M.now = 0 -- the clock of all poses
+M.film = {} :: { [Player]: boolean } -- a duel has borrowed the team: it is not loaded again until the end
 M.spar = nil :: any -- the champion of an arena my pets are training with
 local me = Players.LocalPlayer
 local Body = require(script.Parent.Body)
@@ -23,8 +26,8 @@ local Block = require(script.Parent.Block)
 local folder = Instance.new("Folder")
 folder.Name, folder.Parent = "Pets", workspace
 local SIZE = 2.3
-type Pet = { ghost: number?, stuck: number?, turn: number?, trail: Trail?, tag: BillboardGui?, near: boolean, lunge: number, push: Vector3, kick: Vector3, hop: number, slot: number, rig: any, pos: Vector3, vel: Vector3, yaw: number, phase: number, seed: number, attack: number, joy: number, born: number, key: string }
-type Squad = { key: string, pets: { Pet }, foe: any }
+type Pet = { film: boolean?, through: number?, power: any, daze: number, rate: number, going: boolean, air: number, tilt: number, pace: number, turn: number, trail: Trail?, tag: BillboardGui?, near: boolean, lunge: number, push: Vector3, kick: Vector3, hop: number, slot: number, rig: any, pos: Vector3, vel: Vector3, yaw: number, phase: number, seed: number, attack: number, joy: number, born: number, key: string }
+type Squad = { run: number?, key: string, pets: { Pet }, foe: any }
 local squads: { [Player]: Squad } = {}
 local ray = RaycastParams.new()
 ray.FilterType = Enum.RaycastFilterType.Include
@@ -83,7 +86,7 @@ local function loadSquad(p: Player, key: string, at: Vector3)
 				label = Mut.label(mut, tonumber(tier)), look = Mut.look(mut, tonumber(tier)), size = grown and grown.name,
 			})
 		end
-		table.insert(squad.pets, { trail = trail, tag = tag, near = false, lunge = 0, push = Vector3.zero, kick = Vector3.zero, hop = 0, slot = 0, rig = rig, pos = at + Vector3.new(math.cos(a) * 5, 0, math.sin(a) * 5), vel = Vector3.zero, yaw = 0, phase = math.random() * 6, seed = math.random() * 100, attack = 0, joy = 1, born = os.clock(), key = w })
+		table.insert(squad.pets, { trail = trail, tag = tag, daze = 0, rate = 0, going = false, air = 0, tilt = 0, pace = 0, turn = 0, near = false, lunge = 0, push = Vector3.zero, kick = Vector3.zero, hop = 0, slot = 0, rig = rig, pos = at + Vector3.new(math.cos(a) * 5, 0, math.sin(a) * 5), vel = Vector3.zero, yaw = 0, phase = math.random() * 6, seed = math.random() * 100, attack = 0, joy = 1, born = os.clock(), key = w })
 		if squads[p] ~= squad then return end
 	end
 	for _, l in keep do
@@ -155,21 +158,30 @@ local function spread(dt: number, eye: Vector3)
 	end
 end
 function M.team(p: Player): { Pet } return if squads[p] then squads[p].pets else {} end
+local RUN = 40 -- pets run to an enemy, one can see every step: faster looks like a teleport
 local LANE = 2.6 * Config.BodyScale -- half of the free lane behind the player: the camera looks through it
-function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
+-- the body of a player moves in steps of the physics (1/240 s), a frame lasts a little more or less than that. The camera hangs on the body:
+-- a pet that moved by the time of the frame trembled before it. So pets live by the same clock as the body
+local walked = 0
+game:GetService("RunService").PostSimulation:Connect(function(d: number) walked += d end)
+function M.step(even: number, t: number, parts: { BasePart }, frames: { CFrame })
+	local body = math.min(walked, 0.1)
+	walked = 0
+	M.now = t
 	local cam = workspace.CurrentCamera.CFrame.Position
-	spread(dt, cam)
+	spread(even, cam)
 	for _, p in Players:GetPlayers() do
 		local c = p.Character
 		local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local key = p:GetAttribute("Pets") :: string? or ""
 		local show = root ~= nil and not M.hidden and p:GetAttribute("World") == World.id and (p == me or (M.others and (root.Position - cam).Magnitude < 320))
+		if not show and M.film[p] then continue end
 		if not show then
 			if squads[p] and (p ~= me or root) then drop(p) end
 			continue
 		end
 		local r = root :: BasePart
-		if (not squads[p] or squads[p].key ~= key) and not loading[p] and not (p == me and M.keep and squads[p]) then
+		if (not squads[p] or squads[p].key ~= key) and not loading[p] and not M.film[p] and not (p == me and M.keep and squads[p]) then
 			loading[p] = true
 			task.spawn(function()
 				local fine, why = pcall(loadSquad, p, key, (if c and Body.stay[c] then Body.stay[c] else r.CFrame).Position)
@@ -179,6 +191,9 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 		end
 		local s = squads[p]
 		if not s then continue end
+		-- he stands: the even time of the frames; he runs: the time of his body
+		s.run = (s.run or 0) + (math.clamp(Vector3.new(r.AssemblyLinearVelocity.X, 0, r.AssemblyLinearVelocity.Z).Magnitude / 12, 0, 1) - (s.run or 0)) * (1 - math.exp(-even * 20))
+		local dt = even + (body - even) * s.run
 		local rc = if c and Body.stay[c] then Body.stay[c] else r.CFrame
 		local look = rc.LookVector
 		look = Vector3.new(look.X, 0, look.Z)
@@ -208,6 +223,7 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 			end
 		end
 		for i, x in s.pets do
+			if x.film then continue end
 			local goal: Vector3
 			local face: Vector3? = nil
 			if enemy then
@@ -222,53 +238,48 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 			local to = goal - x.pos
 			local flat = Vector3.new(to.X, 0, to.Z)
 			local d = flat.Magnitude
-			if d > 90 then
+			local dizzy = os.clock() < (M.dizzy[p] or 0)
+			x.daze = math.clamp((x.daze or 0) + (if dizzy then dt / 0.3 else -dt / 0.55), 0, 1) -- softly into the stun and softly out of it
+			x.going = d > (if x.going then 0.7 else 2) and not dizzy -- once on its way it goes to the end: no little starts and stops
+			if d > (if enemy then 260 else math.max(150, r.AssemblyLinearVelocity.Magnitude * 1.6)) then
 				x.pos, x.vel = goal, Vector3.zero -- the player was teleported
 				if x.trail then x.trail:Clear() end
 			else
 				-- soft spring with a dead zone: pets do not twitch when the player only turns around
-				local want = if d > 1.1 then flat.Unit * math.min((d - 0.9) * 4.2, 70) else Vector3.zero
+				local want = if x.going then flat.Unit * math.min((d - 0.5) * 4.2, if enemy then RUN else math.max(RUN + 6, Vector3.new(r.AssemblyLinearVelocity.X, 0, r.AssemblyLinearVelocity.Z).Magnitude * 1.25 + 6)) else Vector3.zero
 				x.vel = x.vel:Lerp(want, 1 - math.exp(-dt * 9))
 				x.pos += x.vel * dt
-				-- around solid things: out of the wall, along it to the side where the goal is. Whoever is stuck for long may pass
-				if x.ghost and (d < 7 or os.clock() > x.ghost) then x.ghost = nil end
-				if not x.ghost then
-					local r2 = math.min(x.rig.wide * 0.8, 4.5)
-					local out, n, turn = Block.push(x.pos, r2, x.rig.height, goal, x.turn or 1, enemy)
-					x.turn = turn
-					if n then
-						x.pos += out * (1 - math.exp(-dt * 14))
-						local into = x.vel:Dot(n)
-						if into < 0 then
-							x.vel -= n * into
-							if d > 2 then x.pos += Vector3.new(-n.Z, 0, n.X) * turn * math.min(-into, 26) * dt end
-						end
-						x.stuck = (x.stuck or 0) + (if d > (if enemy then 2.4 else 14) then dt else -dt)
-						if x.stuck > (if enemy then 1.6 else 3) then x.stuck, x.ghost = 0, os.clock() + 2.5 end
-					else x.stuck = math.max(0, (x.stuck or 0) - dt) end
-				end
 				if enemy and not x.near then x.pos += apart(x.pos, enemy.cf.Position, foeR + x.rig.wide, dt) end
 			end
 			local v = x.vel.Magnitude
+			-- pets walk through trees, rocks and houses: there they are half transparent, softly in and out (painted by Veil)
+			local within = Block.inside(x.pos, x.rig.wide * 0.55, x.rig.height, enemy)
+			x.through = math.clamp((x.through or 0) + (if within then dt / 0.3 else -dt / 0.45), 0, 1)
 			local y = M.ground(Vector3.new(x.pos.X, math.max(x.pos.Y, rc.Position.Y - 4), x.pos.Z)) or math.max(goal.Y, (World.sea or -1e6) - 0.7)
 			if not World.river.lava and World.sea and M.ground(x.pos) then y = math.max(y, World.sea - math.min(World.WADE - 0.25, x.rig.height * 0.2)) end -- small ones swim, big ones wade
+			if within and y > x.pos.Y + 1.5 then y = x.pos.Y end -- through it, not up onto its roof
 			x.pos = Vector3.new(x.pos.X, x.pos.Y + (y - x.pos.Y) * (1 - math.exp(-dt * 14)), x.pos.Z)
 			-- close to the enemy: it stays "near" until the pet really leaves, so nothing flickers at the border
 			x.near = enemy ~= nil and d < (if x.near then 7 else 2.4)
-			local dir = if x.near and face then face - x.pos elseif v > 1.5 then x.vel elseif face then face - x.pos elseif v < 0.4 then look else x.vel
+			local dir = if x.near and face then face - x.pos elseif x.going or v > 2.5 then x.vel elseif face then face - x.pos else look
+			if dir.X * dir.X + dir.Z * dir.Z < 0.04 or x.daze > 0.5 then dir = Vector3.new(-math.sin(x.yaw), 0, -math.cos(x.yaw)) end
 			local old = x.yaw
-			x.yaw = angle(x.yaw, math.atan2(-dir.X, -dir.Z), 1 - math.exp(-dt * (if v > 1.5 then 10 else 4)))
+			-- the body gets into a turn and out of it softly, it never spins round in one frame
+			local off = (math.atan2(-dir.X, -dir.Z) - x.yaw + math.pi) % (2 * math.pi) - math.pi
+			local quick = 5 + 4 * math.clamp(v / 6, 0, 1)
+			x.rate = (x.rate or 0) + (math.clamp(off * quick, -8, 8) - (x.rate or 0)) * (1 - math.exp(-dt * 16))
+			x.yaw += x.rate * dt
 			local size = math.max(x.rig.height, 2)
 			x.phase += math.min(v / (size * (0.9 + 1.7 * math.clamp(v / 24, 0, 1))), 1.7) * dt -- longer strides when running
 			-- the blow: slowly back, fast forward into the enemy, softly home. A blow that has begun is always finished
-			local dizzy = os.clock() < (M.dizzy[p] or 0)
-			if dizzy then x.attack = 0 end
-			if (x.near or x.attack > 0) and not dizzy then
+			local power = x.power -- a special attack has the whole body, see PetPower
+			if dizzy or power then x.attack = 0 end
+			if (x.near or x.attack > 0) and not dizzy and not power then
 				local was = x.attack
 				x.attack += dt * (1.55 + 0.25 * math.sin(x.seed))
 				local struck = was < 0.46 and x.attack >= 0.46 and enemy ~= nil and x.near
-				if struck and p == me and enemy == M.target and not M.begun then
-					M.begun = true
+				if struck and p == me and enemy == M.target and (not M.begun or os.clock() - M.told > 0.6) then -- told again and again: the server may have dropped the target
+					M.begun, M.told = true, os.clock()
 					if M.onStrike then M.onStrike(enemy) end
 				end
 				if struck and enemy and enemy == M.spar then M.thud(x.pos, 1)
@@ -287,7 +298,7 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 				elseif a < 0.46 then lunge = -1.1 + (reach + 1.1) * Fx.smooth((a - 0.32) / 0.14)
 				else lunge = reach * (1 - Fx.smooth((a - 0.46) / 0.54)) end
 			end
-			x.lunge = lunge
+			x.lunge = if a > 0 then lunge else x.lunge * math.exp(-dt * 9) -- a blow that was broken off slides home
 			local air = if a > 0.3 and a < 0.7 then math.sin((a - 0.3) / 0.4 * math.pi) * 0.9 else 0
 			-- thrown back by the enemy: slides away, hops and comes home
 			x.kick += x.push * dt
@@ -295,14 +306,18 @@ function M.step(dt: number, t: number, parts: { BasePart }, frames: { CFrame })
 			x.kick *= math.exp(-dt * 4)
 			x.hop = math.max(0, x.hop - dt * 2.4)
 			air += 4 * x.hop * (1 - x.hop) * 2.6
+			x.air = (x.air or 0) + (air - (x.air or 0)) * (1 - math.exp(-dt * 22))
+			x.tilt = (x.tilt or 0) + ((if power then power.pitch else 0) - (x.tilt or 0)) * (1 - math.exp(-dt * 14))
+			x.pace = (x.pace or 0) + (math.clamp(v / 24, 0, 1) - (x.pace or 0)) * (1 - math.exp(-dt * 7)) -- the gait changes softly
 			local eye = (x.pos - workspace.CurrentCamera.CFrame.Position).Magnitude
 			if x.tag then x.tag.Enabled = eye > 14 and M.veil < 0.98 end -- a name right before the eyes would cover everything
 			if x.trail then x.trail.Enabled = eye > 20 and M.veil < 0.25 and (v > 3 or a > 0.3 and a < 0.6 or x.hop > 0) end
 			x.joy = math.max(0, x.joy - dt * 0.9)
 			local grow = math.clamp((os.clock() - x.born) / 0.45, 0.02, 1)
 			grow = 1 + 2.2 * (grow - 1) ^ 3 + 1.2 * (grow - 1) ^ 2
-			local turn = math.clamp((x.yaw - old) / math.max(dt, 1e-3) / 5, -1, 1)
-			x.rig:pose(CFrame.new(x.pos + x.kick + Vector3.new(0, air, 0)) * CFrame.Angles(0, x.yaw, 0) * (if dizzy then CFrame.Angles(0.07 * math.sin(t * 5 + x.seed), 0, 0.13 * math.sin(t * 6.3 + x.seed)) else CFrame.identity) * CFrame.new(0, 0, -x.lunge), { t = t + x.seed, speed = math.clamp(v / 24, 0, 1), phase = x.phase, seed = x.seed, turn = turn, joy = if x.joy > 0 then 1 - x.joy else nil, attack = if x.attack > 0 then x.attack else nil }, parts, frames, grow)
+			local turn = (x.turn or 0) + (math.clamp((x.yaw - old) / math.max(dt, 1e-3) / 5, -1, 1) - (x.turn or 0)) * (1 - math.exp(-dt * 8))
+			x.turn = turn
+			x.rig:pose(CFrame.new(x.pos + x.kick + Vector3.new(0, x.air, 0) + (if power then power.lift else Vector3.zero)) * CFrame.Angles(0, x.yaw, 0) * CFrame.Angles(x.tilt, if power then power.spin else 0, 0) * CFrame.new(0, 0, -x.lunge), { t = t + x.seed, speed = x.pace, phase = x.phase, seed = x.seed, turn = turn, daze = if x.daze > 0 then Fx.smooth(x.daze) else nil, joy = if x.joy > 0 then 1 - x.joy else nil, attack = if power then power.attack elseif x.attack > 0 then x.attack else nil }, parts, frames, grow)
 		end
 	end
 end
@@ -482,7 +497,7 @@ function M.stepStands(dt: number, t: number, at: Vector3, parts: { BasePart }, f
 			s.rig:pose(CFrame.new(s.pos + Vector3.new(0, hop * 2.4, 0)) * CFrame.Angles(0, s.yaw, 0) * CFrame.new(0, 0, hop * 1.6 - s.lunge), { t = t + s.seed * 5, speed = 0, phase = 0, seed = s.seed, attack = if s.attack > 0 then s.attack else nil }, parts, frames)
 		else -- the crowd: jumps for joy now and then
 			local q = (t * 0.17 + s.seed * 0.37) % 1
-			s.rig:pose(CFrame.new(s.pos) * CFrame.Angles(0, s.yaw, 0), { t = t + s.seed * 5, speed = 0, phase = 0, seed = s.seed, joy = if q > 0.7 then math.sin((q - 0.7) / 0.3 * math.pi) else nil }, parts, frames)
+			s.rig:pose(CFrame.new(s.pos) * CFrame.Angles(0, s.yaw, 0), { t = t + s.seed * 5, speed = 0, phase = 0, seed = s.seed, joy = if q > 0.7 then (q - 0.7) / 0.3 else nil }, parts, frames)
 		end
 	end
 end

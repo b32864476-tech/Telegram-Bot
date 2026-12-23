@@ -102,7 +102,7 @@ function Hud.team(h: any, ctx: any)
 		local p = t[i]
 		if p then
 			local d = L.pet(p.id)
-			block(Kit.shade(T.Rarity[d.rarity], 0.6), { Studs = 22, Size = px(z, z + 4), LayoutOrder = i, Radius = 16, Stroke = 4, Parent = h.team }, { Kit.scene(d.world, 13), icon("pet_" .. Mut.key(p.id, p.mut, p.tier), { Size = px(78 * k, 68 * k), Position = px(5 * k, 3), ZIndex = 2 }), Kit.power(L.fmt(L.petPower(p)), 17 * k, { Size = px(76 * k, 24 * k), Position = UDim2.new(0.5, -38 * k, 1, -29 * k), ZIndex = 3 }) })
+			block(Kit.shade(T.Rarity[d.rarity], 0.6), { Studs = 22, Size = px(z, z + 4), LayoutOrder = i, Radius = 16, Stroke = 4, Parent = h.team }, { icon("pet_" .. Mut.key(p.id, p.mut, p.tier), { Size = px(78 * k, 68 * k), Position = px(5 * k, 3), ZIndex = 2 }), Kit.power(L.fmt(L.petPower(p)), 17 * k, { Size = px(76 * k, 24 * k), Position = UDim2.new(0.5, -38 * k, 1, -29 * k), ZIndex = 3 }) })
 		else
 			local add = block(T.Grey, { Class = "TextButton", Text = "", AutoButtonColor = false, Size = px(z, z + 4), LayoutOrder = i, Radius = 16, Stroke = 4, Look = "plate", Studs = 22, Parent = h.team }, { text("+", 48, { Size = UDim2.fromScale(1, 1), ZIndex = 3 }) })
 			if Kit.press then Kit.press(add); Kit.click(add, function() ctx.open("Inventory") end) end

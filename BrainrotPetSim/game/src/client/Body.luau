@@ -251,6 +251,31 @@ function M.ring(d: any, t: number): ({ number }, number, number)
 	sole(out)
 	return out, out[N + 1], out[N + 2]
 end
+-- stunned: both soles stay where they are, the hips sink a little and circle over them, the shoulders and the heavy head follow later, the arms hang and swing
+function M.daze(t: number): { number }
+	local w = t * 2.6
+	local roll, side = 0.1 * sin(w), math.cos(w)
+	local nod = 0.2 + 0.07 * side
+	local p = build({
+		high = 2.8 + 0.04 * sin(2 * w), nod = nod, roll = roll, rl = 0, ll = 0, rp = FOOT, lp = FOOT, rx = 0.07 - 1.4 * roll, lx = 0.07 + 1.4 * roll,
+		ra = -0.06 + 0.16 * math.cos(w - 0.9) - nod * 0.5, la = -0.02 + 0.16 * math.cos(w - 1.2) - nod * 0.5, ro = 0.16 + 0.1 * sin(w - 0.8), lo = 0.16 - 0.1 * sin(w - 0.8),
+		head = 0.26 + 0.14 * math.cos(w - 0.7), turn = 0.3 * sin(w - 0.7),
+	})
+	sole(p)
+	p[20] = 0.08 * sin(w - 0.4)
+	return p
+end
+-- stands and feels something (who watches a duel): a whole pose from a few numbers, both soles stay on the ground
+function M.plant(q: any): { number }
+	local roll = q.roll or 0
+	local p = build({
+		high = q.high, nod = q.nod, roll = roll, rl = 0, ll = 0, rp = FOOT, lp = FOOT, rx = 0.08 - 1.4 * roll, lx = 0.08 + 1.4 * roll,
+		ra = q.ra, la = q.la, ro = q.ro, lo = q.lo, head = q.head, turn = q.turn,
+	})
+	sole(p)
+	p[20] = q.face or 0
+	return p
+end
 -- a real run, not a fast walk. a: the angle in the ring of two steps, k: 0 jogs .. 1 sprints
 -- the chest leans forward and turns against the hips, the arms swing from the chest to behind the back, a foot that comes forward is lifted,
 -- the other one pushes off the ground, and between two steps the body flies for a moment

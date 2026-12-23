@@ -458,14 +458,8 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 				wall.Color = color
 				local name, cost = sign(kind, cf, sc)
 				name.Text = string.upper(zone.name)
-				-- the price hangs in the gate until it is open
-				local held = solid(Vector3.new(16, 4.6, 0.05) * sc, cf * CFrame.new(0, 9 * sc.Y, 3.4 * sc.Z) * CFrame.Angles(0, math.pi, 0)) -- in front of the gate, the glowing wall and the border stay behind it
-				held.CanCollide = false
-				local pg = Instance.new("SurfaceGui")
-				pg.Face, pg.SizingMode, pg.PixelsPerStud, pg.LightInfluence, pg.MaxDistance, pg.ZIndexBehavior = Enum.NormalId.Front, Enum.SurfaceGuiSizingMode.PixelsPerStud, 30, 0, 1200, Enum.ZIndexBehavior.Sibling
-				local plate, price = Sign.price({ f = pg, w = 480, h = 138 }, 10, 10, 460, 118, "")
-				pg.Parent = held
-				W.gates[z] = { cf = cf, wall = wall, price = price, cost = cost, name = name, zone = z, plate = plate.f }
+				-- no price here: E next to the border opens the window of the zone
+				W.gates[z] = { cf = cf, wall = wall, cost = cost, name = name, zone = z }
 			elseif kind == "Board" then
 				local bi = index[i]
 				local info = Config.Boards[bi]

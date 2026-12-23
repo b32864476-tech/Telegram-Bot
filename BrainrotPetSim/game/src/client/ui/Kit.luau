@@ -6,6 +6,7 @@ local Kit = {}
 Kit.T = T
 -- set by the client: how to draw a flat icon, a pet or egg picture, and how to play sounds/animations (nil in the preview)
 Kit.drawIcon = nil :: ((ImageLabel) -> ())?
+Kit.turnPet = nil :: ((ViewportFrame, string, string?) -> ())?
 Kit.drawPet = nil :: ((ViewportFrame, string) -> ())?
 Kit.press = nil :: ((GuiButton) -> ())?
 Kit.pop = nil :: ((GuiObject) -> ())?
@@ -139,7 +140,7 @@ end
 -- the home world of a pet, behind its picture: fills the block it is put into. r: corner of the block
 Kit.drawScene = nil :: ((ImageLabel, number) -> ())?
 function Kit.scene(w: number, r: number, props: Props?): any
-	local v = new("ImageLabel", { Name = "Scene", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Crop, ImageRectOffset = Vector2.new(34, 22), ImageRectSize = Vector2.new(188, 188), ZIndex = 1 }, { Kit.corner(r) })
+	local v = new("ImageLabel", { Name = "Scene", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Crop, ZIndex = 1 }, { Kit.corner(r) })
 	for k, x in props or {} do v[k] = x end
 	v:SetAttribute("World", w)
 	if Kit.drawScene then Kit.drawScene(v, w) end

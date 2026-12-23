@@ -9,6 +9,8 @@ export type State = {
 	turn: number?, -- -1..1, how sharply the pet is turning
 	joy: number?, -- 0..1 happy jump after a break / a hatch
 	attack: number?, -- 0..1 progress of a hit
+	beat: { number }?, -- the clocks of tail, wings and fins. Their tempo depends on the speed: t * tempo would leap whenever the speed changes
+	daze: number?, -- 0..1 how stunned it is
 	look: number?, -- yaw of the head towards something interesting
 }
 local sin, cos, pi, abs, max, min, exp = math.sin, math.cos, math.pi, math.abs, math.max, math.min, math.exp
@@ -17,6 +19,7 @@ local function smooth(x: number): number x = math.clamp(x, 0, 1) return x * x * 
 local function window(x: number, a: number, b: number): number -- eases in at a and out at b
 	return smooth((x - a) / 0.12) * (1 - smooth((x - b + 0.12) / 0.12))
 end
+local function up(x: number): number return if x > 0 then x * x * (1.5 - 0.5 * x) else 0 end -- lifts off softly, without a kink
 local function hash(n: number): number return (sin(n * 12.9898) * 43758.5453) % 1 end
 local function wobble(t: number, seed: number): number return sin(t * 0.73 + seed) * 0.55 + sin(t * 1.31 + seed * 2.1) * 0.3 + sin(t * 2.17 + seed * 0.7) * 0.15 end
 M.fidgets = { "look", "sniff", "shake", "stretch", "scratch", "yawn", "hop", "tail", "look" }
@@ -62,8 +65,10 @@ function M.pose(kind: string, rows: { any }, s: State): ({ [string]: { number } 
 	-- tail: root leads, tip drags behind
 	local tw = 2.4 + 4.5 * v
 	local ta = 0.24 + 0.1 * v
-	add("T", 0.07 * sin(t * 1.7 + seed) + 0.18 * run, ta * sin(t * tw + seed) - 0.4 * turn, 0)
-	add("T2", 0.09 * sin(t * 1.7 + seed - 0.9), ta * 1.3 * sin(t * tw + seed - 0.95) - 0.4 * turn, 0)
+	local beat = s.beat
+	local wag = if beat then beat[1] else t * tw
+	add("T", 0.07 * sin(t * 1.7 + seed) + 0.18 * run, ta * sin(wag + seed) - 0.4 * turn, 0)
+	add("T2", 0.09 * sin(t * 1.7 + seed - 0.9), ta * 1.3 * sin(wag + seed - 0.95) - 0.4 * turn, 0)
 	-- object on the back or head: a loose spring
 	add("O", 0.02 * late, 0, 0.022 * sin(t * 1.9 + seed), 0, 0.012 * late, 0)
 	local gait = v > 0.02 and min(1, v * 2.2) or 0
@@ -74,10 +79,10 @@ function M.pose(kind: string, rows: { any }, s: State): ({ [string]: { number } 
 		local legs = { FL = { 0, 0 }, FR = { pi, 0.55 }, BL = { pi, pi + 0.35 }, BR = { 0, pi + 0.95 } }
 		for l, o in legs do
 			local p = w + o[1] + (o[2] - o[1]) * run
-			local swing = max(0, cos(p))
+			local swing = up(cos(p))
 			local hind = string.sub(l, 1, 1) == "B"
 			add(l, amp * sin(p) + (hind and 0.06 or 0.1) * swing * gait)
-			add(l .. "2", -(hind and 0.75 or 0.95) * swing * gait * (0.6 + 0.5 * v) + (hind and 0.12 or 0.05) * max(0, -sin(p)) * gait)
+			add(l .. "2", -(hind and 0.75 or 0.95) * swing * gait * (0.6 + 0.5 * v) + (hind and 0.12 or 0.05) * up(-sin(p)) * gait)
 		end
 		local bob = (1 - run) * abs(sin(w)) * 0.09 + run * max(0, sin(w + 0.7)) * 0.34
 		R[1] += bob * gait
@@ -99,12 +104,12 @@ function M.pose(kind: string, rows: { any }, s: State): ({ [string]: { number } 
 		local amp = (0.5 + 0.35 * v) * gait * (1 - 0.35 * wad)
 		for i, l in { "L", "R" } do
 			local p = w + (i - 1) * pi
-			local swing = max(0, cos(p))
+			local swing = up(cos(p))
 			add("G" .. l, amp * sin(p) + 0.18 * swing * gait)
 			add("G" .. l .. "2", -(0.75 + 0.45 * run) * swing * gait * (1 - 0.5 * wad) - 0.05 * gait)
 			-- arms swing against the legs, elbows bent more when running
 			add("A" .. l, -amp * 0.85 * sin(p) * (1 - 0.6 * wad), 0, 0)
-			add("A" .. l .. "2", 0.12 * gait + 0.55 * run + 0.25 * max(0, -sin(p)) * gait)
+			add("A" .. l .. "2", 0.12 * gait + 0.55 * run + 0.25 * up(-sin(p)) * gait)
 			add("W" .. l, 0, 0, 0)
 		end
 		both("A*", 0.03 * sin(t * 2.1 + seed - 0.8), 0, 0.04 + 0.03 * br + 0.1 * run + (0.35 + 0.25 * sin(2 * w)) * wad * gait)
@@ -138,7 +143,7 @@ function M.pose(kind: string, rows: { any }, s: State): ({ [string]: { number } 
 		add("T", (0.4 * air) * gait)
 		R[4] += 0.03 * wobble(t * 0.8, seed) * still
 	elseif kind == "fly" then
-		local f = t * (8 + 3 * v) + seed
+		local f = (if beat then beat[2] else t * (8 + 3 * v)) + seed
 		local down = sin(f) + 0.25 * sin(2 * f)
 		both("W*", 0.12 * cos(f), 0.12 * cos(f), 0.12 + 0.62 * down) -- strong downstroke, folding upstroke
 		both("W*2", 0, 0.1, 0.5 * sin(f - 1.0) + 0.1)
@@ -152,7 +157,7 @@ function M.pose(kind: string, rows: { any }, s: State): ({ [string]: { number } 
 		add("T", 0.12 * sin(f - 1.2) - 0.1 * v)
 		add("O", -0.12 * v, 0, 0.05 * sin(t * 2.2 + seed - 1))
 	elseif kind == "swim" then
-		local f = t * (2.4 + 5 * v) + seed
+		local f = (if beat then beat[3] else t * (2.4 + 5 * v)) + seed
 		R[1] += 0.7 + 0.18 * sin(t * 1.6 + seed)
 		R[2] += 0.05 * cos(t * 1.6 + seed)
 		R[3] += (0.05 + 0.06 * v) * sin(f + 1.2)
@@ -167,7 +172,7 @@ function M.pose(kind: string, rows: { any }, s: State): ({ [string]: { number } 
 				local n = "Q" .. i .. l
 				if P[n] then
 					local p = w * 1.5 + (i + k) % 2 * pi + i * 0.35
-					local lift = max(0, cos(p)) * gait
+					local lift = up(cos(p)) * gait
 					local sd = k == 1 and -1 or 1
 					local rest = 0.05 * sin(t * 1.6 + seed + i * 1.3 + k) -- resting legs never freeze completely
 					add(n, 0, sd * 0.38 * sin(p) * gait * 1 + 0.03 * rest, sd * (0.3 * lift + rest * 0.7))
@@ -196,7 +201,9 @@ function M.pose(kind: string, rows: { any }, s: State): ({ [string]: { number } 
 	end
 
 	-- small actions while standing: every few seconds the pet does something of its own
-	if still > 0.01 and (s.attack or 0) == 0 then
+	local daze = s.daze or 0
+	still *= (1 - daze) * (if s.attack then 0 else 1)
+	if still > 0.01 then
 		local name, x = M.fidget(t, seed)
 		local k = window(x, 0.1, 0.75) * still
 		local legsKind = kind == "walk" or kind == "walk2"
@@ -259,12 +266,24 @@ function M.pose(kind: string, rows: { any }, s: State): ({ [string]: { number } 
 		both("A*", 1.3 * back + 0.5 * hit); both("A*2", 0.5 * back - 0.2 * hit); both("F*", 0.7 * back - 0.2 * hit); both("F*2", -0.6 * back)
 		add("T2", 0.5 * back - 0.8 * hit)
 	end
-	local joy = s.joy or 0
+	local joy = s.joy or 0 -- the way through the cheer: swells and fades, never cut off
+	joy = smooth(joy / 0.18) * (1 - smooth((joy - 0.62) / 0.38))
 	if joy > 0 then
 		local y = abs(sin(t * 6.2)) * joy
 		R[1] += 0.7 * y; R[3] += 0.35 * sin(t * 3.1) * joy; R[5] += (y - 0.45) * 0.14 * joy
 		both("A*", 0.6 * joy, 0, (1.3 + 0.3 * sin(t * 12)) * joy); both("W*", 0, 0, 0.6 * sin(t * 14) * joy); add("H", 0.2 * joy, 0, 0.16 * sin(t * 6.2) * joy); add("J", -0.35 * joy)
 		add("T", 0, 0.5 * sin(t * 13) * joy); both("F*", 0.3 * y); both("F*2", -0.5 * y); both("B*", -0.25 * y); both("G*2", -0.4 * y)
+	end
+	if daze > 0 then -- stunned: the whole body circles slowly over the feet, the heavy head follows later, everything hangs
+		local q = t * 2.5 + seed
+		local up = if kind == "fly" or kind == "swim" then 1 else 0
+		R[1] -= (0.05 + 0.3 * up) * daze; R[5] -= 0.03 * daze
+		R[2] += (0.07 * cos(q) - 0.05) * daze; R[4] += 0.11 * sin(q) * daze
+		add("H", (-0.2 + 0.15 * cos(q - 0.8)) * daze, 0.24 * sin(q - 0.8) * daze, 0.26 * sin(q - 0.6) * daze)
+		add("J", -0.24 * daze); add("T", -0.3 * daze, 0.2 * sin(q - 1.2) * daze); add("T2", -0.2 * daze)
+		add("O", 0.06 * cos(q - 1) * daze, 0, 0.07 * sin(q - 1) * daze); add("N", -0.12 * daze); both("A*", 0.1 * cos(q - 1) * daze, 0, 0.1 * daze)
+		both("F*", 0.08 * daze, 0, 0.05 * daze); both("B*", -0.05 * daze, 0, 0.05 * daze); both("G*", 0, 0, 0.06 * daze)
+		both("W*", 0, 0, -0.25 * daze)
 	end
 	return P, R
 end

@@ -5,6 +5,7 @@ local Shared = script.Parent.Parent.Shared
 local Config, L, Places = require(Shared.Config), require(Shared.Logic), require(Shared.Places)
 local Mut = require(Shared.Mutations)
 local Core, Store = require(script.Parent.Core), require(script.Parent.Store)
+local Duel = require(script.Parent.Duel)
 local DataFolder = RS:WaitForChild("Data")
 local Data = require(DataFolder:WaitForChild("Data") :: ModuleScript) :: any
 L.init(Data)
@@ -33,7 +34,7 @@ for w, world in Worlds do
 	pad.Parent = workspace
 end
 
-type P = { s: any, save: boolean, joined: number, target: { number }?, nextHit: number, toy: any, hatch: any, calls: number, callT: number, dirty: boolean, best: number, minute: number, trip: number?, stun: number? }
+type P = { s: any, save: boolean, joined: number, target: { number }?, nextHit: number, toy: any, hatch: any, calls: number, callT: number, dirty: boolean, best: number, minute: number, trip: number?, stun: number?, special: any }
 local all: { [Player]: P } = {}
 local boards: { [string]: { any } } = {}
 local eventEnd = 0
@@ -69,9 +70,10 @@ local function inWorld(w: number, name: string, ...: any)
 end
 
 -- ---------- player state ----------
+local function tag(x: any): string return x.id .. ":" .. x.tier .. ":" .. (x.mut or "") .. ":" .. (x.size or "") end
 local function look(p: Player, d: P)
 	local t = {}
-	for _, x in L.team(d.s) do table.insert(t, x.id .. ":" .. x.tier .. ":" .. (x.mut or "") .. ":" .. (x.size or "")) end
+	for _, x in L.team(d.s) do table.insert(t, tag(x)) end
 	p:SetAttribute("Pets", table.concat(t, ","))
 	p:SetAttribute("World", d.s.world)
 	local ls = p:FindFirstChild("leaderstats")
@@ -238,6 +240,7 @@ end
 local function leave(p: Player)
 	local d = all[p]
 	if not d then return end
+	Duel.leave(p)
 	all[p] = nil
 	for _, list in breaks do
 		for _, b in list do b.by[p] = nil end
@@ -307,6 +310,12 @@ Act.OnServerInvoke = function(p: Player, name: any, ...: any): ...any
 		if b.back == 0 then out.boss = { q.i, b.zone, q.spot, q.till, b.hp / b.max } end
 		return true, nil, out
 	end
+	if name == "Duel" then
+		local what, arg = ...
+		if what == "ask" and t - (d.hatch.clock or -99) < 5 then return false, "Not now" end
+		return Duel.act(p, what, arg)
+	end
+	if Duel.busy(p) then return false, "First the duel" end
 	local env: Core.Env = {
 		now = now(), session = now() - d.joined, random = function() return rng:NextNumber() end,
 		uid = function() return string.sub(Http:GenerateGUID(false), 1, 13) end,
@@ -332,9 +341,17 @@ end
 Target.OnServerEvent:Connect(function(p: Player, i: any)
 	local d = all[p]
 	if not d then return end
-	if type(i) ~= "number" or not breaks[d.s.world][i] then d.target = nil return end
+	if type(i) ~= "number" or Duel.busy(p) or not breaks[d.s.world][i] then d.target = nil return end
 	d.target = { d.s.world, i }
 end)
+
+Duel.start({
+	all = all, worlds = Worlds, tag = tag, sync = sync,
+	push = function(p: Player, ...: any) Push:FireClient(p, ...) end,
+	uid = function() return string.sub(Http:GenerateGUID(false), 1, 13) end,
+	boss = function(w: number): Vector3? local b = breaks[w][bosses[w].i] return if b.back == 0 then b.pos else nil end,
+})
+task.spawn(function() Duel.rival(Worlds[1], 1) end)
 
 -- ---------- fighting ----------
 -- who did the most damage to a boss (of those who are still in its world)
@@ -400,6 +417,34 @@ local function reward(w: number, i: number, b: B)
 	if b.kind == "Boss" then bosses[w].next = now() + Config.Boss.every end
 	inWorld(w, "Break", i)
 end
+local function hurt(p: Player, w: number, i: number, b: B, power: number, crit: boolean)
+	local dmg = math.min(power, b.hp)
+	b.hp -= dmg
+	b.by[p] = (b.by[p] or 0) + dmg
+	local top = if b.kind == "Boss" then leader(w, b) else nil
+	inWorld(w, "Hit", i, b.hp / b.max, dmg, crit, p, top and top.DisplayName)
+	if b.hp <= b.max * 1e-9 then reward(w, i, b) end
+end
+-- Legendary and Secret pets have a special attack against a boss: everybody sees it, the damage comes when it lands
+local function special(p: Player, d: P, w: number, i: number, b: B, t: number)
+	local till = bosses[w].till
+	if not d.special or d.special.till ~= till then d.special = { till = till, free = t + 2.5, at = {} } end
+	local list = d.special
+	if t < list.free then return end
+	for _, x in L.team(d.s) do
+		local rarity = L.pet(x.id).rarity
+		local c = if rarity == "Legendary" or rarity == "Secret" then Config.Special[rarity] else nil
+		if c and t >= (list.at[x.uid] or 0) then
+			list.at[x.uid], list.free = t + c.every, t + Config.Special.gap
+			inWorld(w, "Special", i, p, tag(x), rarity)
+			task.delay(c.hit, function()
+				if all[p] ~= d or d.s.world ~= w or b.back ~= 0 or bosses[w].till ~= till then return end
+				hurt(p, w, i, b, L.petPower(x) * L.boost(d.s, "dmg", w, b.zone, now()) * c.mult, true)
+			end)
+			return
+		end
+	end
+end
 task.spawn(function()
 	while true do
 		task.wait(0.1)
@@ -411,18 +456,15 @@ task.spawn(function()
 				local b, r = breaks[w][i], root(p)
 				if w ~= d.s.world or b.back > 0 or not r then
 					d.target = nil
+					if w == d.s.world and b.back > 0 then Push:FireClient(p, "Gone", i) end -- the player still saw it standing
 				elseif not d.s.unlocked[w .. "" .. b.zone] then
 					d.target = nil
 					Push:FireClient(p, "Locked", w, b.zone)
 				elseif L.teamPower(d.s) > 0 and (r.Position - b.pos).Magnitude <= Config.HitRange * 1.35 then
 					d.nextHit = t + Config.HitTime / L.boost(d.s, "speed", w, b.zone, now())
 					local crit = rng:NextNumber() < math.min(L.boost(d.s, "crit", w, b.zone, now()) - 0.95, 0.75)
-					local dmg = math.min(L.damage(d.s, w, b.zone, now()) * (if crit then Config.CritMult else 1), b.hp)
-					b.hp -= dmg
-					b.by[p] = (b.by[p] or 0) + dmg
-					local top = if b.kind == "Boss" then leader(w, b) else nil
-					inWorld(w, "Hit", i, b.hp / b.max, dmg, crit, p, top and top.DisplayName)
-					if b.hp <= b.max * 1e-9 then reward(w, i, b) end
+					hurt(p, w, i, b, L.damage(d.s, w, b.zone, now()) * (if crit then Config.CritMult else 1), crit)
+					if b.kind == "Boss" and b.back == 0 then special(p, d, w, i, b, t) end
 				end
 			end
 		end

@@ -82,14 +82,26 @@ do
 end
 task.spawn(Fx.preload)
 task.spawn(function()
-	local m = require(script.Parent.Mesh).get("Props", "Cube1")
-	if m then Fx.cube = m.items[1].part end
+	require(script.Parent.Mesh).get("Props", "Cube1")
+	Fx.paint = require(script.Parent.Mesh).cube
 	require(script.Parent.Mesh).get("Props", "Cube2")
 	for _, x in { "GustA", "GustB", "GustC" } do require(script.Parent.Mesh).get("Props", x) end
-	local coin, gem = require(script.Parent.Mesh).get("Props", "CubeCoin"), require(script.Parent.Mesh).get("Props", "CubeGem")
-	local star = require(script.Parent.Mesh).get("Props", "CubeStar")
+	for i, x in { "CubeCoin@ffd060", "CubeCoin@ffb42c", "CubeGem@50d6ff", "CubeGem@ff54be" } do
+		local m = require(script.Parent.Mesh).get("Props", x)
+		if m then Fx.looks[i] = m.items[1].part end
+	end
+	local star = require(script.Parent.Mesh).get("Props", "CubeStar@ffd628")
 	Fx.star = star and star.items[1].part
-	Fx.coin, Fx.gem = coin and coin.items[1].part, gem and gem.items[1].part
+end)
+-- the chat stands above the four buttons and is open on a computer: the messages about bosses come there
+task.spawn(function()
+	pcall(function() (game:GetService("TextChatService"):WaitForChild("ChatWindowConfiguration", 20) :: any).HeightScale = 0.78 end)
+	if UIS.KeyboardEnabled and not UIS.TouchEnabled then
+		for _ = 1, 20 do
+			if pcall(function() StarterGui:SetCore("ChatActive", true) end) then break end
+			task.wait(0.5)
+		end
+	end
 end)
 pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false); StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false); StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) end)
 
@@ -128,6 +140,35 @@ Kit.drawPet = function(v: any, name: string)
 			p.Parent = v
 		end
 		if v.ImageColor3 ~= Color3.new(1, 1, 1) then for _, p in body do p.Color = Color3.fromRGB(16, 18, 28); (p :: any).Material = Enum.Material.SmoothPlastic end end
+	end)
+end
+-- the same pet turning around, with a black outline: the prize of a duel. It stops when the picture is gone
+Kit.turnPet = function(v: any, name: string, id: string?) -- id = with an outline
+	task.spawn(function()
+		local m = Mesh.get("Pets", name)
+		local rim = id and Mesh.rim("Pets", id, (m and m.span or 3) * 0.045)
+		if not m or not v.Parent then return end
+		local cam = Instance.new("Camera")
+		cam.FieldOfView, cam.Parent, v.CurrentCamera = 14, v, cam
+		Mesh.place(m, CFrame.Angles(0, Mesh.Yaw.Pets, 0), Vector3.one, v)
+		local mid = m.view or m.center
+		local wide = math.max(m.span or 1, m.depth or 1)
+		local away = wide * 1.12 / math.tan(math.rad(7)) + wide
+		local p = rim and rim.part:Clone()
+		local k = 1 + 3 * (wide + 1) / away
+		if p then p.Size *= k; p.Parent = v end
+		local start = os.clock()
+		local link: RBXScriptConnection
+		link = RunS.RenderStepped:Connect(function()
+			if not v:IsDescendantOf(game) then link:Disconnect() return end
+			local eye = mid + CFrame.Angles(0, (os.clock() - start) * -1.9, 0) * CFrame.Angles(Mesh.Tilt, 0, 0) * Vector3.new(0, 0, -away)
+			cam.CFrame = CFrame.lookAt(eye, mid)
+			v.LightDirection = cam.CFrame:VectorToWorldSpace(Vector3.new(0.45, -0.7, -1)) -- the light always comes over the shoulder of the viewer
+			if p and rim then
+				local cf = CFrame.Angles(0, Mesh.Yaw.Pets, 0) * CFrame.new(rim.offset)
+				p.CFrame = cf.Rotation + eye + (cf.Position - eye) * k
+			end
+		end)
 	end)
 end
 Kit.press = function(b: GuiButton)
@@ -314,9 +355,7 @@ local function refreshHud()
 		local open = s.unlocked[World.id .. "" .. z] == true
 		g.wall.Transparency = if open then 1 else 0.35
 		World.border(z, open)
-		local price = L.zonePrice(World.id, z)
-		g.plate.Visible, g.price.Text = not open, L.fmt(price)
-		g.cost.Text = if open then "OPEN" else L.fmt(price) .. " COINS"
+		g.cost.Text = if open then "OPEN" else "CLOSED" -- the price stands in the window that E opens
 	end
 end
 local function count(dt: number) -- numbers roll up instead of jumping
@@ -453,8 +492,9 @@ local function ambience()
 	end
 end
 local bossHere: (any) -> ()
+local late = false -- a boss has landed while this world was still being built: the chat tells it as soon as the player is there
 local function enter(w: number): boolean -- builds a world and waits until its centre is ready
-	World.id = 0
+	World.id, late = 0, false
 	Pets.clearStands()
 	Stars.clear()
 	local ok, _, dead = Act:InvokeServer("World")
@@ -692,12 +732,17 @@ local function tap(at: Vector2)
 	setTarget(best)
 end
 local press = {} :: { go: (() -> ())? }
+local Duel, DuelUI = require(C.Duel), require(C.ui.Duel)
+DuelUI.gui = topFull
+local askNear = 0 -- invitations to a duel on the screen: there F belongs to them
+Prox.PromptShown:Connect(function(q) if q.Name == "AskDuel" then askNear += 1; DuelUI.prompt(q) end end)
+Prox.PromptHidden:Connect(function(q) if q.Name == "AskDuel" then askNear = math.max(askNear - 1, 0); DuelUI.unprompt(q) end end)
 UIS.InputBegan:Connect(function(i, used)
 	if used then return end
 	if i.UserInputType == Enum.UserInputType.MouseButton1 then
 		local p = UIS:GetMouseLocation()
 		tap(p)
-	elseif i.KeyCode == Enum.KeyCode.F or i.KeyCode == Enum.KeyCode.ButtonX then
+	elseif (i.KeyCode == Enum.KeyCode.F or i.KeyCode == Enum.KeyCode.ButtonX) and askNear == 0 then
 		setTarget(nearest(Config.HitRange))
 	elseif i.KeyCode == Enum.KeyCode.E then -- only while the button is on the screen
 		if press.go then press.go() end
@@ -858,6 +903,7 @@ end
 function On.Back(i: number) World.breakable(i, true) end
 Boss.now = now
 local Acts = require(C.BossActs)
+local PetPower = require(C.PetPower)
 Acts.free = function() return not locked and World.progress == 1 end
 Acts.report = function(full: boolean) task.spawn(function() Act:InvokeServer("Stun", full) end) end
 function On.BossAct(i: number, kind: string, who: Player?, seed: number)
@@ -865,9 +911,98 @@ function On.BossAct(i: number, kind: string, who: Player?, seed: number)
 	if b and b.boss and not b.prize then Acts.play(b, kind, who, seed) end
 end
 function On.Stunned(p: Player, full: boolean) if p ~= me then Acts.stun(p, full) end end
+-- ---------- duels ----------
+-- next to another player: hold F to invite him. Not on somebody who is much too weak, who is fighting or who has an invitation already (mine or of another player)
+local function fair(who: Instance): boolean
+	local mine, his = me:GetAttribute("DuelPower") :: number? or 0, who:GetAttribute("DuelPower") :: number? or 0
+	if mine <= 0 or his <= 0 or his < mine * Config.Duel.fair or who:GetAttribute("DuelAsked") or me:GetAttribute("DuelAsked") or who:GetAttribute("Duel") then return false end
+	return not who:IsA("Player") or who:GetAttribute("World") == World.id
+end
+local function askButton(char: Model, who: Player?)
+	local r = char:FindFirstChild("HumanoidRootPart")
+	if not r then return end
+	local q = r:FindFirstChild("AskDuel") :: ProximityPrompt?
+	if not q then
+		local n = Instance.new("ProximityPrompt")
+		n.Style = Enum.ProximityPromptStyle.Custom
+		n.Name, n.ActionText, n.ObjectText = "AskDuel", "Invite to duel", if who then who.DisplayName else "Rivalino"
+		n.KeyboardKeyCode, n.GamepadKeyCode, n.HoldDuration, n.MaxActivationDistance, n.RequiresLineOfSight = Enum.KeyCode.F, Enum.KeyCode.ButtonX, 0.8, 13, false
+		n.Triggered:Connect(function()
+			if locked or win then return end
+			local ok, msg = Act:InvokeServer("Duel", "ask", if who then who.UserId else "rival")
+			if not ok and msg then note(msg, false); Fx.sound("error") end
+		end)
+		n.Parent = r
+		q = n
+	end
+	(q :: ProximityPrompt).Enabled = not locked and win == nil and not Treadmill.running() and Pets.spar == nil and not me:GetAttribute("Duel") and fair(if who then who else char)
+end
+task.spawn(function()
+	while true do
+		task.wait(0.3)
+		if not s then continue end
+		for _, p in Players:GetPlayers() do if p ~= me and p.Character then askButton(p.Character, p) end end
+		for _, m in workspace:GetChildren() do if m:GetAttribute("Rival") then askButton(m :: Model, nil) end end
+	end
+end)
+function On.DuelAsk(name: string, id: number, theirs: any, mine: any, wait: number)
+	if locked or Treadmill.running() or Hatch.busy then Act:InvokeServer("Duel", "busy") return end
+	if win then close() end
+	DuelUI.ask(name, id, theirs, mine, wait - 0.5, function(what: string)
+		local ok, msg = Act:InvokeServer("Duel", what)
+		if what == "yes" and not ok and msg then note(msg, false); Fx.sound("error") end
+	end)
+end
+function On.DuelSent(name: string, id: number, mine: any, theirs: any)
+	DuelUI.word("INVITATION SENT", "At stake: your " .. L.pet(mine.id).name, id, Theme.Blue, 3.5)
+	Fx.sound("reveal", 1.2, 0.7)
+end
+function On.DuelNo(name: string, id: number, why: string)
+	local words = if why == "no" then name .. " does not want to fight now" elseif why == "busy" then name .. " is busy right now" elseif why == "late" then name .. " did not answer" elseif why == "gone" then name .. " has left" else why
+	DuelUI.word(if why == "no" then "DUEL DECLINED" else "NO DUEL", words, id, Theme.Red, 4)
+	Fx.sound("error", 0.9, 0.8)
+end
+function On.DuelOff() DuelUI.close() end
+function On.DuelStep(at: Vector3, e: any) Duel.step(at, e) end
+function On.Duel(info: any)
+	local mine: number? = nil
+	for i, q in info.sides do if q.who == me then mine = i end end
+	if not mine then
+		if World.progress == 1 and not locked then task.spawn(Duel.play, info, nil) end
+		return
+	end
+	DuelUI.close()
+	setTarget(nil)
+	close()
+	locked = true
+	cinema(true)
+	local fine, err = pcall(Duel.play, info, mine)
+	if not fine then warn(err); Cam.back() end
+	cinema(false)
+	locked = false
+	refreshHud()
+end
+-- the message in the chat: who has landed, in which world and zone. The server tells it only to the players of that world
+local function herald(b: any, z: number)
+	task.spawn(function()
+		local list = game:GetService("TextChatService"):WaitForChild("TextChannels", 20)
+		local channel = list and (list:FindFirstChild("RBXSystem") or list:WaitForChild("RBXGeneral", 20)) :: TextChannel?
+		if not channel then return end
+		local world = Data.worlds[World.id]
+		local function clean(s: string): string return (string.gsub(string.gsub(s, "&", "&amp;"), "<", "&lt;")) end
+		local function ink(s: string, hex: string, size: number): string
+			return string.format('<font family="%s" weight="800" size="%d" color="%s">%s</font>', Theme.Face.Family, size, hex, clean(s))
+		end
+		local own = "#" .. Color3.fromHex(b.foe.light):Lerp(Color3.new(1, 1, 1), 0.2):ToHex()
+		channel:DisplaySystemMessage(ink("BOSS  ", "#ff5a4d", 18) .. ink(string.upper(b.foe.title), own, 18) .. ink("  HAS LANDED!", "#ffffff", 18)
+			.. "\n" .. ink("World: ", "#c9d0e0", 15) .. ink(world.name, "#ffe14a", 15) .. ink("   Zone: ", "#c9d0e0", 15) .. ink(world.zones[z].name, "#7dff8a", 15))
+	end)
+end
 local function boss(i: number, z: number, spot: number, till: number, hp: number, quick: boolean)
 	local b = World.boss(i, z, spot, till, hp, quick)
 	Boss.arrive(b, quick)
+	if not quick or late then herald(b, z) end
+	late = false
 	if not quick then
 		note(b.foe.title .. " has landed in " .. Data.worlds[World.id].zones[z].name .. "!", nil)
 		note("Beat the boss for a chance at its rare pet", true)
@@ -880,7 +1015,7 @@ bossHere = function(w: number)
 	if q and World.id == w and World.progress == 1 then boss(q[1], q[2], q[3], q[4], q[5], true) end
 end
 function On.Boss(i: number, z: number, spot: number, till: number, hp: number)
-	if World.progress == 1 then boss(i, z, spot, till, hp, false) end
+	if World.progress == 1 then boss(i, z, spot, till, hp, false) else late = true end
 end
 function On.BossGone(i: number)
 	local b = World.breaks[i]
@@ -890,6 +1025,23 @@ function On.BossGone(i: number)
 	World.breakable(i, false)
 	if Pets.target == b then setTarget(nil) end
 	note(b.foe.title .. " got bored and left", false)
+end
+-- a rare pet of somebody starts its special attack against the boss; the damage follows as a usual Hit
+function On.Special(i: number, who: Player, key: string, rarity: string)
+	local b = World.breaks[i]
+	if not b or not b.boss or not b.alive or locked then return end
+	for _, x in Pets.team(who) do
+		if x.key == key and not x.power then
+			task.spawn(PetPower.play, x, b, rarity, who == me)
+			return
+		end
+	end
+end
+function On.Gone(i: number) -- it is already broken on the server: the pets do not beat an empty place
+	local b = World.breaks[i]
+	if not b or b.boss then return end
+	World.breakable(i, false)
+	if Pets.target == b then Pets.target = nil end
 end
 function On.Reward(i: number, coins: number, gems: number, pet: string?, fresh: boolean?, mut: string?, size: string?)
 	local b = World.breaks[i]
@@ -966,6 +1118,21 @@ local GO: { [string]: { any } } = {
 	Shop = { "Open Shop", "Cart", Theme.Red }, Fusion = { "Fusion Lab", "PotionDamage", Theme.Teal }, Upgrades = { "Upgrades", "Bolt", Theme.Blue }, Rebirth = { "Rebirth", "Rebirth", Theme.Pink },
 	Wheel = { "Spin the Wheel", "Wheel", Theme.Purple }, Teleport = { "Travel", "Globe", Theme.Blue }, Egg = { "Open Eggs", "Gift", Theme.Green }, [""] = { "Open Chest", "Chest", Theme.Yellow },
 }
+GO.Zone = { "Unlock Zone", "Lock", Theme.Yellow }
+-- the closed zone the player stands next to: E opens the window where the way in can be bought
+local closed: { [number]: any } = {}
+for z = 1, 4 do closed[z] = { kind = "Zone", win = "Zone", zone = z } end
+local function closedZone(p: Vector3): any
+	if not s or World.id == 0 or not World.data or Treadmill.running() then return nil end
+	local best, near = nil, 16
+	for z = 1, 4 do
+		if not s.unlocked[World.id .. "" .. z] then
+			local d = Places.toZone(World.data, z, p - Places.Offset[World.id])
+			if d < near then best, near = closed[z], d end
+		end
+	end
+	return best
+end
 local goButton: any = nil
 local goPress: (() -> ())? = nil
 local offer: (any) -> ()
@@ -991,6 +1158,7 @@ offer = function(at: any)
 			return
 		end
 		if at.egg then ctx.ui.egg = at.egg end
+		if at.zone then ctx.ui.gate = { World.id, at.zone } end
 		open(at.win)
 	end
 	goPress = go
@@ -1018,6 +1186,7 @@ local function walkUp(p: Vector3)
 	for _, q in spots do
 		if (Vector3.new(q.at.X, p.Y, q.at.Z) - p).Magnitude < q.r and math.abs(q.at.Y - p.Y) < 16 then at = q break end
 	end
+	at = at or closedZone(p)
 	if at == inside then return end
 	local old = inside
 	inside = at
@@ -1175,7 +1344,6 @@ end
 -- ---------- safety: sea, void, closed zones ----------
 local safe: CFrame? = nil
 local tossed, wading, ripple, leap = false, false, 0, 0
-local warned = 0
 local function guard(t: number, root: BasePart, hum: Humanoid)
 	if locked or World.id == 0 or World.progress < 0.4 then return end
 	local O = Places.Offset[World.id]
@@ -1187,28 +1355,12 @@ local function guard(t: number, root: BasePart, hum: Humanoid)
 		refreshHud()
 	end
 	Fx.near = if Treadmill.running() then 1 else math.clamp((Places.border(rel) - 12) / 45, 0, 1) -- the treadmills stand close to a border, but the runner hears his music
-	-- next to the wall of a closed zone: buy it or hear the price
-	for q = 1, 4 do
-		if t > warned and not s.unlocked[World.id .. "" .. q] then
-			local d = Places.toZone(World.data, q, rel)
-			if d > 0 and d < 5 then
-				warned = t + 2.5
-				local p = L.zonePrice(World.id, q)
-				if s.coins >= p then act("Unlock", World.id, q) else note(L.zone(World.id, q).name .. " costs " .. L.fmt(p) .. " coins", false) end
-			end
-		end
-	end
 	if z > 0 and not s.unlocked[World.id .. "" .. z] then
 		if safe then
 			root.CFrame = safe
 			root.AssemblyLinearVelocity = Vector3.zero
 		end
-		if t > warned then
-			warned = t + 2.5
-			local p = L.zonePrice(World.id, z)
-			if s.coins >= p then act("Unlock", World.id, z) else note(L.zone(World.id, z).name .. " costs " .. L.fmt(p) .. " coins", false) end
-		end
-		return
+		return -- nothing is bought by walking into the border: see closedZone
 	end
 	if tossed then return end
 	local kind = World.data.sea
@@ -1337,9 +1489,16 @@ end
 local parts, frames = {}, {}
 local slow = 0
 local hpShown = 1
+-- the measured time of a frame trembles by some milliseconds although the pictures come evenly: everything alive moves by an even clock
+local beat, clock = 1 / 60, os.clock()
 RunS.RenderStepped:Connect(function(dt: number)
 	dt = math.min(dt, 0.1)
-	local t = os.clock()
+	beat += (dt - beat) * 0.08
+	local late = os.clock() - clock - beat
+	local even = if math.abs(late) > 0.08 then math.clamp(late + beat, 0, 0.1) else math.max(beat + late * 0.06, 0.001)
+	clock = if math.abs(late) > 0.08 then os.clock() else clock + even
+	dt = even
+	local t = clock
 	count(dt)
 	for _, o in Shop.live do -- the best offers shine: the rays turn, the picture breathes
 		if o.rays.Parent and win then

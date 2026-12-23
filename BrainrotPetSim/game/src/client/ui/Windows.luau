@@ -258,6 +258,29 @@ function W.Teleport(ctx)
 	return w
 end
 
+-- the way into a closed zone: opened with E next to its border
+function W.Zone(ctx)
+	local s = ctx.s
+	local at = ctx.ui.gate or { s.world, 1 }
+	local wid, i = at[1], at[2]
+	local z = ctx.data.worlds[wid].zones[i]
+	local price, open = L.zonePrice(wid, i), s.unlocked[wid .. "" .. i] == true
+	local col = Color3.fromHex(z.color)
+	local w = Kit.window(string.upper(z.name), "Lock", col, 620, 430)
+	local card = block(Kit.shade(col, 0.62), { Studs = 30, Size = UDim2.new(1, 0, 0, 218), Radius = 18, Parent = w.body })
+	icon("egg_W" .. wid .. "E" .. i, { Size = px(180, 192), Position = px(14, 13), ZIndex = 2, Parent = card })
+	text("Open this zone to get:", 24, { Position = px(212, 20), Size = px(340, 30), TextXAlignment = LEFT, ZIndex = 2, Parent = card })
+	for k, line in { "New egg with new pets", "Stronger enemies", "More coins from everything" } do
+		text(line, 20, { Position = px(212, 28 + k * 38), Size = px(340, 28), TextXAlignment = LEFT, TextColor3 = Color3.fromRGB(255, 236, 150), ZIndex = 2, Parent = card })
+	end
+	local can = s.coins >= price
+	text(if open then "This zone is open" elseif can then "You have enough coins!" else "You need " .. L.fmt(price - s.coins) .. " more coins", 20, { Position = px(0, 228), Size = UDim2.new(1, 0, 0, 28), TextColor3 = if can or open then Color3.fromRGB(150, 255, 150) else Color3.fromRGB(255, 170, 160), Parent = w.body })
+	if not open then
+		button(L.fmt(price), if can then T.Green else T.Red, { Size = px(300, 66), Position = UDim2.new(0.5, -150, 0, 264), Icon = "Coin", TextSize = 30, Parent = w.body }, function() ctx.act("Unlock", wid, i) end)
+	end
+	return w
+end
+
 function W.Settings(ctx)
 	local s = ctx.s
 	local w = Kit.window("SETTINGS", "Gear", T.Grey, 640, 654)

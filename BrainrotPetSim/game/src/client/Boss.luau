@@ -112,6 +112,7 @@ function M.gone(b: any) -- time is over: it jumps away
 	local d = Mob.take(b)
 	if not d then return end
 	task.spawn(function()
+		Fx.sound(Acts.roar(World.id), 1.2, loud(d.c)); Mob.feel(b, "wind")
 		Fx.sound("jump", 0.6, loud(d.c))
 		Fx.run(0.9, function(k) Mob.draw(d, d.root * CF(0, 300 * k * k, 0), d.limb, V(1 - 0.2 * k, 1 + 0.3 * k, 1 - 0.2 * k)) end)
 		d.box:Destroy()

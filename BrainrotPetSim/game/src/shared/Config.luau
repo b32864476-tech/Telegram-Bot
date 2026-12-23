@@ -16,11 +16,18 @@ return {
 	Boss = { first = 75, every = 420, stay = 300, secret = 0.12, mythic = 0.02, gems = 30, size = 2.4 },
 	-- what the bosses of the five worlds do while players are around (client/BossActs), seconds between two attacks, how far they see, how long somebody is dizzy
 	BossActs = { list = { { "Stomp", "Charge", "Rain", "Roar", "Quake" }, { "Spin", "Quake", "Leap", "Rain", "Stomp" }, { "Leap", "Roar", "Rain", "Spin", "Stomp" }, { "Breath", "Rain", "Stomp", "Roar", "Leap" }, { "Charge", "Quake", "Roar", "Leap", "Rain" } } :: { { string } }, from = 5, to = 7.5, range = 80, stun = 2 },
+	-- special attacks of rare pets in a fight with a boss (client/PetPower): seconds between two of one pet, seconds until it lands, times the power of the pet; gap = seconds between two of one team
+	Special = { Legendary = { every = 12, hit = 2.2, mult = 8 }, Secret = { every = 16, hit = 3, mult = 15 }, gap = 3 } :: any,
+	-- duels (server/Duel, client/Duel). team: so many pets fight; reach: how far the free place may be; wait: seconds for an answer; again: seconds until the same player may be asked again
+	-- squeeze: power ^ squeeze is the strength; intro, hit, after (behind a special attack), look (the owner takes it), clash, win, tie: seconds of the film; stand, front: studs from the middle to a player, to his side and towards the camera
+	-- special attacks are started by the players (buttons 1 2 3). cool: seconds until the same pet can do it again, first: until the first one, lead: the server decides so long before a blow is seen
+	-- fair: who has less than this share of my power cannot be invited
+	Duel = { team = 5, fair = 0.05, reach = 130, wait = 15, again = 12, squeeze = 0.4, dodge = 0.07, crit = 0.12, ult = 2.3, cool = 12, first = 2.5, lead = 0.3, draw = 0.6, intro = 7.8, hit = 1.25, after = 1.5, look = 1.7, clash = 4.4, win = 12.8, tie = 9.4, stand = 20, front = 12 },
+	StudioRival = true, -- only in Studio: a sparring partner stands at the spawn, a duel with him changes nothing
 	GemChance = 0.05,
 	Upgrades = {
 		{ id = "power", name = "Pet Power", icon = "Sword", text = "+10% damage", step = 0.10, max = 25, cost = 15, grow = 1.35 },
 		{ id = "luck", name = "Egg Luck", icon = "Clover", text = "+6% egg luck", step = 0.06, max = 20, cost = 20, grow = 1.4 },
-		{ id = "speed", name = "Walk Speed", icon = "Boot", text = "+5% walk speed", step = 0.05, max = 15, cost = 12, grow = 1.35 },
 		{ id = "magnet", name = "Magnet", icon = "Magnet", text = "+15% pickup range", step = 0.15, max = 12, cost = 12, grow = 1.35 },
 		{ id = "slots", name = "Pet Slot", icon = "Paw", text = "+1 equipped pet", step = 1, max = 5, cost = 5000, grow = 60, coins = true },
 		{ id = "storage", name = "Storage", icon = "Backpack", text = "+20 pet storage", step = 20, max = 20, cost = 25, grow = 1.3 },
@@ -98,7 +105,7 @@ return {
 		{ text = "2x Luck", icon = "PotionLuck", boost = "luck", w = 10 }, { text = "50 Gems", icon = "GemPile", gems = 50, w = 8 }, { text = "2x Damage", icon = "PotionDamage", boost = "damage", w = 5 }, { text = "250 Gems", icon = "GemChest", gems = 250, w = 1 },
 	} :: { { text: string, icon: string, coins: number?, gems: number?, boost: string?, w: number } },
 	WheelWait = 3600,
-	Settings = { { id = "music", name = "Music" }, { id = "musicVol", name = "Music Volume" }, { id = "sfx", name = "Sounds" }, { id = "fast", name = "Low Graphics" }, { id = "others", name = "Show Other Pets" }, { id = "auto", name = "Auto Farm" }, { id = "skip", name = "Short Egg Animation" } },
+	Settings = { { id = "music", name = "Music" }, { id = "musicVol", name = "Music Volume" }, { id = "sfx", name = "Sounds" }, { id = "fast", name = "Low Graphics" }, { id = "others", name = "Show Other Pets" }, { id = "auto", name = "Auto Farm" }, { id = "skip", name = "Short Egg Animation" }, { id = "duel", name = "Duel Invitations" } },
 	Boards = { { id = "Coins", name = "MOST COINS" }, { id = "Rebirths", name = "MOST REBIRTHS" }, { id = "Donated", name = "TOP SUPPORTERS" } },
 	-- black outline around pets and things of the map: true = back again
 	Outline = false,

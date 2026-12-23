@@ -144,6 +144,67 @@ local function act(b: any, m: any): Act
 	local list = STYLE[b.foe.act]
 	return ACTS[list[m.n % #list + 1]]
 end
+-- the short voice of the boss: with every blow, always a little different
+-- it never shouts all the time: one voice for everything, seconds of silence in between (b.quiet = until when)
+function M.roar(b: any, name: string, pitch: number, volume: number, must: boolean?)
+	if b.duel then return end -- a pet in a duel has no voice of a boss
+	local now = os.clock()
+	if now < (b.quiet or 0) and not must then return end
+	b.quiet = now + 9
+	Fx.sound(name, pitch, volume)
+end
+function M.grunt(b: any, volume: number?)
+	if b.duel then return end
+	local now = os.clock()
+	if now < (b.quiet or 0) then return end
+	b.quiet = now + 5 + 3 * math.random()
+	b.said = (b.said or 0) + 1
+	local far = (workspace.CurrentCamera.CFrame.Position - b.cf.Position).Magnitude
+	local v = (volume or 1) * clamp(1.25 - far / 160, 0, 1)
+	if v > 0.04 then Fx.sound("grunt" .. World.id, 0.92 + 0.07 * (b.said * 2 % 5) / 2, v) end
+end
+-- every world has its own sound for whatever its boss does: a step, taking a swing, the swing, the blow, standing around, calming down
+local FEEL: { any } = {
+	{ step = { "thump", 0.5, 1.2 }, wind = { "flame", 1.35, 0.6 }, swing = { "whoosh", 0.6, 0.9 }, hit = { "stones", 1, 0.6 }, idle = { "steam", 1.3, 0.5 }, rest = { "steam", 0.9, 0.5 } }, -- magma
+	{ step = { "thump", 1.3, 0.9 }, wind = { "zap2", 1.3, 0.5 }, swing = { "whoosh", 1.15, 0.8 }, hit = { "zap", 0.7, 0.6 }, idle = { "crack", 1.25, 0.6 }, rest = { "crack", 0.9, 0.6 } }, -- claws and current
+	{ step = { "thump", 0.8, 1 }, wind = { "ice", 1.6, 0.45 }, swing = { "whoosh", 0.85, 0.9 }, hit = { "ice", 0.75, 0.8 }, idle = { "steam", 1.7, 0.4 }, rest = { "ice", 1.25, 0.35 } }, -- ice
+	{ step = { "thump", 0.42, 1.3 }, wind = { "flame", 0.75, 0.8 }, swing = { "pass", 1.7, 0.5 }, hit = { "thunder", 1.7, 0.4 }, idle = { "steam", 0.75, 0.6 }, rest = { "flame", 0.6, 0.5 } }, -- fire and wings
+	{ step = { "thump", 0.95, 1 }, wind = { "rise", 1.8, 0.4 }, swing = { "whoosh", 0.95, 0.9 }, hit = { "chime", 0.55, 1.3 }, idle = { "chime", 1.15, 0.45 }, rest = { "chime", 0.8, 0.6 } }, -- bells
+}
+local GAP: { [string]: number } = { step = 0.2, wind = 6, swing = 1.5, hit = 0.5, idle = 7, rest = 6 } -- seconds between two sounds of the same kind
+function M.feel(b: any, what: string, volume: number?)
+	local now, heard = os.clock(), b.heard or {}
+	b.heard = heard
+	if now - (heard[what] or 0) < GAP[what] then return end
+	heard[what] = now
+	local q = (FEEL[World.id] or FEEL[1])[what]
+	local v = (volume or 1) * clamp(1.25 - (workspace.CurrentCamera.CFrame.Position - b.cf.Position).Magnitude / 150, 0, 1)
+	if v > 0.04 then Fx.sound(q[1], q[2] * (0.95 + 0.1 * math.random()), q[3] * v) end
+end
+function M.hurtVoice(b: any) -- cries out under the special attacks, not at every blow
+	local now = os.clock()
+	if now - (b.cried or 0) < 6 then return end
+	b.cried = now
+	M.grunt(b, 0.7)
+end
+-- heavy bodies do not jump from pose to pose: everything follows on a spring, swings over a little and comes to rest
+local function settle(m: any, c: any, dt: number, heavy: boolean, ease: number)
+	if not m.sp then m.sp, m.sv = table.clone(c), {} return end
+	local n = math.max(1, math.ceil(dt / 0.008))
+	local h = dt / n
+	for key, to in c do
+		if key == "fire" or key == "tuck" then continue end
+		local x, s = m.sp[key], m.sv[key] or 0
+		if key == "turn" then x = to - ((to - x + math.pi) % (2 * math.pi) - math.pi) end -- a whole turn is no way back
+		local loose = key == "tail" or key == "wing" -- tail and wings swing longer
+		local w, soft = (if loose then 15 elseif heavy then 25 else 36) * ease, if loose then 0.5 else 0.72 + 0.28 * (1 - ease)
+		for _ = 1, n do
+			s += (w * w * (to - x) - 2 * soft * w * s) * h
+			x += s * h
+		end
+		m.sp[key], m.sv[key], c[key] = x, s, x
+	end
+end
 local function pose(b: any, dt: number, t: number)
 	local m = b.mob
 	if not m then
@@ -156,14 +217,22 @@ local function pose(b: any, dt: number, t: number)
 	local big = if b.boss then 0.72 else 1 -- heavy ones are slower
 	m.calm += ((if fight then 0 else 1) - m.calm) * (1 - math.exp(-dt * 6))
 	-- a boss turns to the players: always while it waits, every second blow in a fight goes to them, the others to the pets. b.aim = the goal of a big attack
-	local eyes: Vector3? = b.aim or if b.boss and M.eyes and not (fight and m.n % 2 == 0) then M.eyes(b) else nil
-	local foe = if fight and M.foe and not eyes then M.foe(b, m.n) else nil
+	local eyes: Vector3? = b.aim or if b.boss and M.eyes and not (fight and m.n % 4 ~= 3) then M.eyes(b) else nil
+	local foe = if fight and M.foe and not eyes then M.foe(b, m.n // 2) else nil
+	local steps = 0 -- it lifts its feet while it turns
 	local goal: Vector3? = eyes or if foe then foe.pos else nil
 	if goal then -- turn there, smoothly
 		local to = b.cf:PointToObjectSpace(goal)
 		local want = math.atan2(to.X, to.Z)
 		local d = (want - m.yaw + math.pi) % (2 * math.pi) - math.pi
-		m.yaw += clamp(d, -9 * big * dt, 9 * big * dt)
+		if b.boss then -- a heavy body gets going slowly and comes to rest slowly
+			m.rate = (m.rate or 0) + (clamp(d * 5, -5, 5) - (m.rate or 0)) * (1 - math.exp(-dt * 7))
+			steps = clamp(abs(m.rate) * 0.45, 0, 1)
+		else m.yaw += clamp(d * (1 - math.exp(-dt * 12)), -7 * dt, 7 * dt) end
+	end
+	if b.boss then
+		if not goal then m.rate = (m.rate or 0) * math.exp(-dt * 7) end
+		m.yaw += (m.rate or 0) * dt
 	end
 	local crab = b.foe.act == "crab"
 	-- the body: height, forward, nod, roll; then every limb
@@ -182,6 +251,23 @@ local function pose(b: any, dt: number, t: number)
 		c.fr -= (0.35 + 0.4 * sin(t * 9)) * k
 		c.nod += 0.05 * k
 	end
+	if b.boss then
+		local breath = sin(t * 1.7 + seed)
+		c.y += 0.1 * breath; c.nod += 0.014 * breath; c.wing += 0.07 * breath; c.hx -= 0.03 * breath
+		m.steps = (m.steps or 0) + (steps - (m.steps or 0)) * (1 - math.exp(-dt * 8))
+		local w = 0.42 * m.steps * sin(t * 11)
+		c.fl += w; c.br += w; c.fr -= w; c.bl -= w
+		local foot = math.floor(t * 11 / math.pi)
+		if m.steps > 0.25 and foot ~= m.foot then M.feel(b, "step", 0.8 * m.steps) end
+		m.foot = foot
+		local round = math.floor(t * 0.13 + seed)
+		if q > 0.8 and m.round ~= round and not b.move and not fight then m.round = round; M.feel(b, "idle"); M.grunt(b, 0.35) end -- snorts, snaps, rings
+		if q > 0.82 and m.calm > 0.5 and not crab and not b.move then -- the hoof scrapes the ground
+			local scrape = math.floor(t * 9 / (2 * math.pi))
+			if scrape ~= m.scrape then m.scrape = scrape; M.feel(b, "step", 0.5) end
+		end
+		c.y += 0.16 * m.steps * abs(sin(t * 11)); c.roll += 0.035 * m.steps * sin(t * 11)
+	end
 	if b.move then -- a big attack of a boss has the whole body, see BossActs
 		b.move(c)
 		m.act, m.done = 0, true
@@ -190,9 +276,12 @@ local function pose(b: any, dt: number, t: number)
 		m.act += dt * big / (a.long * (if weak then 0.72 else 1))
 		if m.act >= 1 then
 			m.act = 0; m.n += 1; m.done = false
+			m.swung = false
+			if b.boss then M.grunt(b, 0.5); M.feel(b, "wind", 0.7) end
 			a = act(b, m)
 		end
 		a.f(m.act, c, t)
+		if b.boss and not m.swung and m.act > a.hit - 0.14 then m.swung = true; M.feel(b, "swing") end
 		if m.act > a.hit and not m.done then m.done = true; M.strike(b, m, foe, a.ring == true) end
 		if weak then -- almost broken: it shivers and staggers
 			c.roll += 0.05 * sin(t * 47) + 0.09 * sin(t * 5)
@@ -201,11 +290,17 @@ local function pose(b: any, dt: number, t: number)
 	else
 		m.act, m.done = 0, true
 	end
+	if b.react then b.react(c, t - (b.reactAt or t)) end -- under a special attack of a pet, see PetPower
 	-- a hit throws it back a little
 	if b.hurt then m.hurt = math.min(m.hurt + b.hurt, 1.6); b.hurt = nil end
 	m.hurt *= math.exp(-dt * 9)
 	local h = m.hurt * (if b.boss then 0.35 else 1)
 	c.z -= 0.55 * h; c.nod -= 0.13 * h; c.hx -= 0.25 * h; c.roll += 0.1 * h * sin(seed + m.n * 2)
+	-- when one thing ends and another begins the spring is soft for a moment: the body flows from the attack back into standing
+	local doing = if b.react then 1 elseif b.move then 2 elseif fight then 3 else 4
+	if doing ~= m.doing then m.doing, m.ease = doing, 0 end
+	m.ease = math.min((m.ease or 1) + dt / 0.6, 1)
+	settle(m, c, dt, b.boss == true, 0.34 + 0.66 * Fx.smooth(m.ease))
 	local s = b.s
 	local mid = CFrame.new(0, 4.4 * s, 0)
 	local root = (if b.shift then b.cf + b.shift else b.cf) * A(0, m.yaw + c.turn, 0) * CFrame.new(0, c.y * s, c.z * s) * mid * A(c.nod, 0, c.roll) * mid:Inverse()
@@ -218,6 +313,7 @@ local function pose(b: any, dt: number, t: number)
 		m.fire = now
 		local j = b.foe.j.Head
 		local mouth = root * CFrame.new(Vector3.new(j[1], j[2], j[3]) * s) * limb.Head * CFrame.new(0, 0.5 * s, 4.6 * s)
+		b.mouth = mouth.Position
 		M.breath(mouth, Color3.fromHex(b.foe.light), s)
 	end
 	return root, limb
@@ -250,7 +346,11 @@ function M.strike(b: any, m: any, foe: any, ring: boolean)
 	if b.boss then
 		local far = (workspace.CurrentCamera.CFrame.Position - b.cf.Position).Magnitude
 		Fx.shake(0.35 * clamp(1.3 - far / 90, 0, 1))
-		Fx.sound(if ring then "boom" else "whoosh", if ring then 1.3 else 0.7, 0.7 * clamp(1.2 - far / 130, 0, 1))
+		local v = clamp(1.2 - far / 130, 0, 1)
+		Fx.sound(if ring then "boom" else "whoosh", if ring then 1.3 else 0.7, 0.7 * v)
+		M.feel(b, "hit", 0.8)
+		if ring then Fx.sound("stones", 1.3, 0.4 * v) else Fx.sound("thump", 0.55, 0.9 * v) end
+		if m.fire and os.clock() - m.fire < 0.3 then Fx.sound("flame", 0.9, 0.9 * v) end
 	end
 	if not foe then return end
 	local at = foe.pos + Vector3.new(0, 1.5, 0)

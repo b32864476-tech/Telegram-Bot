@@ -56,7 +56,7 @@ function L.clock(sec: number): string
 end
 
 function L.new(now: number): State
-	return { coins = 100, gems = 10, speed = 0, rebirths = 0, world = 1, zone = 1, total = 0, donated = 0, pets = {}, index = {}, up = {}, boosts = {}, gifts = {}, codes = {}, settings = { music = true, musicVol = 0.7, sfx = true, fast = false, others = true, auto = false, skip = false, speed = true }, passes = {}, daily = 0, spin = 0, spins = 0, unlocked = { ["11"] = true }, joined = now, last = now, playtime = 0, receipts = {}, given = {}, promise = {}, eggs = 0, tutorial = 0, streak = 0, stats = {}, quests = { day = 0, n = {}, got = {} }, goals = {}, book = 0 }
+	return { coins = 100, gems = 10, speed = 0, rebirths = 0, world = 1, zone = 1, total = 0, donated = 0, pets = {}, index = {}, up = {}, boosts = {}, gifts = {}, codes = {}, settings = { music = true, musicVol = 0.7, sfx = true, fast = false, others = true, auto = false, skip = false, speed = true, duel = true }, passes = {}, daily = 0, spin = 0, spins = 0, unlocked = { ["11"] = true }, joined = now, last = now, playtime = 0, receipts = {}, given = {}, promise = {}, eggs = 0, tutorial = 0, streak = 0, stats = {}, quests = { day = 0, n = {}, got = {} }, goals = {}, book = 0 }
 end
 -- fills fields that old saves do not have yet
 function L.repair(s: any, now: number): State
@@ -155,7 +155,6 @@ function L.boost(s: State, kind: string, w: number, z: number, now: number): num
 	end
 	if kind == "dmg" then m *= 1 + L.level(s, "power") * 0.10 end
 	if kind == "luck" then m *= (1 + L.level(s, "luck") * 0.06) * (if s.passes.Luck2 then 2 else 1) end
-	if kind == "walk" then m *= 1 + L.level(s, "speed") * 0.05 end
 	if kind == "magnet" then m *= 1 + L.level(s, "magnet") * 0.15 end
 	if kind == "coins" then m *= (1 + s.rebirths * Config.RebirthBonus) * (1 + s.book * Config.Book.coins) * (if s.passes.Coins2 then 2 else 1) end
 	if kind == "gems" and s.passes.GemsX2 or kind == "dmg" and s.passes.Damage2 then m *= 2 end

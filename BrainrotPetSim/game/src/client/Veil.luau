@@ -10,6 +10,7 @@ M.auto = false -- eggs are opened one after another: nobody comes back for the m
 local me = Players.LocalPlayer
 local own, others, team = 0, 0, 0 -- 0 seen, 1 gone
 local lastEgg, lastRun = -1e9, -1e9
+local faded: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local was: { [Instance]: any } = setmetatable({}, { __mode = "k" }) :: any -- what light, particles and names were before
 
 local function go(x: number, on: boolean, dt: number): number
@@ -52,6 +53,17 @@ local function pets(k: number)
 		end
 	end
 end
+-- a pet that walks through a tree or a rock is half transparent for that moment
+local function through(p: Player, k: number)
+	for _, x in Pets.team(p) do
+		local q = x.through or 0
+		if q <= 0 and not faded[x] then continue end
+		local a = math.max(k, 0.6 * ease(q))
+		for _, o in x.rig.parts do o.LocalTransparencyModifier = a end
+		for _, g in x.rig.gear or {} do g.part.LocalTransparencyModifier = a end
+		faded[x] = if q > 0 then true else nil
+	end
+end
 -- after the camera scripts of Roblox and BPS_Solid, which write the same property
 RunS:BindToRenderStep("BPS_Veil", Enum.RenderPriority.Camera.Value + 3, function(dt: number)
 	local now = os.clock()
@@ -65,5 +77,6 @@ RunS:BindToRenderStep("BPS_Veil", Enum.RenderPriority.Camera.Value + 3, function
 	if own > 0 or o1 > 0 then person(me, ease(own)) end
 	if others > 0 or o2 > 0 then for _, p in Players:GetPlayers() do if p ~= me then person(p, ease(others)) end end end
 	if team > 0 or o3 > 0 then pets(ease(team)) end
+	for _, p in Players:GetPlayers() do through(p, ease(team)) end
 end)
 return M

@@ -366,12 +366,13 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 	end
 	local dir = Assets:FindFirstChild(folder)
 	local base, mut = string.match(name, "^(.-)#(%a+)$") -- "Pet#Ruby": the same model in the colours of a mutation
-	local src = dir and dir:FindFirstChild(base or name)
+	local plain, hex = string.match(name, "^(.-)@(%x+)$") -- "CubeCoin@ffb42c": the model in one colour, because a part with a picture cannot be painted
+	local src = dir and dir:FindFirstChild(plain or base or name)
 	if not src then return nil end
 	busy[key] = {}
 	local head, layers = Pack.read((src :: StringValue).Value, function(s) return Http:JSONDecode(s) end)
 	if mut then layers = Mut.paint(mut, layers) end
-	local dye = if mut or string.sub(name, 1, 4) == "Gear" then function(c: Color3): Color3 return c end else lift(folder)
+	local dye = if hex then function(_: Color3): Color3 return Color3.fromHex(hex) end elseif mut or string.sub(name, 1, 4) == "Gear" then function(c: Color3): Color3 return c end else lift(folder)
 	-- body, spikes and outline of one limb become one mesh; every glow colour is its own Neon part
 	local groups: { any }, by: { [string]: any } = {}, {}
 	for _, L in layers do
@@ -496,6 +497,47 @@ function M.ball(color: Color3, studs: number): MeshPart?
 					end
 					quad(half[1], half[2], half[3], half[4], uv, list)
 				end
+			end
+		end
+	end)
+end
+-- a cube with one square stud on every side. The engine does not paint a part that has a picture, so every colour is a mesh of its own;
+-- there are only so many of them, later the nearest colour is taken
+local cubes: { Color3 } = {}
+function M.cube(color: Color3): MeshPart?
+	local function step(v: number): number return math.round(v * 24) / 24 end
+	local c = Color3.new(step(color.R), step(color.G), step(color.B))
+	if not table.find(cubes, c) then
+		if #cubes >= 72 then
+			local best, far = c, math.huge
+			for _, q in cubes do
+				local e = math.abs(q.R - c.R) + math.abs(q.G - c.G) + math.abs(q.B - c.B)
+				if e < far then best, far = q, e end
+			end
+			c = best
+		else table.insert(cubes, c) end
+	end
+	return round("Cube", c, function(quad)
+		local uv = { Vector2.new(0, 1), Vector2.new(1, 1), Vector2.new(1, 0), Vector2.new(0, 0) }
+		for _, q in { { Vector3.xAxis, Vector3.yAxis }, { -Vector3.xAxis, Vector3.yAxis }, { Vector3.zAxis, Vector3.yAxis }, { -Vector3.zAxis, Vector3.yAxis }, { Vector3.yAxis, Vector3.zAxis }, { -Vector3.yAxis, Vector3.zAxis } } do
+			local out, up = q[1] * 0.5, q[2] * 0.5
+			local right = q[2]:Cross(q[1]) * 0.5
+			quad(out - right - up, out + right - up, out + right + up, out - right + up, uv)
+		end
+	end)
+end
+-- a round bar along X like the cylinder of the engine, but with studs: tall = how many of them lie one behind the other. Length and thickness 1
+function M.rod(color: Color3, tall: number): MeshPart?
+	return round("Rod" .. tall, color, function(quad)
+		local n, around = 24, 8
+		local function at(i: number, r: number, x: number): Vector3 local a = i / n * 2 * math.pi return Vector3.new(x, math.cos(a) * r, math.sin(a) * r) end
+		for i = 0, n - 1 do
+			local u0, u1 = i / n * around, (i + 1) / n * around
+			quad(at(i, 0.5, -0.5), at(i + 1, 0.5, -0.5), at(i + 1, 0.5, 0.5), at(i, 0.5, 0.5), { Vector2.new(u0, tall), Vector2.new(u1, tall), Vector2.new(u1, 0), Vector2.new(u0, 0) })
+			for _, s in { -1, 1 } do
+				local a, b, c = Vector3.new(s / 2, 0, 0), at(i, 0.5, s / 2), at(i + 1, 0.5, s / 2)
+				local function uv(p: Vector3): Vector2 return Vector2.new(p.Z * 4 + 2, p.Y * 4 + 2) end
+				if s > 0 then quad(a, b, c, a, { uv(a), uv(b), uv(c), uv(a) }) else quad(a, c, b, a, { uv(a), uv(c), uv(b), uv(a) }) end
 			end
 		end
 	end)

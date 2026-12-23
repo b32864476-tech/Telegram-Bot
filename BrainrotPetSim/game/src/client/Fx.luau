@@ -47,6 +47,8 @@ local BASE: { [string]: { number } } = {
 	wind = { 9113287001, 1, 2.6, 2, 26.5 }, rumble = { 9112824733, 1.6, 0.8 },
 	-- bosses: a voice for everyone, falling rocks, stars around the head
 	roar1 = { 9113985604, 0.72, 2.4, 0, 3 }, roar2 = { 9113985604, 1.35, 2.2, 0, 3 }, howl = { 9120790529, 0.8, 0.9, 0.2, 2.6 }, roar3 = { 9113987603, 0.85, 1.3, 1, 3.6 }, roar4 = { 9113980507, 1.2, 1.5, 5.4, 8.2 },
+	-- the same voices short, for every single blow
+	grunt1 = { 9113985604, 0.86, 1.7, 0, 1.15 }, grunt2 = { 9113985604, 1.5, 1.5, 0, 1.15 }, grunt3 = { 9120790529, 1.05, 0.7, 0.2, 1.2 }, grunt4 = { 9113987603, 1.05, 1, 1, 2 }, grunt5 = { 9113980507, 1.4, 1.1, 5.4, 6.5 },
 	-- the meteor of the welcome film: take-off, burning air, space, the blow, the swing of the bat, ringing ears, the dark figure, one voice for every world
 	launch = { 9120704346, 1, 1.2, 0.1, 3 }, fireball = { 9114428742, 1, 1.2, 0.8, 3.9 }, firepass = { 9126232346, 1, 1.3, 7.2, 12.5 }, space = { 9112777364, 1, 3.2, 0, 41 }, quake = { 9120769456, 1, 1, 0.98, 6 },
 	bat = { 9113305631, 1, 1.3, 0.24, 1.1 }, bat2 = { 9113305619, 1, 0.9 }, charge = { 9125980816, 1, 5, 0.1, 1.7 }, ringing = { 9116916985, 1.7, 0.7, 0.95, 3.8 }, ghost = { 9120054451, 1, 3, 4.75, 7.4 }, rattle = { 9116420641, 1, 1.6, 1.2, 2.6 },
@@ -69,7 +71,7 @@ local function voice(name: string): Sound
 	return s
 end
 local FILM: { [string]: boolean } = {} -- loaded only for the one who sees the meteor
-for n in string.gmatch("launch fireball firepass space quake bat bat2 charge ringing ghost rattle sparkle deep arc doom bell", "%a+%d?") do FILM[n] = true end
+for n in string.gmatch("launch fireball space quake bat charge ringing ghost deep arc doom", "%a+%d?") do FILM[n] = true end
 function Fx.preload(film: boolean?)
 	local list = {}
 	for n in BASE do
@@ -79,10 +81,19 @@ function Fx.preload(film: boolean?)
 	if not film then Spark.warm() end
 	pcall(function() game:GetService("ContentProvider"):PreloadAsync(list) end)
 end
+-- a fight never turns into a rattle: the same blow is not heard again before this time is over
+local REST: { [string]: number } = { hit = 0.2, hit2 = 0.2, thump = 0.2, splash = 0.4, ice = 0.3, stones = 0.4, boom = 0.35, zap = 0.3 }
+local lastTime: { [string]: number }, lastLoud: { [string]: number } = {}, {}
 function Fx.sound(name: string, pitch: number?, volume: number?, at: BasePart?): Sound?
 	if not Fx.sfx then return nil end
 	local b = BASE[name]
 	if not b then return nil end
+	local rest = REST[name]
+	if rest then
+		local t, loud = os.clock(), volume or 1
+		if t - (lastTime[name] or 0) < rest and loud < 1.5 * (lastLoud[name] or 0) then return nil end
+		lastTime[name], lastLoud[name] = t, loud
+	end
 	local own = Config.Sounds[name]
 	local mine = own ~= nil and own ~= 0
 	local s: Sound? = nil
@@ -240,10 +251,12 @@ function Fx.burst(at: Vector3, color: Color3, n: number, speed: number, size: nu
 	Debris:AddItem(a, 1.6)
 end
 -- flat studs that fly out and fall: breaking things, confetti
-Fx.coin, Fx.gem, Fx.star = nil :: BasePart?, nil :: BasePart?, nil :: BasePart? -- models with studs, see Main
+Fx.looks = {} :: { BasePart } -- coin, darker coin, blue gem, pink gem: models with studs, see Main
+Fx.star = nil :: BasePart?
 -- a coin or a gem that flies out of something; size = its height
 function Fx.loot(gem: boolean, size: number, n: number): BasePart
-	local from = if gem then Fx.gem else Fx.coin
+	local look = if gem then n % 2 + 3 elseif n % 3 == 0 then 1 else 2
+	local from = Fx.looks[look]
 	local p = if from then from:Clone() else Instance.new("Part") :: any
 	if not from and not gem then p.Shape = Enum.PartType.Cylinder end
 	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
@@ -253,15 +266,23 @@ function Fx.loot(gem: boolean, size: number, n: number): BasePart
 	p.Parent = workspace.CurrentCamera
 	return p
 end
-Fx.cube = nil :: BasePart? -- a cube with a square stud on every side, comes from the models
+Fx.paint = nil :: ((Color3) -> BasePart?)? -- see Mesh.cube
+-- a cube with a square stud on every side in this colour
+function Fx.cube(color: Color3): BasePart
+	local p = (Fx.paint and Fx.paint(color)) or Instance.new("Part") :: BasePart
+	p.Material, p.Color = Enum.Material.SmoothPlastic, if p:IsA("MeshPart") then Color3.new(1, 1, 1) else color
+	return p
+end
 function Fx.chips(at: Vector3, color: Color3, n: number, speed: number, size: number, exact: any?) -- exact: nothing is mixed into the colour; a look of Soil = pieces of this very ground or water
 	if Fx.low then n = math.ceil(n / 2) end
 	for _ = 1, n do
 		local wet = type(exact) == "table" and exact.kind == "water"
-		local p = if Fx.cube and not wet then Fx.cube:Clone() else Instance.new("Part") :: BasePart
+		local neon = type(exact) == "table" and exact.neon
+		local col = if exact then color else color:Lerp(Color3.new(1, 1, 1), math.random(0, 2) * 0.11)
+		local p = if wet or neon then Instance.new("Part") :: BasePart else Fx.cube(col)
 		p.Anchored, p.CastShadow = false, false
 		p.Size = Vector3.one * size * (0.5 + math.random() * 0.8)
-		p.Color = if exact then color else color:Lerp(Color3.new(1, 1, 1), math.random() * 0.25)
+		if wet or neon then p.Color = col end
 		p.Material, p.CanCollide, p.CanQuery, p.CanTouch, p.Massless = Enum.Material.SmoothPlastic, false, false, false, true
 		if type(exact) == "table" then
 			if wet then (p :: any).Shape, p.Transparency = Enum.PartType.Ball, exact.clear end

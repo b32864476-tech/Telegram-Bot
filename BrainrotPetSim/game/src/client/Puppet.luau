@@ -123,9 +123,13 @@ function P.reach(id: string, mut: string?): (number, number)
 end
 -- fills the shared lists used by one BulkMoveTo call per frame
 function P.pose(self: any, cf: CFrame, state: any, parts: { BasePart }, frames: { CFrame }, grow: number?)
-	local pose, R = Anim.pose(self.kind, self.rows, state)
 	-- limbs follow the wanted pose with a small delay: no jerks when the action changes
 	local old, dt = self.pose0, state.t - (self.t0 or -1e9)
+	local beat, v = self.beat, state.speed or 0
+	if not beat then beat = { state.t % 100 * 2.4, state.t % 100 * 8, state.t % 100 * 2.4 }; self.beat = beat end
+	if dt > 0 and dt < 0.5 then beat[1] += dt * (2.4 + 4.5 * v); beat[2] += dt * (8 + 3 * v); beat[3] += dt * (2.4 + 5 * v) end
+	state.beat = beat
+	local pose, R = Anim.pose(self.kind, self.rows, state)
 	self.t0 = state.t
 	local k0 = if old and dt >= 0 and dt < 0.25 then 1 - math.exp(-dt * 17) else 1
 	for l, p in pose do
@@ -162,7 +166,7 @@ function P.pose(self: any, cf: CFrame, state: any, parts: { BasePart }, frames: 
 		get(r)
 	end
 	local squash = Vector3.new(sx, sy, sx) * k
-	local resize = math.abs(sy - (self.lastSy or 1)) > 0.004 or grow ~= self.lastGrow
+	local resize = math.abs(sy - (self.lastSy or 1)) > 0.0015 or grow ~= self.lastGrow
 	if resize then self.lastSy, self.lastGrow = sy, grow end
 	for i, part in self.parts do
 		if resize then part.Size = self.size[i] * Vector3.new(sx, sy, sx) * (grow or 1) end

@@ -80,6 +80,17 @@ function M.push(p: Vector3, r: number, height: number, goal: Vector3, side: numb
 	end
 	return out, nil, side
 end
+-- does a body with the radius r touch something solid here
+function M.inside(p: Vector3, r: number, height: number, skip: any?): boolean
+	for _, q in grid[key(p.X, p.Z)] or {} do
+		if q.hi < p.Y + 1.4 or q.lo > p.Y + height then continue end
+		local o = q.owner
+		if o and (not o.alive or o == skip) then continue end
+		local dx, dz = p.X - q.x, p.Z - q.z
+		if math.abs(dx * q.u.X + dz * q.u.Y) < q.hx + r and math.abs(-dx * q.u.Y + dz * q.u.X) < q.hz + r then return true end
+	end
+	return false
+end
 -- how many solid things stand between two points (for cameras)
 function M.between(a: Vector3, b: Vector3, skip: any?): number
 	local n, last = 0, nil :: Item?
