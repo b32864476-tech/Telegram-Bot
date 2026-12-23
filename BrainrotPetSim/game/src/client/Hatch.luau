@@ -44,7 +44,7 @@ function H.card(gui: Frame, g: { id: string, new: boolean, mut: string?, size: s
 	local wide = if many then 340 else 580
 	local boost = L.boostText({ uid = "", id = g.id, tier = 1, mut = g.mut, size = g.size })
 	local name = Kit.text(d.name, Kit.fit(d.name, if many then 30 else 44, wide), { Size = UDim2.new(1, 0, 0, 56), Position = UDim2.fromOffset(0, 26), ZIndex = 22, Parent = plate })
-	Kit.rare(name, d.rarity)
+	if d.rarity == "Secret" then Kit.shine(name, "SecretLight") else Kit.rare(name, d.rarity) end -- the plate is black already
 	Kit.text(boost, Kit.fit(boost, if many then 18 else 25, wide), { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 82), TextColor3 = Color3.fromRGB(170, 255, 236), ZIndex = 22, Parent = plate })
 	local band = Kit.block(col, { Name = "Rarity", Look = "plate", Size = UDim2.fromOffset(190, 40), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -26), Radius = 10, Stroke = 4, ZIndex = 22, Parent = plate })
 	Kit.text(d.rarity, 23, { Size = UDim2.fromScale(1, 1), ZIndex = 23, Parent = band })

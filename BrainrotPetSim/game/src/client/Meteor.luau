@@ -191,7 +191,6 @@ local function blaze(look: any, parent: Instance): ((CFrame, number, number) -> 
 	local bit = make({ Pic = look.bit, Color = ColorSequence.new(look.glow:Lerp(WHITE, 0.35), look.glow), LightEmission = 0.7, Brightness = 2, Size = seq(0, BIG * 0.24, 0.6, BIG * 0.17, 1, 0), Speed = R(BIG, BIG * 7), Lifetime = R(0.7, 1.7), SpreadAngle = Vector2.new(26, 26) })
 	local spark = make({ Pic = "streak", Orientation = Enum.ParticleOrientation.VelocityParallel, Color = ColorSequence.new(hot, look.fire), LightEmission = 1, Brightness = 2.5, Size = seq(0, BIG * 0.5, 1, 0), Squash = NumberSequence.new(-1), Speed = R(BIG * 5, BIG * 14), Lifetime = R(0.25, 0.6), Rotation = R(0), RotSpeed = R(0), SpreadAngle = Vector2.new(20, 20) })
 	local star = make({ Pic = "flare", Color = ColorSequence.new(hot), LightEmission = 1, Brightness = 2, LockedToPart = true, Size = seq(0, BIG * 4, 0.5, BIG * 5.4, 1, BIG * 4), Transparency = seq(0, 1, 0.3, 0.45, 0.7, 0.45, 1, 1), Speed = R(0), Lifetime = R(0.16), RotSpeed = R(0), ZOffset = -1 })
-	local bow = make({ Pic = "dot", Color = ColorSequence.new(hot, look.fire), LightEmission = 1, Brightness = 2.6, LockedToPart = true, Size = seq(0, BIG * 2.2, 1, BIG * 3.4), Transparency = seq(0, 0.75, 0.4, 0.6, 1, 1), Speed = R(BIG * 2, BIG * 5), Lifetime = R(0.12, 0.3), SpreadAngle = Vector2.new(30, 30) })
 	local lamp = Instance.new("PointLight")
 	lamp.Color, lamp.Range, lamp.Shadows, lamp.Brightness, lamp.Parent = hot, 60, false, 0, core
 	return function(cf, k, thick)
@@ -200,7 +199,7 @@ local function blaze(look: any, parent: Instance): ((CFrame, number, number) -> 
 		flame.Rate, smoke.Rate, bit.Rate, spark.Rate = many(120) * k, many(46) * thick, many(38) * (0.35 + 0.65 * k), many(80) * k
 		skin.Rate = many(70) * k
 		if thick > 2 and smoke.Lifetime.Max < 2 then smoke.Lifetime, smoke.Size = R(1.6, 3.2), seq(0, BIG * 0.9, 0.4, BIG * 3, 1, BIG * 5) end -- a long track over the whole sky
-		star.Rate, bow.Rate = 14, many(60) * math.max(k - 0.45, 0) / 0.55
+		star.Rate = 14
 		lamp.Brightness = 6 * flick * (0.3 + 0.7 * k)
 	end, function() for _, e in core:GetChildren() do if e:IsA("ParticleEmitter") then e.Enabled = false elseif e:IsA("PointLight") then e.Brightness = 0 end end end
 end
@@ -219,14 +218,6 @@ local function boom(at: Vector3, look: any, power: number)
 	make({ Pic = "flame", Color = ColorSequence.new(hot, look.fire), LightEmission = 0.9, Brightness = 2.2, Size = seq(0, 8 * power, 0.3, 24 * power, 1, 10 * power), Transparency = seq(0, 0.1, 0.5, 0.35, 1, 1), Speed = R(14 * power, 74 * power), Drag = 2.6, Lifetime = R(0.5, 1.2), SpreadAngle = Vector2.new(85, 85) }, 46)
 	make({ Pic = "smoke2", Color = ColorSequence.new(look.fire:Lerp(C(120, 112, 124), 0.55), C(104, 100, 114)), LightEmission = 0.15, LightInfluence = 0.6, Size = seq(0, 10 * power, 0.35, 28 * power, 1, 44 * power), Transparency = seq(0, 0.3, 0.5, 0.45, 1, 1), Speed = R(24 * power, 130 * power), Drag = 2.2, Lifetime = R(1.4, 2.8), SpreadAngle = Vector2.new(24, 24) }, 30)
 	make({ Pic = "ember", Color = ColorSequence.new(hot, look.glow), LightEmission = 1, Brightness = 2.5, Size = seq(0, 1.8 * power, 0.6, 1.1 * power, 1, 0), Speed = R(50 * power, 170 * power), Drag = 1.2, Acceleration = V(0, -60, 0), Lifetime = R(0.9, 2.2), SpreadAngle = Vector2.new(70, 70) }, 60)
-end
-local function curve(p: { Vector3 }, k: number): Vector3 -- through all points
-	local n = #p - 1
-	local x = math.clamp(k, 0, 1) * n
-	local i = math.min(math.floor(x), n - 1)
-	local t = x - i
-	local a, b, c, d = p[math.max(i, 1)], p[i + 1], p[i + 2], p[math.min(i + 3, n + 1)]
-	return (b * 2 + (c - a) * t + (a * 2 - b * 5 + c * 4 - d) * (t * t) + (b * 3 - a - c * 3 + d) * (t * t * t)) * 0.5
 end
 -- ---------- the film ----------
 local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
@@ -302,116 +293,163 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 	root.CFrame = face
 	Body.stay[char] = CFrame.lookAt(home - u * 13, home)
 	fog(0)
+	local day = { Lighting.ClockTime, Lighting.Brightness, Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.ColorShift_Top } :: { any }
 	Lighting.ClockTime, Lighting.Brightness, Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.ColorShift_Top = 14, 3, C(140, 146, 168), C(140, 146, 168), BLACK
-	local P, face0 = space.at, space.face
+	-- the planet hangs exactly over the real island, so the whole flight is one line without a cut: birth -> entry (into the air) -> grave
+	local HIGH, WIDE = 1200, 640
+	local birth0, entry0, BOW, AIR = V(1150, 598, 1100), V(6, 4, 331), 60, 0.985
+	local grave = hit + V(0, BIG * 0.42, 0)
+	local h = -(u * 0.91 + side * 0.41).Unit -- the way it flies over the ground: towards the player
+	local far = hit - h * WIDE + V(0, HIGH, 0)
+	local face0
+	do
+		local d = entry0 - birth0 - V(0, BOW * (2 * AIR - 1), 0)
+		local n = math.sqrt(d.X * d.X + d.Y * d.Y)
+		local x = h * (d.X / n) - Y:Cross(h) * (d.Y / n)
+		face0 = CFrame.fromMatrix(V(), x, Y:Cross(x), Y)
+		face0 += far - face0 * (birth0:Lerp(entry0, AIR) + V(0, BOW * AIR * (1 - AIR), 0))
+	end
+	local far_ = {}
+	Planet.place(space, face0)
+	-- from up there one sees the end of the sea: more of it all around, up to the haze
+	local seas = {}
+	local map = workspace:FindFirstChild("World")
+	for _, x in if map then map:GetChildren() else {} do if x.Name == "Sea" and x:IsA("BasePart") and x.Size.X > 2000 then table.insert(seas, x) end end
+	if seas[1] then
+		local lo, hi = V(1, 0, 1) * 1e9, V(-1, 0, -1) * 1e9
+		for _, x in seas do
+			local a, b = x.Position - x.Size / 2, x.Position + x.Size / 2
+			lo, hi = V(math.min(lo.X, a.X), a.Y, math.min(lo.Z, a.Z)), V(math.max(hi.X, b.X), b.Y, math.max(hi.Z, b.Z))
+		end
+		local m, w2, d2 = (lo + hi) / 2, hi.X - lo.X, hi.Z - lo.Z
+		for i = -1, 1 do
+			for j = -1, 1 do
+				if i ~= 0 or j ~= 0 then
+					for a = 0, math.ceil(w2 / 2048) - 1 do
+						for b = 0, math.ceil(d2 / 2048) - 1 do
+							local p = Instance.new("Part")
+							local n1, n2 = w2 / math.ceil(w2 / 2048), d2 / math.ceil(d2 / 2048)
+							p.Name, p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow, p.Color, p.Material = "FarSea", true, false, false, false, false, seas[1].Color, seas[1].Material
+							p.Size, p.CFrame = V(n1, 1, n2), CF(lo.X + i * w2 + (a + 0.5) * n1, m.Y - 0.3, lo.Z + j * d2 + (b + 0.5) * n2)
+							p.Parent = space.box
+							table.insert(far_, p)
+						end
+					end
+				end
+			end
+		end
+	end
+	local P = face0.Position
 	local function sp(x: number, y: number, z: number): Vector3 return P + face0:VectorToWorldSpace(V(x, y, z)) end
 	local up = face0.YVector
-	local stand = sp(-128, 84, 540)
+	local stand = sp(555, 179, 700)
+	-- the camera turns in the plane of the flight: the meteor crosses the picture level and nothing rolls over
+	local level = (sp(birth0.X, birth0.Y, birth0.Z) - stand):Cross(sp(entry0.X, entry0.Y, entry0.Z) - stand).Unit
+	if level.Y < 0 then level = -level end
 	-- out of the clouds of the planet, slower and slower, until the whole Earth hangs there
 	run("out", 2.3, function(t, k)
 		local s = 1 - (1 - k) ^ 4
 		local eye = sp(-30, 12, 352):Lerp(stand, s)
-		cam.CFrame = CFrame.lookAt(eye, P + (sp(20, 0, 300) - P) * (1 - s), up) * jog(0.5 * (1 - s)) * A(0, 0, 0.1 * (1 - s))
-		cam.FieldOfView = 92 - 34 * smooth(k * 1.2)
+		cam.CFrame = CFrame.lookAt(eye, P + (sp(20, 0, 300) - P) * (1 - s), level) * jog(0.5 * (1 - s)) * A(0, 0, 0.1 * (1 - s))
+		cam.FieldOfView = 92 - 44 * smooth(k * 1.2)
 		space:view(eye, 1)
 		flash.BackgroundTransparency = smooth(t / 0.55)
 		wind(0.9 * (1 - smooth(k * 1.8)), 1.8 - k); tear(0.5 * (1 - smooth(k * 1.6)), 1.2); rumble(0.6 * (1 - s), 1); deep(0.9 * s, 1)
 	end)
 
 	-- ---------- 2: far away something burns. The camera only looks at it
-	local pass = stand + face0.XVector * 34 - up * 9 - face0.ZVector * 30
-	local path = { sp(720, 380, 150), sp(440, 270, 260), sp(130, 150, 420), pass, sp(-52, 40, 410), sp(6, 4, 331) }
+	-- one long calm arc from the depth of space to the island; the camera stands at its side
+	local birth, entry = sp(birth0.X, birth0.Y, birth0.Z), sp(entry0.X, entry0.Y, entry0.Z)
+	local T1, T2, T3 = 4.1, 4.6, 4.9 -- seconds: the camera waits, flies along, it falls on the real map
+	local NEAR = 0.565 -- share of the way when the camera starts
+	local EVEN = (AIR - NEAR) / T2 -- one speed from there through the air; over the island it only grows, slowly
+	local function mix(a: number, b: number, va: number, vb: number, q_: number): number -- from a to b with these speeds at the ends
+		local q2, q3 = q_ * q_, q_ * q_ * q_
+		return (2 * q3 - 3 * q2 + 1) * a + (q3 - 2 * q2 + q_) * va + (3 * q2 - 2 * q3) * b + (q3 - q2) * vb
+	end
+	local fwd1 = ((entry - birth) - up * (BOW * (2 * AIR - 1)))
+	local turnAt = far + fwd1.Unit * 400
+	local function way(s: number): Vector3 -- where it is after s seconds; neither the speed nor the direction ever jumps
+		if s < T1 + T2 then
+			local x = if s < T1 then mix(0, NEAR, NEAR * 1.1, EVEN * T1, s / T1) else NEAR + EVEN * (s - T1)
+			return birth:Lerp(entry, x) + up * (BOW * x * (1 - x))
+		end
+		local x = mix(0, 1, EVEN * fwd1.Magnitude * T3 / 800, 1.3, math.min((s - T1 - T2) / T3, 1))
+		return far:Lerp(turnAt, x):Lerp(turnAt:Lerp(grave, x), x)
+	end
 	local spin = CFrame.identity
-	local last = path[1]
-	local out = CFrame.lookAt(last, path[2])
+	local last = birth
+	local out = CFrame.lookAt(birth, way(0.01))
 	local function meteor(p: Vector3, turn: number, k: number, smoke: number)
 		local d = p - last
 		if d.Magnitude > 0.01 then out = CFrame.lookAt(p, p + d) else out = out.Rotation + p end
-		last = p
+		last, M.look = p, p
 		spin = A(turn * 0.9, turn, 0)
 		put(q.rock, out.Rotation * spin + p)
 		fire(out, k, smoke)
 	end
 	local from = cam.CFrame
 	Fx.sound(look.cry, look.pitch * 0.7, 0.5)
-	local passed = false
-	local reach = 3 / 5 -- where on the path the camera is passed
-	run("wait", 4.1, function(t, k)
-		local p = curve(path, reach * (0.12 * k + 0.88 * k ^ 1.7))
-		meteor(p, t * 1.4, 0.7 + 0.2 * k, 0.5)
-		local see = CFrame.lookAt(stand, p + (P - p) * 0.1 * (1 - k), up)
-		cam.CFrame = from:Lerp(see, smooth(t / 1.7)) * jog(0.9 * smooth((k - 0.7) / 0.3))
-		cam.FieldOfView = 58 - 20 * smooth((t - 0.9) / 1.3) + 34 * smooth((k - 0.66) / 0.34)
-		space:view(stand, 1)
-		burn(0.05 + 0.9 * k ^ 3, 0.7 + 0.4 * k); tear(0.7 * k ^ 4, 0.6 + 0.5 * k); deep(0.9 - 0.4 * k, 1); rumble(0.5 * k ^ 4, 0.9)
-		if t > 2.45 and not passed then passed = true; Fx.sound("firepass", 1.05, 1.2) end
-	end)
-
-	-- ---------- 3: it has flown past, the camera goes along at its side, the Earth grows
-	local eye1 = stand
-	local fov1 = cam.FieldOfView
-	run("beside", 2.9, function(t, k)
-		local p = curve(path, reach + (0.955 - reach) * (0.45 * k + 0.55 * k * k))
-		meteor(p, 5.7 + t * 1.8, 0.7 + 0.3 * k, 0.4 + 0.5 * k)
+	local watch = foot - u * 104 - side * 50 + V(0, 190, 0) -- high: the blow is seen from above
+	M.way, M.span = way, { T1, T2, T3 } -- for the tests
+	local eye1, step, cried = stand, 0, false
+	local function once(n: number): boolean if step < n then step = n return true end return false end
+	-- stages 2-5 are one single movement with one clock: a new stage never stops the camera for a frame
+	run("wait", T1 + T2 + T3, function(s)
+		local p = way(s)
+		meteor(p, s * 1.6, 0.7 + 0.3 * smooth((s - T1) / T2), if s < T1 then 0.5 else 0.5 + 0.5 * smooth((s - T1) / T2) + 2.2 * smooth((s - T1 - T2) / 0.8))
+		if s < T1 then
+			local k = s / T1
+			cam.CFrame = from:Lerp(CFrame.lookAt(stand, p, level), smooth(s / 1.9)) * jog(0.12)
+			cam.FieldOfView = 48 - 6 * smooth(s / 2) + 20 * smooth((s - 1.9) / 2.2)
+			space:view(stand, 1)
+			burn(0.05 + 0.9 * k ^ 3, 0.7 + 0.4 * k); tear(0.7 * k ^ 4, 0.6 + 0.5 * k); deep(0.9 - 0.4 * k, 1); rumble(0.5 * k ^ 4, 0.9)
+			if s > 2.45 and once(1) then Fx.sound("firepass", 1.05, 1.2) end
+			return
+		end
+		-- the camera catches up with it, stays at its side and lets go only over the island
+		local t = s - T1
 		local fwd = out.LookVector
-		local right = fwd:Cross(up).Unit
-		local want = p - right * (30 - 7 * k) - fwd * (17 - 13 * k) + up * (9 - 4 * k)
-		local s = smooth(t / 1.25)
-		eye1 = stand:Lerp(want, s)
-		cam.CFrame = CFrame.lookAt(eye1, p + fwd * (13 * s), up) * jog(0.25 + 0.7 * (1 - s) + 0.5 * k * k) * A(0, 0, -0.12 * s * (1 - k))
-		cam.FieldOfView = fov1 + (62 - fov1) * smooth(t / 1.1)
-		space:view(eye1, 1)
-		burn(0.75 + 0.25 * k, 0.9 + 0.2 * k); tear(0.45 + 0.4 * k, 0.8 + 0.3 * k); deep(0.5 * (1 - k), 1); rumble(0.3 + 0.5 * k, 0.9 + 0.2 * k)
-	end)
-
-	-- ---------- 4: into the air. The stars go out, the sky of the world comes through
-	Fx.sound("sonic", 0.75, 1.5); Fx.sound("thunder", 1.2, 0.9)
-	Vfx.ring(last, look.fire:Lerp(WHITE, 0.6), 70)
-	Fx.shake(1.2)
-	local again = false
-	local p0, d0 = last, out.LookVector
-	run("air", 1.7, function(t, k)
-		local p = p0 + d0 * (13 * k) -- slowed down for the eye: the fire is the action now
-		meteor(p, 11 + t * 2.4, 1, 1)
-		local right = d0:Cross(up).Unit
-		local eye = p - right * (23 - 5 * k) - d0 * (4 + 9 * k) + up * (5 + 5 * k)
-		cam.CFrame = CFrame.lookAt(eye, p + d0 * 5, up) * jog(0.9 + 1.4 * k)
-		cam.FieldOfView = 62 + 16 * k
-		space:view(eye, 1 - smooth((k - 0.1) / 0.75))
-		fog(0.12 * k)
-		burn(1.3, 1.1 + 0.3 * k); tear(1.2, 1 + 0.6 * k); wind(0.9 * k, 1.2 + 0.5 * k); rumble(1.1, 1.1)
-		if t > 0.85 and not again then again = true; Fx.sound("sonic", 1, 1); Vfx.ring(p, WHITE, 60); Fx.shake(1) end
-		flash.BackgroundColor3 = look.fire:Lerp(WHITE, 0.55 + 0.45 * k)
-		flash.BackgroundTransparency = 1 - smooth((k - 0.8) / 0.2)
-	end)
-
-	-- ---------- 5: over the real map
-	space.box.Parent = nil
-	Fx.mood(w, 0.05)
-	task.wait(0.1)
-	local far = hit + u * 470 + side * 210 + V(0, 760, 0) -- it comes out of the sky in front of the player
-	local grave = hit + V(0, BIG * 0.42, 0)
-	local watch = foot - u * 62 - side * 30 + V(0, 96, 0)
-	local dir = (grave - far).Unit
-	local right = dir:Cross(Y).Unit
-	last = far - dir
-	Fx.sound("pass", 1, 1.3)
-	local cried = false
-	run("fall", 3.1, function(t, k)
-		local s = 0.75 * k + 0.25 * k * k
-		local p = far:Lerp(grave, s) + V(0, 60 * s * (1 - s), 0)
-		meteor(p, 15 + t * 2.6, 1, 3.2)
-		local d = out.LookVector
-		local along = p - right * 30 - d * 6 + V(0, 11, 0)
-		-- for a while at its side, then the camera stays behind over the island and only looks
-		local rest = smooth((t - 0.75) / 1.35)
-		local eye = along:Lerp(watch, rest)
-		cam.CFrame = CFrame.lookAt(eye, (p + d * (10 * (1 - rest))):Lerp(hit, 0.42 * rest + 0.3 * smooth((k - 0.93) / 0.07))) * jog(1.1 - 0.6 * rest + 0.7 * smooth((k - 0.7) / 0.3))
-		cam.FieldOfView = 78 - 8 * rest - 8 * smooth((k - 0.62) / 0.3)
-		fog(0.14 + 0.5 * smooth(k * 1.2))
-		flash.BackgroundTransparency = smooth(t / 0.4)
-		burn(1.2 - 0.4 * rest + 0.6 * k ^ 3, 1.2 - 0.1 * rest); tear(1.1 - 0.6 * rest + 0.6 * k ^ 4, 1.5 - 0.5 * k); wind(0.8, 1.6 - 0.6 * rest); rumble(0.6 + 0.8 * k ^ 3, 1)
-		if t > 1.85 and not cried then cried = true; Fx.sound("firepass", 1.35, 1.3) end
+		local right = fwd:Cross(Y).Unit
+		local g, q_ = smooth(t / 2.6), math.min(t / T2, 1)
+		eye1 = stand:Lerp(p - right * (30 - 8 * smooth(q_)) - fwd * 9 + V(0, 8, 0), g)
+		local see, tilt = p + fwd * (8 * g), level:Lerp(Y, g)
+		if t < T2 then
+			cam.CFrame = CFrame.lookAt(eye1, see, tilt) * jog(0.12 + 0.12 * q_)
+			cam.FieldOfView = 62 + 10 * smooth((q_ - 0.4) / 0.6)
+			-- into the air: the stars go out, the ball dissolves in the haze, under it is the real island
+			local k = math.clamp((t - 2.7) / (T2 - 2.7), 0, 1)
+			M.stage = if k > 0 then "air" else "beside"
+			if k > 0 and once(2) then Fx.sound("sonic", 0.75, 1.5); Fx.sound("thunder", 1.2, 0.9) end
+			local gone = smooth(k / 0.85)
+			space:view(eye1, 1 - gone)
+			Planet.solid(space, 1 - smooth((k - 0.2) / 0.8))
+			Lighting.ClockTime, Lighting.Brightness = 14 + (day[1] - 14) * gone, 3 + (day[2] - 3) * gone
+			Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.ColorShift_Top = C(140, 146, 168):Lerp(day[3], gone), C(140, 146, 168):Lerp(day[4], gone), BLACK:Lerp(day[5], gone)
+			fog(1.7 * gone)
+			burn(0.75 + 0.55 * q_, 0.9 + 0.4 * q_); tear(0.45 + 0.75 * q_, 0.8 + 0.6 * q_); deep(0.5 * (1 - q_), 1); rumble(0.3 + 0.8 * q_, 0.9 + 0.2 * q_); wind(0.9 * k, 1.2 + 0.4 * k)
+			return
+		end
+		t -= T2
+		if once(3) then
+			M.stage = "fall"
+			for _, p in far_ do p.Parent = folder end -- the sea stays until the camera is low
+			space.box.Parent = nil
+			Fx.sound("sonic", 1, 1); Fx.sound("pass", 1, 1.3)
+		end
+		local k = t / T3
+		-- for a while still at its side, then the camera stays behind over the island and only looks
+		local rest = smooth((t - 1.5) / 3.2)
+		local eye = eye1:Lerp(watch, rest) + V(0, 1300 * rest * (1 - rest), 0) -- in a bow, always over the meteor
+		local d1, d2 = (see - eye).Unit, (hit - eye).Unit
+		local wide = math.acos(math.clamp(d1:Dot(d2), -1, 1))
+		-- it looks a little under the meteor, so the island is in the picture and not only the empty sky
+		local low = if wide > 0.01 then math.min(0.6, math.rad(cam.FieldOfView) * 0.27 / wide) * smooth((t - 0.6) / 1.4) else 0
+		cam.CFrame = CFrame.lookAt(eye, eye + d1:Lerp(d2, low)) * jog(0.24 + 0.8 * smooth((k - 0.85) / 0.15))
+		cam.FieldOfView = 72 - 28 * smooth((k - 0.5) / 0.5)
+		fog(1.7 - 0.9 * smooth(t / 2))
+		burn(1.3 - 0.4 * rest + 0.6 * k ^ 3, 1.3 - 0.2 * rest); tear(1.2 - 0.6 * rest + 0.6 * k ^ 4, 1.4 - 0.4 * k); wind(0.9, 1.6 - 0.6 * rest); rumble(0.8 + 0.6 * k ^ 3, 1.1 - 0.1 * k)
+		if t > T3 - 1.25 and not cried then cried = true; Fx.sound("firepass", 1.35, 1.3) end
 	end)
 
 	-- ---------- 6: the blow
@@ -550,16 +588,21 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 	local mark = Instance.new("Highlight")
 	mark.FillColor, mark.FillTransparency, mark.OutlineColor, mark.OutlineTransparency, mark.DepthMode = BLACK, 0, C(172, 176, 188), 0, Enum.HighlightDepthMode.AlwaysOnTop
 	mark.Adornee, mark.Parent = q.model, q.model
-	local function pet(cf: CFrame, t: number, grow: number, joy: number?, speed: number?)
+	local back = CFrame.lookAt(V(), -u) -- it looks at the player
+	local facing = 0.7 * (if (A(0, 0.1, 0) * -u):Dot(side) > 0 then 1 else -1) -- to the camera, which stands at the side
+	-- like on a pedestal: it hangs in the air, turns evenly and does not walk. t: seconds since it came out; at 6.4 its face is in the picture
+	local TURN = 1.9
+	local function float(t: number): CFrame return CF(0, 0.35 * sin(t * 2.2), 0) * back * A(0, (t - 6.4) * TURN + facing, 0) end
+	local function pet(cf: CFrame, t: number, grow: number)
 		local parts, frames = {}, {}
-		rig:pose(cf, { t = t, speed = speed or 0, phase = t * 9, seed = 1, joy = joy }, parts, frames, grow)
+		rig:pose(cf, { t = t, speed = 0, phase = 0, seed = 1 }, parts, frames, grow)
 		workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 	local tall = rig.tall or rig.height or 5
-	local back = CFrame.lookAt(V(), -u) -- it looks at the player
-	local goal = foot + u * 9.5 + V(0, 1.2, 0)
+	local HOVER = 2.4 -- it never stands on the ground
+	local goal = foot + u * 9.5 + V(0, HOVER, 0)
 	local spot = Soil.height(foot + u * 9.5, foot.Y, 7)
-	if spot then goal = V(goal.X, math.max(spot, foot.Y) + 1.2, goal.Z) end
+	if spot then goal = V(goal.X, math.max(spot, foot.Y) + HOVER, goal.Z) end
 	local h1 = home - u * 11 + side * 5 + V(0, 4.2, 0)
 	task.wait(0.35)
 
@@ -573,8 +616,8 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 		Fx.deaf(1 - smooth((t - 0.6) / 2.6))
 		ring(1 - smooth(t / 3), 1)
 		local come = smooth((t - 1.35) / 2.6)
-		local p = (hit + V(0, 3, 0)):Lerp(goal, come) + V(0, 4.5 * sin(pi * come) + 0.35 * sin(t * 3), 0) + side * (2.2 * sin(come * pi * 2) * (1 - come))
-		pet(CF(p) * back * A(0.15 * sin(t * 2.3), (1 - come) * 3.4, 0.1 * sin(t * 1.9)), t, 0.35 + 0.65 * smooth((t - 1) / 1.6), nil, 1 - come)
+		local p = (hit + V(0, 3, 0)):Lerp(goal, come) + V(0, 4.5 * sin(pi * come), 0) + side * (2.2 * sin(come * pi * 2) * (1 - come))
+		pet(CF(p) * float(t), t, 0.35 + 0.65 * smooth((t - 1) / 1.6))
 		local eye = h1 + side * (1.5 * k) + u * (2.4 * smooth(k)) + V(0, 0.4 * sin(t * 1.4), 0)
 		cam.CFrame = CFrame.lookAt(eye, (hit + V(0, 3, 0)):Lerp(p + V(0, tall * 0.35, 0), 0.35 + 0.5 * come)) * A(0, 0, 0.06 * sin(t * 1.7) * (1 - see)) * jog(0.12)
 		cam.FieldOfView = 60 - 6 * smooth(k)
@@ -597,7 +640,7 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 	run("tremble", 1.75, function(t, k)
 		local g = k * k
 		local n = os.clock() * 34
-		pet(CF(goal + V(math.noise(n, 1), math.noise(n, 5) * 0.6, math.noise(n, 9)) * (0.25 + 1.5 * g) + V(0, 0.8 * k, 0)) * back * A(math.noise(n, 13) * 0.5 * g, math.noise(n, 17) * 0.8 * g, math.noise(n, 21) * 0.5 * g), 4.3 + t, 1 + 0.1 * g + 0.05 * k * sin(t * 50))
+		pet(CF(goal + V(math.noise(n, 1), math.noise(n, 5) * 0.6, math.noise(n, 9)) * (0.25 + 1.5 * g)) * float(4.3 + t) * A(math.noise(n, 13) * 0.5 * g, math.noise(n, 17) * 0.8 * g, math.noise(n, 21) * 0.5 * g), 4.3 + t, 1 + 0.1 * g + 0.05 * k * sin(t * 50))
 		mark.OutlineColor = C(172, 176, 188):Lerp(WHITE, g)
 		local s = smooth(k)
 		cam.CFrame = CFrame.lookAt(c1.Position:Lerp(h2, s), (c1.Position + c1.LookVector * (core - c1.Position).Magnitude):Lerp(core, s)) * jog(0.1 + 0.7 * g)
@@ -619,18 +662,14 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 	Fx.burst(core, look.deep, 30, 30, 1.8, look.bit)
 	Fx.burst(core, C(255, 236, 120), 24, 26, 1.5, "star")
 	Vfx.ring(core, look.glow, 44)
-	Vfx.treasure(CF(goal - V(0, 1, 0)), look.glow, 0.8, 1.2)
+	Vfx.treasure(CF(goal - V(0, HOVER, 0)), look.glow, 0.8, 1.2)
 	local card = Hatch.card(gui, gift, 1, 1)
 	local dof = keep(Instance.new("DepthOfFieldEffect")) :: DepthOfFieldEffect
 	dof.FarIntensity, dof.NearIntensity, dof.FocusDistance, dof.InFocusRadius, dof.Parent = 0, 0, (h2 - core).Magnitude, 7, Lighting
 	glints.Rate, fumes.Rate = 0, many(10)
-	local turn = 0 -- the pet turns after the camera, so its face is seen
 	run("secret", 3.15, function(t, k)
-		local d1, d2 = -u, cam.CFrame.Position - core
-		turn = 0.85 * math.atan2(d1.Z * d2.X - d1.X * d2.Z, d1.X * d2.X + d1.Z * d2.Z) * smooth(t / 0.8)
-		local j = math.clamp(t / 0.6, 0, 1)
 		local pop = 1 + 0.35 * exp(-t * 5) * cos(t * 17)
-		pet(CF(goal + V(0, 0.8 * (1 - smooth(t / 0.5)) - 1.2 * smooth(t / 0.5) + 1.6 * 4 * j * (1 - j), 0)) * back * A(0, turn + (1 - smooth(t / 0.7)) * 6.28, 0), 6 + t, pop, if t > 0.8 and t < 1.8 then t - 0.8 elseif t > 2 and t < 3 then t - 2 else nil)
+		pet(CF(goal) * float(6.05 + t), 6.05 + t, pop)
 		-- the camera goes round the pet: the crater leaves the picture and is out of focus, there the halves sink into the ground
 		local a = 0.72 * smooth(t / 2.6) * (if (A(0, 0.1, 0) * -u):Dot(side) > 0 then 1 else -1)
 		local eye = core + A(0, a, 0) * (h2 - core) * (1 + 0.3 / wide2 * smooth(t / 1.2)) + V(0, 0.5 * k, 0)
@@ -653,7 +692,7 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 	Fx.sound("whoosh", 1.5, 0.8)
 	if M.show then M.show() end
 	local c2, v2 = cam.CFrame, cam.FieldOfView
-	local w1 = goal - V(0, 1.2, 0)
+	local w1 = goal
 	local ZOOM, DOWN = 12.5, math.rad(15) -- exactly where the camera of Roblox takes over
 	local landed = false
 	run("end", 1.9, function(t, k)
@@ -671,7 +710,7 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 			local ray = cam:ViewportPointToRay(b.X, b.Y)
 			local e = f * f * (3 - 2 * f)
 			local p = w1:Lerp(ray.Origin + ray.Direction * 7, e) + V(0, 3.2 * sin(pi * f), 0)
-			pet(CF(p) * back * A(0, turn + 9 * e, 0), 9 + t, math.max(1 - e, 0.04))
+			pet(CF(p) * float(9.2 + t) * A(0, 7 * e, 0), 9.2 + t, math.max(1 - e, 0.04))
 		elseif not landed then
 			landed = true
 			for _, x in rig.parts do x.CFrame = FAR end
@@ -682,6 +721,7 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 	end)
 	M.stage = "over"
 end
+M.way, M.span, M.look = nil :: any, nil :: any, nil :: any -- for the tests
 M.landed = nil :: (() -> ())? -- the pet is in the bag
 -- from: where the camera of the menu is, drift: how fast it moves. false: something went wrong, the camera is free already
 function M.play(from: CFrame, drift: Vector3): boolean
