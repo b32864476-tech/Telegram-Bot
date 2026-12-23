@@ -7,7 +7,7 @@
 **Название:** Brainrot Pet Simulator
 
 **Заставки (1920x1080):** `thumbnail_1_main.png`, `thumbnail_2_duels.png`, `thumbnail_3_worlds.png`
-**Иконка (512x512):** `icon.png`
+**Квадратная обложка 1:1, она же иконка (1024x1024):** `icon.png`
 
 **Описание:**
 ```
