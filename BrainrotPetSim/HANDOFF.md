@@ -196,3 +196,8 @@ Python 3.13 и `pip install bpy numpy scipy scikit-image pillow` (bpy 5.3.1 тр
 ## Treadmill: place and music (23.12)
 - The runner stands exactly on one spot (`spot` in `Treadmill.step`; measured: 0 studs in 240 frames).
 - The music was silent there because `Fx.near` fades it out within 12 studs of a zone border and the treadmills stand at one. While `Treadmill.running()` it is 1.
+
+## Дорожки: стады на деталях (23.12)
+- Сделано: `Treadmill.luau` `skin` (стады на гранях блоков), `Mesh.ball` и `Mesh.hoop` (круглые модели со стадами). Планета 2-го мира заменена блочной ракетой. Проверено на фото во всех 5 мирах, консоль чистая.
+- Бег, музыка, исчезновение петов и спрыгивание проверены во всех 5 мирах до замены деталей. Не проверено: другие игроки на экране, телефон, дорожки во вторых зонах.
+- ОСТАЛОСЬ (просьба владельца, не начато): при спавне уникального босса мира отправлять игрокам этого мира оформленное сообщение в чат, где он появился и в каком мире.

@@ -67,7 +67,39 @@ function M.build(world: number, cf: CFrame, folder: Instance): any
 			end)
 		end
 	end
+	-- studs on every side of a block, always whole ones: their size bends a little to the size of the side
+	local N6 = Enum.NormalId
+	local function skin(p: any): any
+		if not stud then return p end
+		local z = p.Size
+		for f, q in { [N6.Top] = { z.X, z.Z }, [N6.Front] = { z.X, z.Y }, [N6.Back] = { z.X, z.Y }, [N6.Left] = { z.Z, z.Y }, [N6.Right] = { z.Z, z.Y } } do
+			if math.min(q[1], q[2]) < 0.45 then continue end -- too thin, one would only see noise
+			pcall(function()
+				local t = Instance.new("Texture") :: any
+				t.Face, t.StudsPerTileU, t.StudsPerTileV = f, q[1] / math.max(math.round(q[1]), 1), q[2] / math.max(math.round(q[2]), 1)
+				t.ColorMapContent, t.Color3 = stud, Color3.new(math.min(p.Color.R * 1.3, 1.25), math.min(p.Color.G * 1.3, 1.25), math.min(p.Color.B * 1.3, 1.25))
+				t.Parent = p
+			end)
+		end
+		return p
+	end
 	local ball, cyl = Enum.PartType.Ball, Enum.PartType.Cylinder
+	-- a round model with square studs, or nil if the device cannot build meshes
+	local function put(p: any, size: Vector3?, at: CFrame): any
+		if not p then return nil end
+		if size then p.Size = size end
+		p.CFrame, p.Parent = cf * at, folder
+		table.insert(parts, p)
+		return p
+	end
+	-- a round post along X, like a cylinder of Roblox
+	local function post(long: number, thick: number, at: CFrame, color: Color3)
+		local p = put(Mesh.hoop(color, 0.05, thick / 2, long, math.max(math.round(thick * math.pi), 3), 1), nil, at * A(0, 0, math.pi / 2))
+		if not p then box(V(long, thick, thick), at, color, { shape = cyl, soft = true }) end
+	end
+	local function cloud(size: number, at: CFrame, color: Color3)
+		if not put(Mesh.ball(color, 3), V(1, 1, 1) * size, at) then box(V(1, 1, 1) * size, at, color, { shape = ball, soft = true }) end
+	end
 	local soft = { soft = true }
 	local shade = look.main:Lerp(Color3.new(), 0.28)
 	-- the deck with the running belt between two rollers
@@ -89,20 +121,20 @@ function M.build(world: number, cf: CFrame, folder: Instance): any
 		box(V(0.34, 0.24, 15), CF(3.62 * s, 2, 0.4), look.glow:Lerp(look.belt, 0.35), -- calm, it must not burn the eyes
 			 { neon = true, soft = true })
 		-- feet
-		for _, z in { -7.4, 7.4 } do box(V(2.3, 0.9, 2.3), CF(4.6 * s, 0.45, z), look.trim) end
+		for _, z in { -7.4, 7.4 } do skin(box(V(2.3, 0.9, 2.3), CF(4.6 * s, 0.45, z), look.trim)) end
 	end
 	-- the front: hood, posts, handles and the console
 	local hood = box(V(10.6, 2.9, 3), CF(0, 1.45, -9.2), look.main)
 	studs(hood, 1.5, { Enum.NormalId.Top, Enum.NormalId.Front })
 	for _, s in { -1, 1 } do
 		if world == 5 then
-			box(V(5.2, 1.3, 1.3), CF(4.5 * s, 4.9, -8.7) * A(0, 0, math.pi / 2), look.main, { shape = cyl })
-			for _, y in { 3.2, 6.9 } do box(V(0.7, 1.9, 1.9), CF(4.5 * s, y, -8.7) * A(0, 0, math.pi / 2), look.trim, { shape = cyl, soft = true }) end
+			post(5.2, 1.3, CF(4.5 * s, 4.9, -8.7) * A(0, 0, math.pi / 2), look.main)
+			for _, y in { 3.2, 6.9 } do post(0.7, 1.9, CF(4.5 * s, y, -8.7) * A(0, 0, math.pi / 2), look.trim) end
 		else
-			box(V(1.1, 5.4, 1.1), CF(4.5 * s, 5, -8.7), look.trim)
+			skin(box(V(1.1, 5.4, 1.1), CF(4.5 * s, 5, -8.7), look.trim))
 		end
-		box(V(0.75, 0.75, 6.4), CF(4.6 * s, 6.1, -5.6), look.trim, soft)
-		box(V(1, 1, 1.9), CF(4.6 * s, 6.1, -3.1), look.belt, soft)
+		skin(box(V(0.75, 0.75, 6.4), CF(4.6 * s, 6.1, -5.6), look.trim, soft))
+		skin(box(V(1, 1, 1.9), CF(4.6 * s, 6.1, -3.1), look.belt, soft))
 	end
 	local head = CF(0, 9.3, -8.7) * A(math.rad(-12), 0, 0)
 	local console = box(V(11.4, 4.6, 1.3), head, look.main, soft)
@@ -123,54 +155,63 @@ function M.build(world: number, cf: CFrame, folder: Instance): any
 			for k = 1, high do studs(box(V(2.1, 1.2, 2.1), CF(i * 2.2, 10.7 + k * 1.2, -9.1), ink[(i + k * 2 + 7) % 5 + 1], soft), 1.05, { Enum.NormalId.Top, Enum.NormalId.Back, Enum.NormalId.Front }) end
 		end
 		for _, s in { -1, 1 } do for k = 0, 1 do studs(box(V(1.9 - k * 0.5, 1.1, 1.9 - k * 0.5), CF(4.6 * s, 2.65 + k * 1.1, 7.9), ink[(k * 2 + s + 2) % 5 + 1], soft), 0.95) end end
-	elseif world == 2 then -- a planet with a ring, antennas and little engines
-		box(V(3.6, 3.6, 3.6), CF(0, 14, -9), C(255, 150, 70), { shape = ball, soft = true })
-		for i = 0, 17 do
-			local a = i / 18 * 2 * math.pi
-			table.insert(spin, { p = box(V(1.15, 0.22, 0.8), CF(0, 14, -9), C(150, 226, 250), soft), at = CF(0, 14, -9) * A(0.38, 0, 0.22), a = a, r = 3.1 })
+	elseif world == 2 then -- a little rocket of blocks ready to start, antennas and engines
+		local hull, tip, fin = C(226, 218, 250), C(236, 60, 140), C(40, 158, 170)
+		local base = CF(0, 0, -9)
+		skin(box(V(1.5, 0.6, 1.5), base * CF(0, 11.9, 0), look.belt, soft))
+		skin(box(V(2.5, 3.2, 2.5), base * CF(0, 13.7, 0), hull, soft))
+		skin(box(V(2.7, 0.6, 2.7), base * CF(0, 15.1, 0), tip, soft))
+		skin(box(V(2, 0.9, 2), base * CF(0, 15.85, 0), hull, soft))
+		skin(box(V(1.4, 0.8, 1.4), base * CF(0, 16.7, 0), tip, soft))
+		skin(box(V(0.7, 0.7, 0.7), base * CF(0, 17.4, 0), tip, soft))
+		for i = 0, 3 do -- four fins in two steps
+			local side = base * A(0, i * math.pi / 2 + math.pi / 4, 0)
+			skin(box(V(0.6, 1.7, 1.1), side * CF(0, 13, -2.1), fin, soft))
+			skin(box(V(0.6, 1.1, 0.9), side * CF(0, 12.3, -3), fin, soft))
 		end
+		box(V(1.3, 1.3, 0.3), base * CF(0, 14, 1.2), look.trim, soft) -- the window looks at the runner
+		box(V(0.9, 0.9, 0.3), base * CF(0, 14, 1.28), look.glow:Lerp(look.belt, 0.2), { neon = true, soft = true })
 		for _, s in { -1, 1 } do
 			box(V(0.28, 3.4, 0.28), CF(4.6 * s, 13, -8.8), look.trim, soft)
 			box(V(0.95, 0.95, 0.95), CF(4.6 * s, 14.9, -8.8), look.glow, { shape = ball, neon = true, soft = true })
-			box(V(3.4, 1.9, 1.9), CF(5.9 * s, 1.5, 5.6) * A(0, math.pi / 2, 0), look.trim, { shape = cyl, soft = true })
+			post(3.4, 1.9, CF(5.9 * s, 1.5, 5.6) * A(0, math.pi / 2, 0), look.trim)
 			box(V(0.3, 1.4, 1.4), CF(5.9 * s, 1.5, 7.4) * A(0, math.pi / 2, 0), look.glow, { shape = cyl, neon = true, soft = true })
 		end
 	elseif world == 3 then -- snow on everything, icicles and ice crystals
 		local snow, ice = C(250, 253, 255), C(150, 222, 250)
-		box(V(11.9, 0.8, 1.9), head * CF(0, 2.5, 0), snow, soft)
-		box(V(11, 0.6, 3.3), CF(0, 3.1, -9.2), snow, soft)
+		skin(box(V(11.9, 0.8, 1.9), head * CF(0, 2.5, 0), snow, soft))
+		skin(box(V(11, 0.6, 3.3), CF(0, 3.1, -9.2), snow, soft))
 		for i, x in { -4.9, -3.4, -2.1, 2.3, 3.5, 5 } do
 			local h = 1 + (i * 7 % 4) * 0.35
 			for _, s in { -1, 1 } do box(V(0.4, h, 0.35), head * CF(x + 0.175 * s, -2.3 - h / 2, 0.2) * A(math.pi, if s > 0 then math.pi / 2 else -math.pi / 2, 0), ice, { class = "WedgePart", soft = true }) end
 		end
 		for _, s in { -1, 1 } do
 			for k, q in { { 0, 3.4, 0 }, { 0.8, 2.3, 0.3 }, { -0.7, 1.9, -0.32 } } do
-				box(V(1, q[2], 1), CF(5.6 * s + q[1] * s, 0.8 + q[2] / 2, 8 + k * 0.35) * A(0, 0.7, q[3] * -s), ice, soft)
-				box(V(0.72, 0.72, 0.72), CF(5.6 * s + q[1] * s, 0.8 + q[2] / 2, 8 + k * 0.35) * A(0, 0.7, q[3] * -s) * CF(0, q[2] / 2, 0) * A(0.78, 0, 0.62), ice, soft)
+				skin(box(V(1, q[2], 1), CF(5.6 * s + q[1] * s, 0.8 + q[2] / 2, 8 + k * 0.35) * A(0, 0.7, q[3] * -s), ice, soft))
+				skin(box(V(0.72, 0.72, 0.72), CF(5.6 * s + q[1] * s, 0.8 + q[2] / 2, 8 + k * 0.35) * A(0, 0.7, q[3] * -s) * CF(0, q[2] / 2, 0) * A(0.78, 0, 0.62), ice, soft))
 			end
 		end
 	elseif world == 4 then -- horns and little fires
 		for _, s in { -1, 1 } do
 			for k, q in { { 5.2, 12, 2.2, 2, 0.5 }, { 6.3, 13.6, 1.9, 1.5, 0.15 }, { 6.7, 15.2, 1.8, 0.95, -0.25 }, { 6.4, 16.5, 1.3, 0.5, -0.5 } } do
-				box(V(q[4], q[3], q[4]), CF(q[1] * s, q[2], -8.9) * A(0, 0, -q[5] * s), if k > 2 then C(255, 214, 160) else C(236, 176, 120), soft)
+				skin(box(V(q[4], q[3], q[4]), CF(q[1] * s, q[2], -8.9) * A(0, 0, -q[5] * s), if k > 2 then C(255, 214, 160) else C(236, 176, 120), soft))
 			end
-			local bowl = box(V(2.6, 1.2, 2.6), CF(4.7 * s, 2.7, 7.6), look.trim, soft)
+			local bowl = skin(box(V(2.6, 1.2, 2.6), CF(4.7 * s, 2.7, 7.6), look.trim, soft))
 			box(V(2, 0.3, 2), CF(4.7 * s, 3.3, 7.6), look.glow, { neon = true, soft = true })
 			local at = Instance.new("Attachment")
 			at.Position, at.Parent = V(0, 0.7, 0), bowl
 			Fx.emitter(at, { Pic = "flame", Color = ColorSequence.new(C(255, 176, 60), C(240, 70, 20)), LightEmission = 0.5, Rate = 7, Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.3), NumberSequenceKeypoint.new(1, 0.2) }), Speed = NumberRange.new(2.5, 4), Lifetime = NumberRange.new(0.5, 0.9), EmissionDirection = Enum.NormalId.Top })
 		end
-		for i = -2, 2 do box(V(0.9, 1.4 + (i % 2) * 0.6, 0.9), CF(i * 1.7, 12.1, -9) * A(0, 0.78, 0), look.trim, soft) end
+		for i = -2, 2 do skin(box(V(0.9, 1.4 + (i % 2) * 0.6, 0.9), CF(i * 1.7, 12.1, -9) * A(0, 0.78, 0), look.trim, soft)) end
 	else -- wings, a golden ring and clouds
 		for _, s in { -1, 1 } do
 			for k = 0, 4 do
-				box(V(4.8 - k * 0.55, 1.05, 0.5), CF((7.4 - k * 0.15) * s, 11.9 - k * 1.05, -9 - k * 0.12) * A(0, 0, (0.62 - k * 0.17) * s), if k % 2 == 0 then C(255, 253, 246) else C(238, 230, 216), soft)
+				skin(box(V(4.8 - k * 0.55, 1.05, 0.5), CF((7.4 - k * 0.15) * s, 11.9 - k * 1.05, -9 - k * 0.12) * A(0, 0, (0.62 - k * 0.17) * s), if k % 2 == 0 then C(255, 253, 246) else C(238, 230, 216), soft))
 			end
-			for _, q in { { 5.6, 1.1, 8, 2.8 }, { 6.6, 0.9, 6.4, 2.2 }, { 5.9, 0.8, 9.3, 1.9 } } do box(V(1, 1, 1) * q[4], CF(q[1] * s, q[2], q[3]), C(255, 252, 250), { shape = ball, soft = true }) end
+			for _, q in { { 5.6, 1.1, 8, 2.8 }, { 6.6, 0.9, 6.4, 2.2 }, { 5.9, 0.8, 9.3, 1.9 } } do cloud(q[4], CF(q[1] * s, q[2], q[3]), C(240, 236, 232)) end
 		end
-		for i = 0, 15 do
-			table.insert(spin, { p = box(V(1.15, 0.45, 0.45), CF(0, 14, -8.9), look.trim, soft), at = CF(0, 14, -8.9) * A(0.3, 0, 0), a = i / 16 * 2 * math.pi, r = 2.6 })
-		end
+		local halo = put(Mesh.hoop(look.trim, 2.3, 2.9, 0.45, 28, 1), nil, CF(0, 14, -8.9))
+		if halo then table.insert(spin, { p = halo, at = CF(0, 14, -8.9) * A(0.3, 0, 0), a = 0, r = 0 }) end
 	end
 	local function turn(t: number)
 		for _, q in spin do q.p.CFrame = cf * q.at * A(0, q.a + t, 0) * CF(0, 0, q.r) end

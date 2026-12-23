@@ -450,6 +450,74 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 	for _, th in w do task.spawn(th, model) end
 	return model
 end
+-- ---------- round things with square studs: a ball and a flat ring. The parts of Roblox cannot carry the picture on a round side
+local rounds: { [string]: any } = {}
+local function round(key: string, color: Color3, fill: ((Vector3, Vector3, Vector3, Vector3, { Vector2 }, { Vector3 }?) -> ()) -> ()): MeshPart?
+	local id = key .. color:ToHex()
+	local old = rounds[id]
+	if old and old.Parent then return old:Clone() end
+	if M.broken then return nil end
+	local s: any = { v = {}, n = {}, uv = {}, c = { color }, fv = {}, fn = {}, fu = {}, fc = {} }
+	-- one square: its corners in a circle, the picture on them, the directions of the light (nil: flat)
+	fill(function(a, b, c, e, uv, normals)
+		local flat = (b - a):Cross(c - a).Unit
+		local k = #s.v
+		for i, p in { a, b, c, e } do s.v[k + i], s.n[k + i], s.uv[k + i] = p, if normals then normals[i] else flat, uv[i] end
+		for _, t in { { 1, 2, 3 }, { 1, 3, 4 } } do
+			local f = { k + t[1], k + t[2], k + t[3] }
+			table.insert(s.fv, f); table.insert(s.fn, f); table.insert(s.fu, f); table.insert(s.fc, { 1, 1, 1 })
+		end
+	end)
+	local ok, part = pcall(build, s, Enum.CollisionFidelity.Box, function(c: Color3): Color3 return c end, true)
+	if not ok then warn("[mesh] " .. key .. ": " .. tostring(part)) return nil end
+	local img = studImage()
+	if img then pcall(function() part.TextureContent = img end) end
+	part.Color, part.Material, part.Name = Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, key
+	dress(part, false)
+	local copy = part:Clone() -- keeps the model in use
+	copy.CFrame, copy.CastShadow, copy.Parent = CFrame.new(0, -700, 8), false, shelf()
+	rounds[id] = copy
+	return part
+end
+-- a cube blown up to a ball, so the studs stay square everywhere. Diameter 1 before it is sized
+function M.ball(color: Color3, studs: number): MeshPart?
+	local n = studs * 3
+	return round("Ball" .. studs, color, function(quad)
+		for _, q in { { Vector3.xAxis, Vector3.yAxis }, { -Vector3.xAxis, Vector3.yAxis }, { Vector3.zAxis, Vector3.yAxis }, { -Vector3.zAxis, Vector3.yAxis }, { Vector3.yAxis, Vector3.zAxis }, { -Vector3.yAxis, Vector3.zAxis } } do
+			local out, up = q[1], q[2]
+			local right = up:Cross(out)
+			local function at(i: number, j: number): Vector3 return (out + right * math.tan((i / n - 0.5) * math.pi / 2) + up * math.tan((j / n - 0.5) * math.pi / 2)).Unit end
+			for i = 0, n - 1 do
+				for j = 0, n - 1 do
+					local list, uv, half = {}, {}, {}
+					for k, o in { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } } do
+						list[k], uv[k] = at(i + o[1], j + o[2]), Vector2.new((i + o[1]) / 3, 1 - (j + o[2]) / 3)
+						half[k] = list[k] * 0.5
+					end
+					quad(half[1], half[2], half[3], half[4], uv, list)
+				end
+			end
+		end
+	end)
+end
+-- a flat ring around Y; around: how many studs go round, rows: how many lie side by side
+function M.hoop(color: Color3, inner: number, outer: number, high: number, around: number, rows: number): MeshPart?
+	local n = math.max(around * 2, 40)
+	return round(string.format("Hoop%g_%g_%g_%d", inner, outer, high, around), color, function(quad)
+		local h = high / 2
+		local function at(i: number, r: number, y: number): Vector3 local a = i / n * 2 * math.pi return Vector3.new(math.cos(a) * r, y, math.sin(a) * r) end
+		for i = 0, n - 1 do
+			local u0, u1, tall = i / n * around, (i + 1) / n * around, high * around / (math.pi * 2 * outer)
+			tall = if tall < 0.5 then 0 else math.max(math.round(tall), 1) -- a thin edge has no studs
+			local top = { Vector2.new(u0, 0), Vector2.new(u0, rows), Vector2.new(u1, rows), Vector2.new(u1, 0) }
+			quad(at(i, outer, h), at(i, inner, h), at(i + 1, inner, h), at(i + 1, outer, h), top)
+			quad(at(i, inner, -h), at(i, outer, -h), at(i + 1, outer, -h), at(i + 1, inner, -h), top)
+			local edge = { Vector2.new(u0, tall), Vector2.new(u0, 0), Vector2.new(u1, 0), Vector2.new(u1, tall) }
+			quad(at(i, outer, -h), at(i, outer, h), at(i + 1, outer, h), at(i + 1, outer, -h), edge)
+			quad(at(i, inner, h), at(i, inner, -h), at(i + 1, inner, -h), at(i + 1, inner, h), edge)
+		end
+	end)
+end
 -- a black shell around a model, for its pictures in the windows (never on the map): all faces pushed outwards and turned inside out
 type Rim = { part: BasePart, offset: Vector3 }
 local rims: { [string]: Rim | false } = {}
