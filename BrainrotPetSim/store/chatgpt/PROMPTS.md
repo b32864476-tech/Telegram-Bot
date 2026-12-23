@@ -19,7 +19,7 @@ Do not draw anything yet. Just answer "ready".
 
 ## 1. Иконка (квадрат)
 ```
-Create a square 1:1 game icon. Extreme close-up: the red dragon from image 1 with its mouth wide open roars right behind a tiny shocked blocky player who runs toward the camera and holds a giant glowing lava egg (the dark egg with red cracks from image 5) above his head. The egg and the dragon's face fill most of the frame. Bright sky, light rays, a few flying gold coins. It must be readable at a very small size. Keep the important parts away from the corners. No text.
+Create a square 1:1 game icon. Extreme close-up: the red dragon from image 1 with its mouth wide open roars right behind a tiny shocked blocky player who runs toward the camera and holds a giant glowing lava egg (the dark egg with red cracks from image 5) above his head. The egg and the dragon's face fill most of the frame. Bright sky, light rays, a few flying gold coins. It must be readable at a very small size. Keep the important parts away from the corners. At the top put the logo from image 4, big and readable, spelled exactly: BRAINROT PET SIMULATOR. No other text.
 ```
 
 ## 2. Главная обложка (широкая)
