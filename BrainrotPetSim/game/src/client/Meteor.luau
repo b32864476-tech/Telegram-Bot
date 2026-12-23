@@ -126,6 +126,7 @@ local running, hush = 0, 0
 -- the floor under the sea goes too: from so far the engine draws it through the water as a patch
 local sand: { BasePart } = {}
 local function borders(on: boolean)
+	World.bare = not on
 	if on then
 		for _, p in sand do p.Parent = World.folder end
 		table.clear(sand)
@@ -237,7 +238,7 @@ local function boom(at: Vector3, look: any, power: number)
 	make({ Pic = "ember", Color = ColorSequence.new(hot, look.glow), LightEmission = 1, Brightness = 2.5, Size = seq(0, 1.8 * power, 0.6, 1.1 * power, 1, 0), Speed = R(50 * power, 170 * power), Drag = 1.2, Acceleration = V(0, -60, 0), Lifetime = R(0.9, 2.2), SpreadAngle = Vector2.new(70, 70) }, 60)
 end
 -- ---------- the film ----------
-local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
+local function film(root: BasePart, mine: number)
 	local q = set :: any
 	local cam = workspace.CurrentCamera
 	local gift, w, space, rig = q.gift, q.w, q.space :: Planet.Space, q.pet
@@ -287,28 +288,12 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 	if Block.between(home, home + side * 9) > Block.between(home, home - side * 9) then side = -side end
 	local face = CFrame.lookAt(home, home + u)
 	local fire, cold = blaze(look, folder)
-	local lines, noLines = Vfx.speed()
-	table.insert(loops, function() noLines() end)
 
-	-- ---------- 1: from the player straight up into space
-	local e0, t0 = eye0.Position, cam.FieldOfView
-	local top = V(e0.X, math.max(foot.Y + 1000, e0.Y + 300), e0.Z)
+	-- ---------- 1: at once in the clouds of the planet. The first frame has the colour of the sky that was there before
 	borders(false)
-	Fx.sound("launch", 1, 1); Fx.sound("rise", 0.8, 0.7)
-	run("up", 1.7, function(t, k)
-		local go = k ^ 3.1
-		local eye = e0:Lerp(top, go) + drift * (1 - exp(-t * 3)) / 3 * (1 - go) - V(0, 1.6 * sin(math.min(t / 0.5, 1) * pi), 0) -- it crouches before the jump
-		cam.CFrame = eye0.Rotation:Lerp(CFrame.lookAt(eye, home).Rotation, smooth(t / 0.55)) + eye
-		cam.CFrame *= jog(0.5 * go + 0.12)
-		cam.FieldOfView = t0 + (92 - t0) * smooth(k * 1.15)
-		frame(smooth(t / 0.8))
-		fog(1 - 0.85 * smooth(k * 1.3))
-		lines(CF(eye), smooth((k - 0.45) / 0.4) * 0.8)
-		wind(0.2 + 0.9 * go, 0.8 + k); rumble(0.25 + 0.4 * k, 0.8 + 0.3 * k); tear(smooth((k - 0.4) / 0.5) * 0.7, 0.9 + 0.5 * k)
-		flash.BackgroundTransparency = 1 - smooth((k - 0.86) / 0.14)
-	end)
-	noLines()
-	-- under the white cloud everything is exchanged
+	local sky0 = C(100, 188, 253)
+	flash.BackgroundColor3, flash.BackgroundTransparency = sky0, 0
+	Fx.sound("rise", 0.8, 0.7)
 	root.CFrame = face
 	Body.stay[char] = CFrame.lookAt(home - u * 13, home)
 	fog(0)
@@ -372,7 +357,9 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 		cam.CFrame = CFrame.lookAt(eye, P + (sp(20, 0, 300) - P) * (1 - s), level) * jog(0.5 * (1 - s)) * A(0, 0, 0.1 * (1 - s))
 		cam.FieldOfView = 92 - 44 * smooth(k * 1.2)
 		space:view(eye, 1)
-		flash.BackgroundTransparency = smooth(t / 0.55)
+		flash.BackgroundColor3 = sky0:Lerp(WHITE, smooth(t / 0.3))
+		flash.BackgroundTransparency = smooth((t - 0.12) / 0.6)
+		frame(smooth(t / 0.8))
 		wind(0.9 * (1 - smooth(k * 1.8)), 1.8 - k); tear(0.5 * (1 - smooth(k * 1.6)), 1.2); rumble(0.6 * (1 - s), 1); deep(0.9 * s, 1)
 	end)
 
@@ -769,8 +756,8 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 end
 M.way, M.span, M.look = nil :: any, nil :: any, nil :: any -- for the tests
 M.landed = nil :: (() -> ())? -- the pet is in the bag
--- from: where the camera of the menu is, drift: how fast it moves. false: something went wrong, the camera is free already
-function M.play(from: CFrame, drift: Vector3): boolean
+-- false: something went wrong, the camera is free already
+function M.play(): boolean
 	if not set or M.busy then return false end
 	local me = Players.LocalPlayer
 	local t = os.clock()
@@ -788,7 +775,7 @@ function M.play(from: CFrame, drift: Vector3): boolean
 	-- whatever happens, nobody stays in the film for ever
 	local over = false
 	local dead = me.CharacterRemoving:Connect(function() if not over then running += 1 end end)
-	local ok, err = pcall(film, root, from, drift, mine)
+	local ok, err = pcall(film, root, mine)
 	over = true
 	dead:Disconnect()
 	if not ok then

@@ -134,7 +134,7 @@ if process.env.PART == "back" then
 		if mode == "leave" and seen.air then return true end
 		return find("CLAIM") ~= nil or seen.over ~= nil or mode == "short" and E.now - t0 > 6
 	end)
-	say(mode, "film", seen.up, "stage", Me.stage, "over", seen.over, "card", find("CLAIM") ~= nil)
+	say(mode, "film", seen.out, "stage", Me.stage, "over", seen.over, "card", find("CLAIM") ~= nil)
 	if mode == "leave" then
 		E.errors = {}
 		E.quit(me); E.go(5)
@@ -145,7 +145,7 @@ if process.env.PART == "back" then
 	end
 	expect(quiet, "music plays in the film")
 	if mode == "secret" then
-		for _, k in { "up", "out", "wait", "beside", "air", "fall", "blow", "swing", "glow", "figure", "tremble", "secret", "end", "over" } do expect(seen[k], "no stage " .. k) end
+		for _, k in { "out", "wait", "beside", "air", "fall", "blow", "swing", "glow", "figure", "tremble", "secret", "end", "over" } do expect(seen[k], "no stage " .. k) end
 		expect(not find("CLAIM"), "a card after the film")
 		do -- the meteor: one smooth line, after the camera has started it never brakes; no jump of speed or direction
 			local T, last, v0 = Me.span, nil, nil

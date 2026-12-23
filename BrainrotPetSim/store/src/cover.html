@@ -1,0 +1,64 @@
+<!doctype html><meta charset=utf8><style>
+@font-face{font-family:M;src:url(../../gen/fonts/Montserrat-ExtraBold.woff2)}
+*{margin:0;box-sizing:border-box}body{position:relative;font-family:M}canvas,svg{position:absolute;left:0;top:0}
+</style><body>
+<!-- the pictures of the page in the style the owner has chosen: one big hero, a blue sky, white rays from the edges, no name on it. Made of the real models of the game: cover.html?k=icon|thumb -->
+<script type="importmap">{"imports":{"three":"../../gen/view/node_modules/three/build/three.module.js"}}</script>
+<script src="cover_models.js"></script>
+<script type="module">
+import * as T from 'three'
+const q=new URLSearchParams(location.search),K=q.get('k')||'icon',W=K=='icon'?1024:1920,H=K=='icon'?1024:1080,B=document.body
+Object.assign(B.style,{width:W+'px',height:H+'px',overflow:'clip'});const add=h=>{B.insertAdjacentHTML('beforeend',h);return B.lastElementChild}
+function tile(n,f){const c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d'),d=g.createImageData(n,n);for(let y=0;y<n;y++)for(let x=0;x<n;x++){const v=f(x,y),k=(y*n+x)*4;d.data[k]=d.data[k+1]=d.data[k+2]=v;d.data[k+3]=255}g.putImageData(d,0,0);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=16;return t}
+const stud=(x,y)=>{const d=Math.max(Math.abs(x-248),Math.abs(y-248)),s=Math.max(Math.abs(x-266),Math.abs(y-266));return d<=138?250:d<=150?250+5*Math.min((d-138)/3,1):s<=150?172+50*Math.min(1,Math.max(0,(s-138)/12))**2:230}
+const tex=tile(512,stud),field=tile(1024,(x,y)=>stud(x*4%512,y*4%512)*((x<512)==(y<512)?1.02:.9))
+// a light edge around every shape, as in a drawn picture
+const rim=(m,k)=>{m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`float fr=pow(1.-abs(dot(normalize(vViewPosition),normalize(normal))),2.6);outgoingLight+=diffuseColor.rgb*fr*${k};\n#include <opaque_fragment>`)};return m}
+const std=o=>new T.MeshPhongMaterial({vertexColors:true,shininess:20,specular:'#161616',...o})
+const M={Body:rim(std({map:tex}),'1.2'),Plain:rim(std({}),'1.'),Neon:new T.MeshBasicMaterial({vertexColors:true}),Glass:std({transparent:true,opacity:.45})};M.Smooth=M.Plain
+function decode(b64){const s=atob(b64),b=Uint8Array.from(s,c=>c.charCodeAt(0)),v=new DataView(b.buffer),h=v.getUint32(0,true),J=JSON.parse(new TextDecoder().decode(b.subarray(4,4+h)));let o=4+h;const out=[]
+for(const x of J.l||J){const V=[],K=[],I=[];for(let i=0;i<x.v;i++,o+=6)V.push([0,1,2].map(k=>v.getUint16(o+k*2,true)/65535*x.sz[k]+x.lo[k]));for(let i=0;i<x.c;i++,o+=3)K.push([0,1,2].map(k=>(b[o+k]/255)**2.2));for(let i=0;i<x.t*3;i++,o+=2)I.push(v.getUint16(o,true));out.push({n:x.n,V,K,I,c:b.subarray(o,o+x.t)});o+=x.t}return{J,out}}
+// the colours of the picture are a little stronger than in the game
+const cc=new T.Color(),vivid=k=>{cc.setRGB(...k);const h={};cc.getHSL(h,T.SRGBColorSpace);if(h.s>.12&&h.l>LOW&&h.l<.6&&!(h.h>.1&&h.h<.18))cc.setHSL(h.h,Math.min(1,h.s*BOOST[0]),Math.min(.93,h.l*BOOST[1]+BOOST[2]*(1-h.l)),T.SRGBColorSpace);return[cc.r,cc.g,cc.b]};let BOOST=[1.25,1.08,.02],LOW=.03
+function geo(x,st){const n=x.I.length,p=[],N=[],C=[],U=[];for(let t=0;t<n;t+=3){const [a,b,d]=[0,1,2].map(j=>new T.Vector3(...x.V[x.I[t+j]])),f=b.clone().sub(a).cross(d.clone().sub(a)).normalize(),A=[Math.abs(f.x),Math.abs(f.y),Math.abs(f.z)],m=A[0]>=A[1]&&A[0]>=A[2]?0:A[1]>=A[2]?1:2,[u,w]=[[2,1],[0,2],[0,1]][m]
+for(const v of[a,b,d]){p.push(v.x,v.y,v.z);N.push(f.x,f.y,f.z);C.push(...vivid(x.K[x.c[t/3]]));const e=v.toArray();U.push(e[u]/st,e[w]/st)}}
+const G=new T.BufferGeometry();for(const[k,l,z]of[['position',p,3],['normal',N,3],['color',C,3],['uv',U,2]])G.setAttribute(k,new T.Float32BufferAttribute(l,z));return G}
+// pose: limb -> [rx,ry,rz] in degrees
+function model(name,pose={},st=.4){const d=decode(MODELS[name]),g=new T.Group(),by={},mx={};for(const r of d.J.r||[])by[r[0]]=r
+const mat=l=>{if(mx[l])return mx[l];const r=by[l];if(!r)return new T.Matrix4();const[,pa,x,y,z]=r,a=(pose[l]||[0,0,0]).map(v=>v*Math.PI/180);return mx[l]=(pa?mat(pa):new T.Matrix4()).clone().multiply(new T.Matrix4().makeTranslation(x,y,z)).multiply(new T.Matrix4().makeRotationFromEuler(new T.Euler(...a,'YXZ'))).multiply(new T.Matrix4().makeTranslation(-x,-y,-z))}
+for(const x of d.out){const[lay,limb]=x.n.split('@');if(lay=='Outline'||lay=='Line')continue;const m=new T.Mesh(geo(x,st),M[lay]||M.Plain);m.castShadow=lay!='Neon';m.receiveShadow=true;if(limb)m.applyMatrix4(mat(limb));g.add(m)}return g}
+function stage(w,h,fov,eye,at,sun=[6,12,-9]){const R=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R.setPixelRatio(2);R.setSize(w,h);R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap
+const S=new T.Scene(),C=new T.PerspectiveCamera(fov,w/h,.05,900);C.position.set(...eye);C.lookAt(...at);S.add(new T.HemisphereLight('#f2f6ff','#b8b0b8',2.6));const L=new T.DirectionalLight('#fff4de',2.9);L.position.set(at[0]+sun[0]*2,at[1]+sun[1]*2,at[2]+sun[2]*2);L.target.position.set(...at);L.castShadow=true;L.shadow.mapSize.set(4096,4096);L.shadow.bias=-.0004;L.shadow.normalBias=.03;Object.assign(L.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:.1,far:90});S.add(L,L.target)
+return{R,S,C,put(o,x=0,y=0,z=0,r=0,s=1){o.position.set(x,y,z);o.rotation.y=r*Math.PI/180;o.scale.setScalar(s);S.add(o);return o},draw(style=''){R.render(S,C);const c=R.domElement;c.style.cssText+=style;B.append(c);return c}}}
+function floor(st,col,size=400,step=6){const G=new T.PlaneGeometry(size,size);G.rotateX(-Math.PI/2);const u=G.attributes.uv;for(let i=0;i<u.count;i++)u.setXY(i,u.getX(i)*size/step,u.getY(i)*size/step);const m=new T.Mesh(G,new T.MeshLambertMaterial({map:field,color:col}));m.receiveShadow=true;st.S.add(m)}
+function box(st,w,h,d,x,y,z,col,step=6){const G=new T.BoxGeometry(w,h,d),u=G.attributes.uv,S=[[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]];for(let i=0;i<24;i++){const[a,b]=S[i>>2];u.setXY(i,u.getX(i)*a/step,u.getY(i)*b/step)}const m=new T.Mesh(G,new T.MeshLambertMaterial({map:field,color:col}));m.position.set(x,y+h/2,z);m.castShadow=m.receiveShadow=true;st.S.add(m);return m}
+// the player: six blocks, as in the game
+function hero(o={}){const g=new T.Group(),b=(w,h,d,x,y,z,c,r=0,map)=>{const p=new T.Group();p.position.set(x,y+h/2,z);p.rotation.x=r;const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshPhongMaterial({color:c,map}));m.position.y=-h/2;m.castShadow=m.receiveShadow=true;p.add(m);g.add(p);return m}
+b(.96,2,1,-.5,1,0,'#274b9c');b(.96,2,1,.5,1,0,'#274b9c');b(2,2,1,0,3,0,'#ff8a1e');b(.96,2,.98,-1.5,3,0,'#ffcf5c',o.wave||0);b(.96,2,.98,1.5,3,0,'#ffcf5c',o.arm||0)
+const hd=new T.Mesh(new T.CylinderGeometry(.62,.62,1.16,40),new T.MeshPhongMaterial({color:'#ffcf5c'}));hd.position.y=4.62;hd.castShadow=true;g.add(hd)
+const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#1a1020';x.beginPath();x.ellipse(92,100,13,22,0,0,7);x.ellipse(164,100,13,22,0,0,7);x.fill();x.lineWidth=12;x.lineCap='round';x.strokeStyle='#1a1020';x.beginPath();x.arc(128,130,52,.35,Math.PI-.35);x.stroke();const f=new T.CanvasTexture(c);f.colorSpace=T.SRGBColorSpace
+const fm=new T.Mesh(new T.CylinderGeometry(.63,.63,1.16,40,1,true,Math.PI-.95,1.9),new T.MeshBasicMaterial({map:f,transparent:true}));fm.position.y=4.62;g.add(fm)
+const cap=new T.Mesh(new T.SphereGeometry(.7,32,16,0,7,0,Math.PI/2),new T.MeshPhongMaterial({color:'#e02432'}));cap.position.y=5;cap.scale.y=.75;cap.castShadow=true;g.add(cap);const br=new T.Mesh(new T.CylinderGeometry(.55,.55,.1,32),new T.MeshPhongMaterial({color:'#e02432'}));br.position.set(0,5.03,-.55);br.castShadow=true;g.add(br);return g}
+const rnd=(s=>()=>(s=s*16807%2147483647)/2147483647)(q.get('s')|0||77)
+// white rays that come in from the edges
+function rays(cx,cy,n,from,to,op=.9){let p='';const far=Math.hypot(W,H);for(let i=0;i<n;i++){const a=(i+rnd()*.8)/n*Math.PI*2,r=(from+(to-from)*rnd())*Math.min(W,H),w=(.0035+.008*rnd());const c=Math.cos,s=Math.sin;p+=`M${cx+r*c(a)} ${cy+r*s(a)}L${cx+far*c(a+w)} ${cy+far*s(a+w)}L${cx+far*c(a-w)} ${cy+far*s(a-w)}Z`}return `<svg width=${W} height=${H}><path d="${p}" fill="#fff" opacity="${op}" /></svg>`}
+const sticker=(w,c='#fff')=>`filter:${[0,45,90,135,180,225,270,315].map(a=>`drop-shadow(${w*Math.cos(a*Math.PI/180)}px ${w*Math.sin(a*Math.PI/180)}px 0 ${c})`).slice(0,8).join(' ')}`
+function label(s,x,y,size,rot,o=.2){const id='r'+Math.round(x+y),n=['#ff3b30','#ff9500','#ffe600','#3ddc3d','#18b8ff','#3557ff','#a03cff'];return `<svg width=${W} height=${H} style="filter:drop-shadow(0 ${size*.03}px ${size*.03}px #0006)"><defs><linearGradient id=${id}>${n.map((c,i)=>`<stop offset="${i/6}" stop-color="${c}"/>`).join('')}</linearGradient></defs><g transform="translate(${x} ${y}) rotate(${rot})" font-size=${size} text-anchor=middle stroke-linejoin=round><text stroke="#000" stroke-width=${size*o}>${s}</text><text fill="url(#${id})">${s}</text><text fill="none" stroke="#fff" stroke-opacity=".0">${s}</text></g></svg>`}
+const F='saturate(1.15) contrast(1.04)',GRASS='#38b830'
+if(K=='icon'){B.style.background='linear-gradient(#0d2fe6,#1a78ff 42%,#8fdcff 68%)'
+const g=stage(W,H,+q.get('fov')||44,[-.9,2.15,-6.6],[.1,2.95,0],[-6,11,-10]);floor(g,GRASS);g.S.fog=new T.Fog('#8fdcff',30,150)
+for(const[x,z,s]of[[-30,40,1.1],[-17,46,.9],[-44,52,1.4],[22,40,1.2],[36,50,1.4],[6,56,.9]])g.put(model('Pine',{},2),x,0,z,x*40,s*.62)
+BOOST=[1.3,1.3,.02];g.put(model('DragoPentolago',{H:[2,8,-6],J:[-32,0,0],FL:[62,0,0],FL2:[-56,0,0],BR:[-20,0,0],BL:[20,0,0],WL:[0,-10,-26],WR:[0,10,26],T:[-14,16,0]}),.52,0,0,28,1.06)
+g.draw(`filter:${F}`);add(rays(W*.5,H*.5,84,.5,.68))}
+if(K=='thumb'){B.style.background='linear-gradient(#08aaff,#6fe0ff 48%,#e9fbff 66%)'
+const wall=g=>{floor(g,GRASS);g.S.fog=new T.Fog('#bff0ff',50,230);box(g,190,9,16,30,0,46,'#c58a4a');box(g,190,3,17,30,9,46,'#38b830');box(g,16,12,150,-46,0,-10,'#c58a4a');box(g,17,3,150,-46,12,-10,'#38b830')}
+const g=stage(W,H,44,[-1.5,3.0,-15.5],[-1.5,4.3,0],[-6,12,-9]);wall(g)
+BOOST=[1.3,1.25,.02];g.put(model('DragoPentolago',{H:[-4,14,-5],J:[-26,0,0],FL:[-10,0,0],FR:[58,0,0],FR2:[-52,0,0],BR:[-22,0,0],BL:[20,0,0],WL:[0,-12,-20],WR:[0,12,20],T:[-14,16,0]}),4.4,0,0,40,2.05)
+g.draw(`filter:${F}`);add(rays(W*.5,H*.5,60,.72,.95,.6))
+add(label('999M',1000,690,200,8))
+// the player with an egg in a red circle, an arrow to what comes out of it
+BOOST=[1.2,1.05,0];const D=600,r=stage(D,D,34,[-1.6,4.0,-11],[0,2.9,0],[-6,12,-9]);wall(r);r.put(hero({arm:1.35,wave:1.35}),0,0,0,-12);r.put(model('W1E4',{}),-.12,2.0,-1.75,20,.42)
+const c=r.draw(`filter:${F};left:1270px;top:50px;border-radius:50%;background:linear-gradient(#08aaff,#9fe8ff 60%)`);c.style.boxShadow='0 0 0 16px #ff1010'
+add(`<svg width=${W} height=${H}><path d="M1690 700C1640 880 1440 975 1230 945L1212 1035L1020 868L1258 786L1244 868C1410 892 1570 830 1640 690Z" fill="#ff1010"/></svg>`)}
+document.title='ok'
+</script>

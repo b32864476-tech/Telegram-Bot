@@ -61,7 +61,8 @@ end
 -- the way into the game, without a menu: the first look goes to the sky over the island, and as soon as the ground is there (ready) the camera glides down behind the player.
 -- The world goes on growing meanwhile, the nearest things first.
 -- film: begins right in the sky instead and ends behind the player (home); false: it could not be shown
-function T.enter(sky: () -> boolean, ready: () -> boolean, film: ((home: CFrame) -> boolean)?)
+-- still: no look at the sky and no glide: the first picture is the player himself, or the first frame of the film
+function T.enter(sky: () -> boolean, ready: () -> boolean, film: ((home: CFrame) -> boolean)?, still: boolean?)
 	local cam = workspace.CurrentCamera
 	local me = Players.LocalPlayer
 	local spawn_ = nil :: CFrame?
@@ -92,13 +93,14 @@ function T.enter(sky: () -> boolean, ready: () -> boolean, film: ((home: CFrame)
 	local clear = false
 	t0 = os.clock()
 	while not (ready() and (sky() or os.clock() - t0 > 6)) do
-		cam.CFrame = high(os.clock() - t0)
-		if boot and not clear and sky() then clear = true; T.melt(boot) end
+		cam.CFrame = if still then home() else high(os.clock() - t0)
+		if boot and not clear and not still and sky() then clear = true; T.melt(boot) end
 		RunS.RenderStepped:Wait()
 	end
 	if boot and not clear then T.melt(boot) end
 	if film and film(home()) then return end
 	cam.CameraType = Enum.CameraType.Scriptable
+	if still then cam.CFrame, cam.FieldOfView = home(), 70; Cam.back(nil, home()) return end
 	local wait_ = os.clock() - t0
 	Fx.run(2.1, function(k)
 		local m = smooth(k)

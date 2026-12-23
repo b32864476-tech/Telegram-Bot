@@ -613,8 +613,10 @@ function W.fence(z: number)
 		table.insert(f.parts, top)
 	end
 	W.fences[z] = f
+	if W.bare then for _, p in f.parts do p.Parent = nil end end
 	if W.opened then W.border(z, W.opened(z), true) end
 end
+W.bare = false -- a film is running that shows the island without these borders
 W.opened = nil :: ((number) -> boolean)? -- is this zone of the world open for the player
 function W.border(z: number, open: boolean, quick: boolean?)
 	local f = W.fences[z]

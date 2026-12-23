@@ -1667,19 +1667,19 @@ Meteor.landed = function()
 end
 Fuse.show, Fuse.bag, Fuse.landed = function() cinema(false) end, Meteor.bag, Meteor.landed
 local shownSecret = false
--- a new player sees the guide first, a lucky one the meteor; everybody else comes straight down to his player
+-- a new player sees the guide first, a lucky one at once the meteor; everybody else stands behind his player from the first picture on
 Tutorial.enter(function() return Sky.done(w0) end, function()
-	return grown and (not comet or film_ == false or film_ == true and World.progress >= 0.8)
+	return grown and (not comet or film_ == false or film_ ~= nil)
 end, function(home: CFrame): boolean
 	if comet then
-		if film_ then shownSecret = Meteor.play(workspace.CurrentCamera.CFrame, Vector3.zero) end
+		if film_ then shownSecret = Meteor.play() end
 		return shownSecret
 	end
 	if not fresh then return false end
 	local ok, err = pcall(Tour.play, s, home)
 	if not ok then warn(err) end
 	return ok
-end)
+end, comet ~= nil or not fresh)
 do
 	local away_ = info.offline or 0
 	if comet then
