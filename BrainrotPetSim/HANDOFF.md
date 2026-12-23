@@ -161,3 +161,12 @@ Python 3.13 и `pip install bpy numpy scipy scikit-image pillow` (bpy 5.3.1 тр
 - Names (`ui/Sign.luau`) are drawn on top of the see-through water while a ray finds nothing solid between them and the camera. Pets and the own character never become half transparent (`Cam.luau` step `BPS_Solid`).
 - Rivers and seas move by two layers of their own picture (`World.luau`, "Sea"), in all five worlds and at any distance. The flat waves of `Water.luau` are gone, only the waterfalls stay there.
 - Trip between worlds: whole poses from `Body.POSE` (gather, load, fly, land, rise) played by `Body.track`, tables CHARGE and LANDING in `Travel.luau`.
+
+## Stands of the spawn, three tables
+- `STRONGEST TEAM` is gone (`Config.Boards`, `data/World*.json`). Order of the tables on the map: MOST COINS, MOST REBIRTHS, TOP SUPPORTERS.
+- `gen/stands.py` puts the four round stands mirrored beside the paths (the fifth stood on the way to the altar and is gone). Run it after `themes.py` and `plazas.py`. `leaders` in `data/World*.json` says who stands where.
+- `client/Stars.luau`: beside the tables the top supporter dances (`Body.DANCE`, a closed ring of poses, 8 seconds), the leaders of coins and rebirths greet (`Body.GREET`), on the last stand turns the secret pet of the world. Name and amount: `Sign.star`; the Robux sign is the Roblox letter U+E002.
+- Bodies come from the server (`ReplicatedStorage.Leaders`, `leaders()` in `Main.server.luau`). While nobody leads: a plain body and "NOBODY YET".
+- Music: `Config.DanceMusic`, `Config.DanceVolume`; the music of the world gets quieter nearby. The track was chosen by its description, nobody has listened to it.
+- Not seen in Studio yet: Stars, the dance, the Robux sign.
+- Not started: new plates for rarity and power on the pet cards (`ui/Windows.luau`, `ui/Hud.luau`), a picture of the home world behind every pet (icons are drawn by `Kit.icon` / `Art.luau`), weaker glow of Neon things.

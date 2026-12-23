@@ -133,6 +133,14 @@ function M.pet(at: Instance, name: string, rarity: string, boost: string): Billb
 	g.Parent = at
 	return g
 end
+-- over a leader on a stand: what for, the name, how much; the last line has the colours and the light of a legendary pet
+function M.star(at: Instance, what: string, name: string, much: string): BillboardGui
+	local g, b = board(at, 620, 176, 40)
+	g.Name = "Star"
+	lines(b, { { n = "What", t = what, h = 40, c = Color3.fromRGB(190, 214, 255) }, { n = "Name", t = name, h = 64, c = WHITE }, { n = "Much", t = much, h = 66, shine = "Legendary" } })
+	g.Parent = at
+	return g
+end
 -- over the head of a pet that follows a player: mutation, name in the colours of the rarity, size, boost. What it does not have is not written
 function M.tag(on: BasePart, up: number, x: { name: string, rarity: string, boost: string, color: Color3, far: number, label: string?, look: string?, size: string? }): BillboardGui
 	local list = {}

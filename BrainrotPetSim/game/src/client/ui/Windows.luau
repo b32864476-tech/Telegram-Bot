@@ -312,7 +312,7 @@ end
 
 function W.Leaderboards(ctx)
 	local w = Kit.window("LEADERBOARDS", "Trophy", T.Blue, 940, 570)
-	local names, short = {}, { "Coins", "Power", "Rebirths", "Supporters" }
+	local names, short = {}, { "Coins", "Rebirths", "Supporters" }
 	for _, b in Config.Boards do table.insert(names, b.id) end
 	local tab = ctx.ui.board or 1
 	Kit.tabs(short, short[tab], T.Yellow, function(n) ctx.ui.board = table.find(short, n); ctx.redraw() end).Parent = w.body

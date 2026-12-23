@@ -162,6 +162,7 @@ end
 Fx.volume = 0.7 -- 0..1, from the settings
 Fx.silent = false -- no music at all: the meteor film
 Fx.near = 1 -- 0 at a zone border, 1 far from it
+Fx.party = 1 -- quieter beside the dancer on the spawn
 local tracks: { [string]: Sound } = {}
 local want, playing, duck, level = "", "", 1, 0
 local NAMES = { "Meadow", "Beach", "Arcade", "Lava" }
@@ -182,7 +183,7 @@ end
 function Fx.refreshMusic(k: number?) duck = k or 1 end -- quieter during scenes
 RS.Heartbeat:Connect(function(dt)
 	local s = tracks[playing]
-	local goal = if playing == want and Fx.music and not Fx.silent then duck * Fx.near else 0
+	local goal = if playing == want and Fx.music and not Fx.silent then duck * Fx.near * Fx.party else 0
 	-- fades out in about a second, comes back a little slower
 	level += math.clamp(goal - level, -dt * 0.9, dt * 0.55)
 	if s then s.Volume = level * level * (3 - 2 * level) * (Config.MusicVolume[playing] or 0.3) * Fx.volume * 1.4 end
