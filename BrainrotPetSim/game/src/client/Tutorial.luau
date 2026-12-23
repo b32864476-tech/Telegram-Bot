@@ -3,6 +3,7 @@
 local Players, RunS = game:GetService("Players"), game:GetService("RunService")
 local Shared = script.Parent.Parent.Shared
 local Fx, World, Pets = require(script.Parent.Fx), require(script.Parent.World), require(script.Parent.Pets)
+local Cam = require(script.Parent.Cam)
 local Block, Puppet = require(script.Parent.Block), require(script.Parent.Puppet)
 local Kit = require(script.Parent.ui.Kit)
 local L, Places, Theme = require(Shared.Logic), require(Shared.Places), require(Shared.Theme)
@@ -242,7 +243,6 @@ end
 local folder = Instance.new("Folder")
 folder.Name, folder.Parent = "Guide", workspace
 local Mesh = require(script.Parent.Mesh)
-local Cam = require(script.Parent.Cam)
 type Piece = { parts: { BasePart }, off: { CFrame }, size: { Vector3 } }
 local arrow: Piece?, ring: Piece? = nil, nil
 local trail: { Piece } = {}

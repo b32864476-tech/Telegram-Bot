@@ -621,7 +621,7 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 		local p = (hit + V(0, 3, 0)):Lerp(goal, come) + V(0, 4.5 * sin(pi * come), 0) + side * (2.2 * sin(come * pi * 2) * (1 - come))
 		pet(CF(p) * float(t), t, 0.35 + 0.65 * smooth((t - 1) / 1.6))
 		local eye = h1 + side * (1.5 * k) + u * (2.4 * smooth(k)) + V(0, 0.4 * sin(t * 1.4), 0)
-		cam.CFrame = CFrame.lookAt(eye, (hit + V(0, 3, 0)):Lerp(p + V(0, tall * 0.35, 0), 0.35 + 0.5 * come)) * A(0, 0, 0.06 * sin(t * 1.7) * (1 - see)) * jog(0.12)
+		cam.CFrame = CFrame.lookAt(eye, (foot + u * 3):Lerp((hit + V(0, 3, 0)):Lerp(p + V(0, tall * 0.35, 0), 0.35 + 0.5 * come), smooth((t - 1.9) / 1.7))) * A(0, 0, 0.06 * sin(t * 1.7) * (1 - see)) * jog(0.12)
 		cam.FieldOfView = 60 - 6 * smooth(k)
 		if Body.fly then
 			Body.fly.pose = Body.track(GETUP, t)

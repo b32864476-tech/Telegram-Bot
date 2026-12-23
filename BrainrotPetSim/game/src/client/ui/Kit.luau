@@ -88,7 +88,10 @@ function Kit.rare(label: any, rarity: string): any
 	dye(label, rarity, Mut.Shine[rarity] == true)
 	if rarity == "Secret" then
 		local s = label:FindFirstChildOfClass("UIStroke")
-		if s then s.Color = Color3.fromRGB(236, 238, 250) end
+		if s then
+			s.Color = Color3.fromRGB(236, 238, 250)
+			new("UIGradient", { Color = ColorSequence.new(Color3.new(1, 1, 1)), Parent = s }) -- else Roblox paints the outline with the black gradient of the letters too
+		end
 	end
 	return label
 end
