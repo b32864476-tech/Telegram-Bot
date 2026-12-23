@@ -260,12 +260,12 @@ do -- the planet and the stars are made by the game itself: written down for the
 	local dyn: { [string]: any } = {}
 	local function flat(t) local o = table.create(#t * 3); for _, v in t do table.insert(o, v.X); table.insert(o, v.Y); if E.typeof(v) == "Vector3" then table.insert(o, v.Z) end end return o end
 	P.mesh = function(n, s)
-		local p = mesh(n, s)
+		local p, mid = mesh(n, s)
 		raw[p].p.Dyn = n
 		local f = {}
 		for _, q in s.f do for i = 1, 3 do table.insert(f, q[i]) end end
 		dyn[n] = { v = flat(s.v), nr = flat(s.n), uv = flat(s.uv), f = f }
-		return p
+		return p, mid
 	end
 	P.picture = function(n, size, b)
 		local d = dyn[n] or {}

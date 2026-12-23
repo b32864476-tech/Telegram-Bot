@@ -78,12 +78,16 @@ function P.new(folder: string, name: string, scale: number, parent: Instance, ti
 		table.insert(self.size, p.Size)
 	end
 	if look and self.parts[1] then
-		local big = self.parts[1] -- the largest limb gives the light and the particles
-		for _, p in self.parts do if p.Size.Magnitude > big.Size.Magnitude then big = p end end
-		aura(big, look, self.height)
+		-- an unseen shell as big as the whole pet gives the light and the particles: they come from everywhere, not from one limb
+		local shell = Instance.new("Part")
+		shell.Name, shell.Transparency, shell.Size = "Aura", 1, m.size * scale * 0.9
+		shell.Anchored, shell.CanCollide, shell.CanTouch, shell.CanQuery, shell.CastShadow, shell.Massless = true, false, false, false, false, true
+		shell.Parent = folderI
+		aura(shell, look, self.height)
+		self.gear = { { part = shell, off = m.center, limb = "A", size = shell.Size } }
 		local g = if look.chance > 0 and m.seat then Mesh.get("Props", "Gear" .. look.id) else nil
 		if g then -- wings, halo, small things that fly around it
-			local list = {}
+			local list = self.gear
 			for _, it in g.items do
 				local l = it.limb or ""
 				if (string.sub(l, 1, 1) == "L" or string.sub(l, 1, 1) == "R") and not m.seat.free then continue end -- it has wings of its own
@@ -93,7 +97,7 @@ function P.new(folder: string, name: string, scale: number, parent: Instance, ti
 				p.Parent = folderI
 				table.insert(list, { part = p, off = it.offset * grow, limb = l, size = p.Size })
 			end
-			self.gear, self.seat, self.space = list, m.seat, look.id == "Galaxy"
+			self.seat, self.space = m.seat, look.id == "Galaxy"
 			local top = if look.id == "Divine" then m.seat.top.Y + 0.35 * m.seat.halo elseif look.id == "Galaxy" then m.seat.top.Y + 0.55 * m.seat.halo else 0
 			if m.seat.free and look.light > 0 and look.id ~= "Galaxy" then top = math.max(top, m.seat.at.Y + 1.02 * m.seat.grow) end
 			self.tall = math.max(self.height, top * scale) -- with the tips of its wings
@@ -169,12 +173,15 @@ function P.pose(self: any, cf: CFrame, state: any, parts: { BasePart }, frames: 
 		local s, t = self.seat, state.t
 		-- while the pet hits or cheers its arms reach further: what flies around it makes room
 		local wild = math.max(if state.joy then math.sin(math.pi * math.clamp(state.joy, 0, 1)) else 0, if state.attack then math.sin(math.pi * math.clamp(state.attack, 0, 1)) else 0)
-		local wide = s.wide + (0.75 * wild + 0.06 * math.clamp(state.speed or 0, 0, 1)) * s.grow
-		local body, head = M.B or root, M[self.seat.head] or M.B or root
+		local wide = if not s then 0 else s.wide + (0.75 * wild + 0.06 * math.clamp(state.speed or 0, 0, 1)) * s.grow
+		local body = M.B or root
+		local head = s and M[s.head] or body
 		for _, g in self.gear do
 			local l = string.sub(g.limb, 1, 1)
 			local c: CFrame
-			if l == "H" then
+			if l == "A" then
+				c = body
+			elseif l == "H" then
 				-- it floats: goes along with the head but never tips over with it and stays above whatever comes up
 				local a, b = body * (s.top * k), head * (s.top * k)
 				local p = a:Lerp(b, 0.5)

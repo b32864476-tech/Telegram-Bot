@@ -99,10 +99,45 @@ local function release(char: Model) -- the joints as they were
 		if not m.Parent then rest[m] = nil elseif m:IsDescendantOf(char) then m.C0 = c; rest[m] = nil end
 	end
 end
+-- whole poses for scenes: how far each limb goes forward (and out), then the body.
+-- 1-2 right arm out, forward; 3-4 left arm; 5-6 right leg; 7-8 left leg; 9 how much lower (studs), 10 nods forward, 11 rolls; 12-13 head nods, turns
+M.POSE = {
+	stand = { 0.05, 0, 0.05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+	lie = { 0.9, -0.15, 1.1, -0.1, 0.22, 0.05, 0.16, 0.12, 2.45, -1.5, 0, 0.1, 0.25 }, -- on the back
+	sit = { 0.35, -0.75, 0.35, -0.6, 0.12, 1.3, 0.1, 1.1, 2, -0.3, 0, 0.25, 0 },
+	kneel = { 0.15, 0.9, 0.2, 0.3, 0, 1.35, 0, -1.15, 1.25, 0.45, 0, 0.1, 0 },
+	amazed = { 0.6, 1.25, 0.65, 1.1, 0.06, 0.15, 0.08, -0.22, 0.04, -0.13, 0, -0.18, 0 },
+	shield = { -0.25, 2.1, 0.35, 0.9, 0.08, 0.35, 0.08, -0.42, 0.14, -0.2, 0, 0.2, 0.25 },
+	joy = { 0.35, 2.85, 0.35, 2.85, 0.1, 0, 0.1, 0, 0, -0.08, 0, -0.2, 0 },
+} :: { [string]: { number } }
+-- keys: { second, name }; softly from one pose to the next
+function M.track(keys: { any }, t: number): { number }
+	local a, b = keys[1], keys[1]
+	for _, q in keys do
+		b = q
+		if q[1] > t then break end
+		a = q
+	end
+	local x = if b[1] > a[1] then math.clamp((t - a[1]) / (b[1] - a[1]), 0, 1) else 1
+	x = x * x * (3 - 2 * x)
+	local out = table.create(13, 0)
+	for i = 1, 13 do out[i] = M.POSE[a[2]][i] + (M.POSE[b[2]][i] - M.POSE[a[2]][i]) * x end
+	return out
+end
 local posed: { [Model]: boolean } = {}
 local function apply(char: Model, f: any)
 	local t, w, k = os.clock(), f.wave, math.clamp(f.k, 0, 1)
 	local torso, root = char:FindFirstChild("Torso"), char:FindFirstChild("HumanoidRootPart")
+	local p = f.pose
+	if p then
+		joint(torso, "Right Shoulder", A(-p[1], 0, p[2]), k)
+		joint(torso, "Left Shoulder", A(-p[3], 0, -p[4]), k)
+		joint(torso, "Right Hip", A(-p[5], 0, p[6]), k)
+		joint(torso, "Left Hip", A(-p[7], 0, -p[8]), k)
+		joint(root, "RootJoint", CFrame.new(0, 0, -p[9] * char:GetScale()) * A(p[10], p[11], 0), k)
+		joint(torso, "Neck", A(p[12], 0, p[13]), k)
+		return
+	end
 	-- low: 0 stands .. 1 kneels on one knee, the right hand goes to the ground when it lands (hand = 1)
 	-- power: a fighter who gathers strength: legs wide, a little lower, fists at the sides, the chest forward
 	local low, hand, pow = f.low or 0, f.hand or 0, f.power or 0

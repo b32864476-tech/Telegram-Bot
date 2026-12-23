@@ -3,6 +3,7 @@
 local Players, RunS = game:GetService("Players"), game:GetService("RunService")
 local Shared = script.Parent.Parent.Shared
 local Fx, World, Pets = require(script.Parent.Fx), require(script.Parent.World), require(script.Parent.Pets)
+local Cam = require(script.Parent.Cam)
 local Block, Puppet = require(script.Parent.Block), require(script.Parent.Puppet)
 local Kit = require(script.Parent.ui.Kit)
 local L, Places, Theme = require(Shared.Logic), require(Shared.Places), require(Shared.Theme)
@@ -235,7 +236,7 @@ function T.welcome(ready: () -> (), scene: ((CFrame, Vector3) -> boolean)?)
 			cam.FieldOfView = fov + (70 - fov) * m
 		end)
 	end
-	cam.CameraType = Enum.CameraType.Custom
+	Cam.back()
 end
 
 -- ---------- arrows ----------
