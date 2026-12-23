@@ -104,24 +104,34 @@ end
 M.POSE = {
 	stand = { 0.05, 0, 0.05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
 	lie = { 0.9, -0.15, 1.1, -0.1, 0.22, 0.05, 0.16, 0.12, 2.45, -1.5, 0, 0.1, 0.25 }, -- on the back
-	sit = { 0.35, -0.75, 0.35, -0.6, 0.12, 1.3, 0.1, 1.1, 2, -0.3, 0, 0.25, 0 },
-	kneel = { 0.15, 0.9, 0.2, 0.3, 0, 1.35, 0, -1.15, 1.25, 0.45, 0, 0.1, 0 },
-	amazed = { 0.6, 1.25, 0.65, 1.1, 0.06, 0.15, 0.08, -0.22, 0.04, -0.13, 0, -0.18, 0 },
-	shield = { -0.25, 2.1, 0.35, 0.9, 0.08, 0.35, 0.08, -0.42, 0.14, -0.2, 0, 0.2, 0.25 },
-	joy = { 0.35, 2.85, 0.35, 2.85, 0.1, 0, 0.1, 0, 0, -0.08, 0, -0.2, 0 },
+	head = { 0.8, -0.2, 1, -0.15, 0.2, 0.1, 0.16, 0.2, 2.42, -1.42, 0.03, 0.55, 0.1 }, -- lifts the head
+	elbows = { 0.5, -0.75, 0.45, -0.6, 0.18, 0.55, 0.14, 0.4, 2.3, -0.95, 0.05, 0.5, -0.1 },
+	sit = { 0.3, -0.7, 0.35, -0.45, 0.14, 1.3, 0.1, 1.05, 2, -0.28, -0.04, 0.2, 0 },
+	sit2 = { 0.15, 0.35, 0.3, -0.35, 0.14, 1.65, 0.1, 1.2, 1.95, 0.12, 0.05, 0.45, 0 }, -- the head hangs
+	kneel = { 0.1, 0.85, 0.2, 0.15, 0, 1.35, 0, -1.1, 1.3, 0.42, 0.04, 0.15, 0 },
+	kneel2 = { 0.08, 0.95, 0.2, 0.1, 0, 1.4, 0, -1, 1.2, 0.5, -0.03, 0.05, 0 },
+	bent = { 0.08, 0.35, 0.12, 0.2, 0.04, 0.55, 0.04, -0.45, 0.35, 0.38, 0.03, 0.1, 0 },
 } :: { [string]: { number } }
 -- keys: { second, name }; softly from one pose to the next
 function M.track(keys: { any }, t: number): { number }
-	local a, b = keys[1], keys[1]
-	for _, q in keys do
-		b = q
-		if q[1] > t then break end
-		a = q
+	local n, i = #keys, 1
+	while i < n - 1 and keys[i + 1][1] <= t do i += 1 end
+	local function at(k: number, j: number): number return M.POSE[keys[k][2]][j] end
+	-- the speed at a key: goes through it without stopping, never swings over it
+	local function slope(k: number, j: number): number
+		if k <= 1 or k >= n then return 0 end
+		local d0, d1 = at(k, j) - at(k - 1, j), at(k + 1, j) - at(k, j)
+		if d0 * d1 <= 0 then return 0 end
+		d0 /= keys[k][1] - keys[k - 1][1]; d1 /= keys[k + 1][1] - keys[k][1]
+		return 2 * d0 * d1 / (d0 + d1)
 	end
-	local x = if b[1] > a[1] then math.clamp((t - a[1]) / (b[1] - a[1]), 0, 1) else 1
-	x = x * x * (3 - 2 * x)
+	local long = keys[i + 1][1] - keys[i][1]
+	local x = math.clamp((t - keys[i][1]) / long, 0, 1)
+	local x2, x3 = x * x, x * x * x
 	local out = table.create(13, 0)
-	for i = 1, 13 do out[i] = M.POSE[a[2]][i] + (M.POSE[b[2]][i] - M.POSE[a[2]][i]) * x end
+	for j = 1, 13 do
+		out[j] = (2 * x3 - 3 * x2 + 1) * at(i, j) + (x3 - 2 * x2 + x) * long * slope(i, j) + (3 * x2 - 2 * x3) * at(i + 1, j) + (x3 - x2) * long * slope(i + 1, j)
+	end
 	return out
 end
 local posed: { [Model]: boolean } = {}

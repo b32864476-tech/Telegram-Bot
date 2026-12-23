@@ -426,7 +426,7 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 			Planet.solid(space, 1 - smooth((k - 0.2) / 0.8))
 			Lighting.ClockTime, Lighting.Brightness = 14 + (day[1] - 14) * gone, 2.2 + (day[2] - 2.2) * gone
 			Lighting.Ambient, Lighting.OutdoorAmbient, Lighting.ColorShift_Top = C(140, 146, 168):Lerp(day[3], gone), C(140, 146, 168):Lerp(day[4], gone), BLACK:Lerp(day[5], gone)
-			fog(1.7 * gone)
+			fog(0.15 + 0.1 * gone) -- thin: in the real engine a thicker air hides the whole island
 			burn(0.75 + 0.55 * q_, 0.9 + 0.4 * q_); tear(0.45 + 0.75 * q_, 0.8 + 0.6 * q_); deep(0.5 * (1 - q_), 1); rumble(0.3 + 0.8 * q_, 0.9 + 0.2 * q_); wind(0.9 * k, 1.2 + 0.4 * k)
 			return
 		end
@@ -447,7 +447,7 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 		local low = if wide > 0.01 then math.min(0.6, math.rad(cam.FieldOfView) * 0.27 / wide) * smooth((t - 0.6) / 1.4) else 0
 		cam.CFrame = CFrame.lookAt(eye, eye + d1:Lerp(d2, low)) * jog(0.24 + 0.8 * smooth((k - 0.85) / 0.15))
 		cam.FieldOfView = 72 - 28 * smooth((k - 0.5) / 0.5)
-		fog(1.7 - 0.9 * smooth(t / 2))
+		fog(0.25 + 0.39 * smooth(k))
 		burn(1.3 - 0.4 * rest + 0.6 * k ^ 3, 1.3 - 0.2 * rest); tear(1.2 - 0.6 * rest + 0.6 * k ^ 4, 1.4 - 0.4 * k); wind(0.9, 1.6 - 0.6 * rest); rumble(0.8 + 0.6 * k ^ 3, 1.1 - 0.1 * k)
 		if t > T3 - 1.25 and not cried then cried = true; Fx.sound("firepass", 1.35, 1.3) end
 	end)
@@ -607,9 +607,19 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 	task.wait(0.35)
 
 	-- ---------- 10: the sight comes back; something dark comes out of the smoke
-	-- the player: thrown on the back, sits up, shakes the head, stands up, sees the dark figure
+	-- the player: thrown on the back, comes to and gets up slowly, not understanding what has happened. One movement through the next three stages
 	Body.fly = { k = 1, pose = Body.POSE.lie }
-	local GETUP: { any } = { { 1.0, "lie" }, { 1.75, "sit" }, { 2.15, "sit" }, { 2.75, "kneel" }, { 3.35, "stand" }, { 3.8, "amazed" } }
+	local GETUP: { any } = { { 0, "lie" }, { 1.3, "lie" }, { 2.1, "head" }, { 3.1, "elbows" }, { 4.1, "sit" }, { 5, "sit2" }, { 6, "kneel" }, { 6.7, "kneel2" }, { 7.7, "bent" }, { 8.6, "stand" }, { 9.2, "stand" } }
+	local function getup(s: number)
+		local f = Body.fly
+		if not f then return end
+		local p_ = Body.track(GETUP, s)
+		local up_ = smooth((s - 1.6) / 1)
+		p_[13] += up_ * (0.42 * sin((s - 1.6) * 1.55) * (1 - smooth((s - 7.8) / 1))) -- looks around slowly
+		p_[10] += 0.03 * sin(s * 2.3); p_[11] += 0.05 * sin(s * 1.25 + 1) * up_ * (1 - smooth((s - 8) / 0.9)) -- breathes, sways a little
+		f.pose = p_
+		f.k = 1 - smooth((s - 8.7) / 0.5)
+	end
 	local flown = false
 	run("figure", 4.3, function(t, k)
 		local see = smooth(t / 2.3)
@@ -623,10 +633,7 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 		local eye = h1 + side * (1.5 * k) + u * (2.4 * smooth(k)) + V(0, 0.4 * sin(t * 1.4), 0)
 		cam.CFrame = CFrame.lookAt(eye, (foot + u * 3):Lerp((hit + V(0, 3, 0)):Lerp(p + V(0, tall * 0.35, 0), 0.35 + 0.5 * come), smooth((t - 1.9) / 1.7))) * A(0, 0, 0.06 * sin(t * 1.7) * (1 - see)) * jog(0.12)
 		cam.FieldOfView = 60 - 6 * smooth(k)
-		if Body.fly then
-			Body.fly.pose = Body.track(GETUP, t)
-			Body.fly.pose[13] += 0.5 * sin((t - 1.7) * 15) * smooth((t - 1.7) / 0.15) * (1 - smooth((t - 2.3) / 0.35)) -- shakes the head
-		end
+		getup(t)
 		lamp.Brightness, lamp.Range = 1.2 * (1 - 0.6 * k), 32 -- more than this burns the picture out in the real engine
 		crater.set(1, 0.9 - 0.5 * k)
 		deep(0.5 * see, 1.3); rumble(0.15 + 0.15 * see, 0.6)
@@ -645,12 +652,7 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 		local g = k * k
 		local n = os.clock() * 34
 		pet(CF(goal + V(math.noise(n, 1), math.noise(n, 5) * 0.6, math.noise(n, 9)) * (0.25 + 1.5 * g)) * float(4.3 + t) * A(math.noise(n, 13) * 0.5 * g, math.noise(n, 17) * 0.8 * g, math.noise(n, 21) * 0.5 * g), 4.3 + t, 1 + 0.1 * g + 0.05 * k * sin(t * 50))
-		if Body.fly then -- a step back, an arm before the face, it shivers
-			local p_ = Body.track({ { 0, "amazed" }, { 0.35, "amazed" }, { 0.95, "shield" } }, t)
-			local s_ = 0.07 * g
-			p_[2] += s_ * sin(t * 47); p_[4] += s_ * sin(t * 53); p_[11] += 0.4 * s_ * sin(t * 41)
-			Body.fly.pose = p_
-		end
+		getup(4.3 + t)
 		mark.OutlineColor = C(172, 176, 188):Lerp(WHITE, g)
 		local s = smooth(k)
 		cam.CFrame = CFrame.lookAt(c1.Position:Lerp(h2, s), (c1.Position + c1.LookVector * (core - c1.Position).Magnitude):Lerp(core, s)) * jog(0.1 + 0.7 * g)
@@ -680,15 +682,7 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 	run("secret", 3.15, function(t, k)
 		local pop = 1 + 0.35 * exp(-t * 5) * cos(t * 17)
 		pet(CF(goal) * float(6.05 + t), 6.05 + t, pop)
-		if Body.fly then -- lowers the arm, cannot believe it, then jumps for joy
-			local p_ = Body.track({ { 0, "shield" }, { 0.35, "shield" }, { 0.8, "amazed" }, { 1.35, "amazed" }, { 1.7, "joy" }, { 2.75, "joy" }, { 3.15, "stand" } }, t)
-			local j = smooth((t - 1.55) / 0.2) * (1 - smooth((t - 2.65) / 0.25))
-			local hop = math.abs(sin((t - 1.6) * 6.6)) * j
-			p_[9] -= 1.3 * hop
-			p_[2] += 0.25 * sin(t * 13) * j; p_[4] -= 0.25 * sin(t * 13) * j
-			p_[6] -= 0.45 * hop; p_[8] -= 0.3 * hop
-			Body.fly.pose = p_
-		end
+		getup(6.05 + t)
 		-- the camera goes round the pet: the crater leaves the picture and is out of focus, there the halves sink into the ground
 		local a = 0.72 * smooth(t / 2.6) * (if (A(0, 0.1, 0) * -u):Dot(side) > 0 then 1 else -1)
 		local eye = core + A(0, a, 0) * (h2 - core) * (1 + 0.3 / wide2 * smooth(t / 1.2)) + V(0, 0.5 * k, 0)
