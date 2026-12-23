@@ -147,6 +147,7 @@ Python 3.13 и `pip install bpy numpy scipy scikit-image pillow` (bpy 5.3.1 тр
 - **Кто решает**: сервер при входе (`L.comeback`), пока идёт загрузка; секретка сразу в сохранении. Клиент узнаёт из `Hello` (`offline`, `long`, `meteor`) и до PLAY собирает сцену (`Meteor.prepare`).
 - **Сцена**: `client/Meteor.luau` (этапы в `Meteor.stage`, около 34 с), космос и планета `client/Planet.luau`. Ошибка в сцене, пропавшее тело или нехватка памяти: камера и свет возвращаются, питомца показывает обычная карточка.
 - **Полёт**: один непрерывный путь `way(s)` без склеек: планета висит прямо над настоящей картой (`Planet.place`) и растворяется в дымке, под ней уже остров. Скорость через атмосферу ровная, потом только растёт; белых колец у летящего метеорита нет. Секретка парит и крутится (`float`), ногами не перебирает.
+- **Нулевая точка**: модель из `CreateMeshPartAsync` в Roblox стоит по своему нулю (центр шара), а не по середине коробки. Проверено в Studio; `view.js` делает так же.
 - **Картинки и модели**: `gen/planet.py` (`python3 planet.py world1_top.png`) -> `assets/Sheet/Earth_*`, `Isle_1`; `gen/meteor.py` -> `assets/Props/Comet1..5(_open)`.
 - **Посмотреть в Studio**: `Config.StudioReturn` = "secret" (метеорит при каждом запуске), "coins" (карточка с монетами) или "" (ничего). В опубликованной игре не действует.
 - **Проверка**: `PART=back lune run tests/play coins|short|secret|cut|bare|gone|leave`; ролик `AWAY=40000 WORLD=1..5 lune run tests/film/film <папка> 2 meteor`.

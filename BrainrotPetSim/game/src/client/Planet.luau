@@ -228,8 +228,7 @@ function M.make(at: Vector3, axis: Vector3, sun: Vector3): Space
 		for i, q in { { "Earth", 1024, 4, M.R, EDGE, 60, 96 }, { "Isle", 512, 1, M.R + 0.25, ISLE, 16, 96 } } :: { any } do
 			local part = M.mesh(q[1], cap(q[4], q[5], q[6], q[7]))
 			;(part :: any).TextureContent = M.picture(q[1], q[2], unpack_(q[1], q[2], q[3]))
-			-- the middle of a part is the middle of its box, not of the ball
-			part.CFrame = face * CFrame.new(0, 0, q[4] * (1 + cos(q[5])) / 2)
+			part.CFrame = face -- a mesh made here keeps its own zero point, the middle of the ball (measured in Studio), not the middle of its box
 			part.Parent = box
 			balls[i] = part
 		end
