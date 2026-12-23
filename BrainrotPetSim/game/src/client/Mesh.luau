@@ -338,6 +338,21 @@ local function build(shape: any, collide: Enum.CollisionFidelity, paint: (Color3
 	if light then em:Destroy() end
 	return part
 end
+-- The memory for meshes under construction is small: a few at a time, and when it is full for a moment, wait and try again.
+-- Without this a pet got a black box instead of its body
+local making = 0
+local function patient(...: any): (boolean, any)
+	local ok, res = false, nil :: any
+	for try = 1, 14 do
+		while making >= 3 do task.wait() end
+		making += 1
+		ok, res = pcall(build, ...)
+		making -= 1
+		if ok or M.built == 0 then break end
+		task.wait(math.min(0.15 * try, 0.8))
+	end
+	return ok, res
+end
 -- What glows in the models of the map keeps glowing, but with a calmer colour: Neon burns as bright as its colour is.
 -- Pets, eggs and the strokes of the scenes keep their full glow
 local function calm(folder: string, name: string): boolean
@@ -390,6 +405,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 	-- how the model fills a picture: the camera of the pictures looks from slightly above (see Kit.drawIcon)
 	local yaw = M.Yaw[folder]
 	local a, b = Vector3.one * 1e6, Vector3.one * -1e6
+	local poor = false
 	for _, g in groups do
 		local shape = Pack.shape(g.layers, if folder == "Pets" or folder == "Eggs" then Pack.STUD elseif folder == "Ground" then M.Field elseif string.sub(name, 1, 4) == "Cube" then M.Field / 0.75 elseif name == "PiggyBank" then 1 elseif wild(name) then 1.05 else 2)
 		lo, hi = lo:Min(shape.center - shape.size / 2), hi:Max(shape.center + shape.size / 2)
@@ -402,18 +418,15 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 		end
 		local part: BasePart
 		if not M.broken then
-			local ok, res = pcall(build, shape, if g.neon then Enum.CollisionFidelity.Box else collide or Enum.CollisionFidelity.Box, dye, folder == "Eggs" or folder == "Pets")
+			local ok, res = patient(shape, if g.neon then Enum.CollisionFidelity.Box else collide or Enum.CollisionFidelity.Box, dye, folder == "Eggs" or folder == "Pets")
 			if ok then
 				part = res
 				local img = if folder == "Ground" or string.sub(name, 1, 4) == "Cube" then fieldImage() else studImage()
 				if img and not g.neon and g.name ~= "Water" then pcall(function() (part :: any).TextureContent = img end) end
 			else
-				if M.built > 0 then -- memory for meshes was full for a moment: once more, later
-					task.wait(0.3)
-					ok, res = pcall(build, shape, if g.neon then Enum.CollisionFidelity.Box else collide or Enum.CollisionFidelity.Box, dye, false)
-					if ok then part = res end
-				else M.broken = tostring(res) end
-				if not ok then warn("[Brainrot Pet Simulator] Meshes are switched off, showing simple blocks. Turn on: Game Settings > Security > Allow Mesh / Image APIs. Reason: " .. tostring(res)) end
+				poor = true
+				if M.built == 0 then M.broken = tostring(res) end
+				do warn("[Brainrot Pet Simulator] Meshes are switched off, showing simple blocks. Turn on: Game Settings > Security > Allow Mesh / Image APIs. Reason: " .. tostring(res)) end
 			end
 		end
 		if not part then
@@ -444,7 +457,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 	if mut then model.seat = seatOf(layers, head, lo, hi) end
 	if yaw then model.view, model.depth, model.span = CFrame.Angles(M.Tilt, 0, 0) * ((a + b) / 2), (b.Z - a.Z) / 2, math.max(b.X - a.X, b.Y - a.Y) / 2 end
 	if folder == "Ground" then model.floor = layers end
-	cache[key] = model
+	if not poor or M.broken then cache[key] = model end -- a model with a box in it is built again next time
 	M.built += 1
 	local w = busy[key]
 	busy[key] = nil
@@ -469,7 +482,7 @@ local function round(key: string, color: Color3, fill: ((Vector3, Vector3, Vecto
 			table.insert(s.fv, f); table.insert(s.fn, f); table.insert(s.fu, f); table.insert(s.fc, { 1, 1, 1 })
 		end
 	end)
-	local ok, part = pcall(build, s, Enum.CollisionFidelity.Box, function(c: Color3): Color3 return c end, true)
+	local ok, part = patient(s, Enum.CollisionFidelity.Box, function(c: Color3): Color3 return c end, true)
 	if not ok then warn("[mesh] " .. key .. ": " .. tostring(part)) return nil end
 	local img = studImage()
 	if img then pcall(function() part.TextureContent = img end) end

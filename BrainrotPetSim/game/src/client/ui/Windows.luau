@@ -104,7 +104,7 @@ function W.Upgrades(ctx)
 		text(u.name, 24, { Position = px(130, 10), Size = px(260, 28), TextXAlignment = LEFT, Parent = c })
 		text(u.text .. " per level", 17, { Position = px(130, 38), Size = px(260, 22), TextXAlignment = LEFT, TextColor3 = T.Dim, Parent = c })
 		Kit.bar(lvl / u.max, T.Blue, lvl .. "/" .. u.max, { Size = px(116, 34), Position = px(132, 78), Parent = c })
-		button(if max then "Max" else L.fmt(L.upgradeCost(u.id, lvl)), if max then T.Grey elseif (if u.coins then s.coins else s.gems) >= L.upgradeCost(u.id, lvl) then T.Green else T.Red, { Size = px(128, 48), Position = px(258, 70), Icon = if max then nil elseif u.coins then "Coin" else "Gem", TextSize = 22, Parent = c }, function() if not max then ctx.act("Upgrade", u.id) end end)
+		button(if max then "Max" else L.fmt(L.upgradeCost(u.id, lvl)), if max then T.Grey elseif s.coins >= L.upgradeCost(u.id, lvl) then T.Green else T.Red, { Size = px(128, 48), Position = px(258, 70), Icon = if max then nil else "Coin", TextSize = 22, Parent = c }, function() if not max then ctx.act("Upgrade", u.id) end end)
 	end
 	return w
 end
@@ -135,29 +135,8 @@ function W.Slots(ctx)
 	return w
 end
 
-function W.Fusion(ctx)
-	local s = ctx.s
-	local w = Kit.window("FUSION LAB", "PotionDamage", T.Teal, 900, 560)
-	text("5 equal pets  =  1 Golden (x3).   5 Golden  =  1 Rainbow (x8)", 20, { TextColor3 = T.Dim, Parent = w.body })
-	local area = Kit.scroll({ Size = UDim2.new(1, 0, 1, -38), Position = px(0, 38), Parent = w.body }, { Kit.grid(420, 128, 12) })
-	local seen, rows = {}, {}
-	for _, p in s.pets do
-		local k = p.id .. p.tier
-		if not seen[k] and p.tier < 3 then seen[k] = true; table.insert(rows, { id = p.id, tier = p.tier, n = L.count(s, p.id, p.tier) }) end
-	end
-	table.sort(rows, function(a, b) return if a.n == b.n then a.id .. a.tier < b.id .. b.tier else a.n > b.n end)
-	for i, r in rows do
-		local d, ok = L.pet(r.id), r.n >= Config.FuseCount
-		local c = block(T.Panel2, { LayoutOrder = i, Radius = 16, Parent = area })
-		block(if r.tier == 2 then Kit.shade(T.Yellow, 0.7) else T.Cell, { Size = px(100, 100), Position = px(14, 14), Radius = 14, Parent = c }, { Kit.scene(d.world, 13), icon("pet_" .. Mut.key(r.id, nil, r.tier), { Size = px(92, 92), Position = px(4, 4), ZIndex = 2 }) })
-		Kit.rare(text(d.name, Kit.fit(d.name, 21, 284), { Position = px(126, 10), Size = px(290, 28), TextXAlignment = LEFT, Parent = c }), d.rarity)
-		text("Makes " .. Config.Tiers[r.tier + 1].name, 17, { Position = px(126, 38), Size = px(280, 22), TextXAlignment = LEFT, TextColor3 = tierColor(r.tier + 1), Parent = c })
-		Kit.bar(r.n / Config.FuseCount, T.Teal, r.n .. "/" .. Config.FuseCount, { Size = px(126, 34), Position = px(128, 76), Parent = c })
-		button("Fuse", if ok then T.Green else T.Grey, { Size = px(136, 48), Position = px(268, 68), Parent = c }, function() ctx.act("Fuse", r.id, r.tier) end)
-	end
-	if #rows == 0 then text("No pets to fuse yet", 26, { Position = sc(0, 0.45), Parent = w.body }) end
-	return w
-end
+local Fusion = require(script.Parent.Fusion)
+function W.Fusion(ctx) ctx.petCard = W.petCard; return Fusion.build(ctx) end
 
 function W.Index(ctx)
 	local s = ctx.s

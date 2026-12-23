@@ -10,6 +10,8 @@ local C = script.Parent
 local Mesh, Fx, World, Pets, Puppet, Hatch, Travel, Tutorial = require(C.Mesh), require(C.Fx), require(C.World), require(C.Pets), require(C.Puppet), require(C.Hatch), require(C.Travel), require(C.Tutorial)
 local Meteor, Sky = require(C.Meteor), require(C.Sky)
 local Cam = require(C.Cam)
+local Fuse = require(C.Fuse)
+local Roam, Plates = require(C.Roam), require(C.Plates)
 local Treadmill, Veil = require(script.Parent.Treadmill), require(C.Veil)
 require(C.Body)
 -- the server builds R6 characters itself, so the camera is told whom to follow
@@ -68,6 +70,7 @@ workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 fit()
 local Boss = require(script.Parent.Boss)
 Hatch.gui, Travel.gui, Tutorial.gui, Boss.gui, Meteor.gui = topFull, topFull, topFull, topFull, topFull
+Fuse.gui, Roam.gui = topFull, topFull
 
 -- loading picture; studs and icons can be drawn from the very first frame
 task.spawn(Art.load)
@@ -300,7 +303,7 @@ end
 local shown = { coins = 0, gems = 0, speed = 0 } :: { [string]: number }
 local teamKey, boostKey = "", ""
 local before: { [string]: number }? = nil -- presents that were waiting a moment ago
-local NEWS = { Quests = "Quest done! Your prize is in Rewards", Goals = "Goal reached! Your prize is in Rewards", Index = "Pet index: a new prize is waiting!" } :: { [string]: string }
+local NEWS = { Quests = "Quest done! Your prize is in Rewards", Goals = "Goal reached! Your prize is in Rewards", Index = "Pet index: a new prize is waiting!", Fusion = "Your new pet is ready! Claim it in the Fusion Lab" } :: { [string]: string }
 local function refreshHud()
 	if not s or World.id == 0 then return end
 	refreshCtx()
@@ -310,6 +313,7 @@ local function refreshHud()
 		hud.root.Parent = hudFull
 		slide()
 	end
+	Fuse.sign(L.fuseLeft(s, now()))
 	hud.zone.Text = ctx.zoneName
 	local bar = hud.goal
 	Kit.fill(bar, ctx.goal, 0.35)
@@ -608,6 +612,10 @@ act = function(name: string, ...: any): (boolean, any)
 		return true
 	end
 	if name == "Hatch" and (locked or hatching or Hatch.busy) then return false end
+	if name == "FuseClaim" then
+		if locked or Hatch.busy then return false end
+		if L.fuseLeft(s, now()) == 0 and #s.pets < L.storage(s) then close() end -- at once: an open window would show the new pet before the film
+	end
 	if name == "Spin" and spinning then return false end
 	local args = { ... }
 	if name == "Spin" then Gain.quiet = true end
@@ -640,6 +648,17 @@ act = function(name: string, ...: any): (boolean, any)
 			Fx.sound("error")
 			ctx.redraw()
 		end
+		return ok, extra
+	end
+	if name == "FuseClaim" and ok then
+		locked = true
+		close()
+		cinema(true)
+		Fuse.play(extra)
+		cinema(false)
+		locked = false
+		Pets.celebrate()
+		note(L.pet(extra.id).name .. " joined your pets!", true)
 		return ok, extra
 	end
 	if name == "Spin" and ok then
@@ -680,7 +699,10 @@ act = function(name: string, ...: any): (boolean, any)
 				Fx.shake(0.8)
 			end
 			Fx.sound("rare")
-		elseif name == "Fuse" or name == "Unlock" then
+		elseif name == "Fuse" then
+			ctx.ui.fuse = nil
+			Fuse.start()
+		elseif name == "Unlock" then
 			Fx.sound("rare")
 		elseif not gift and name ~= "Setting" and name ~= "Equip" and name ~= "Lock" then
 			Fx.sound("buy")
@@ -712,6 +734,10 @@ local function setTarget(b: any)
 end
 -- the damage starts when the first pet has run up and struck
 Mob.foe = Pets.foe
+Mob.struck, Roam.ground = Roam.struck, Pets.ground
+Roam.mine = function() return Pets.target end
+Roam.free = function() return not locked and World.progress == 1 and not Treadmill.running() and not Hatch.busy end
+Roam.bite = function(i: number) task.spawn(function() Act:InvokeServer("Bite", i) end) end
 World.opened = function(z: number): boolean return s ~= nil and s.unlocked[World.id .. "" .. z] == true end
 Pets.onStrike = function(b: any) if b == Pets.target then Target:FireServer(b.i) end end
 local function nearest(range: number, foe: boolean?): any
@@ -910,6 +936,7 @@ function On.Break(i: number)
 	if Pets.target == b then Pets.target = nil; Pets.celebrate() end
 end
 function On.Back(i: number) World.breakable(i, true) end
+On.Hunt, On.Health, On.Fell = Roam.hunt, Roam.health, Roam.fell
 Boss.now = now
 local Acts = require(C.BossActs)
 local PetPower = require(C.PetPower)
@@ -1455,17 +1482,20 @@ RunS.RenderStepped:Connect(function(dt: number)
 	Pets.step(dt, t, parts, frames)
 	Stars.step(t, dt, parts, frames)
 	Pets.stepStands(dt, t, eye, parts, frames)
+	Roam.step(dt, eye)
+	Plates.mine = Pets.target
+	Plates.step(dt, t, eye, locked)
 	Mob.step(dt, t, eye, parts, frames)
 	Water.step(t, eye, parts, frames)
 	if #parts > 0 then workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged) end
 	World.wind(t, eye)
 	if not root or not hum or not s then return end
 	local b = Pets.target
-	if b and b.alive then
+	if b and b.alive and (b.boss or not b.foe) then -- the other enemies always have a plate, see Plates
 		hpShown += (b.hp - hpShown) * (1 - math.exp(-dt * 14))
-		hpAt.WorldPosition = b.cf.Position + Vector3.new(0, if b.boss then b.top + 2.5 else (if b.foe then 13.4 else 10.2) * b.s, 0)
+		hpAt.WorldPosition = b.cf.Position + Vector3.new(0, if b.boss then b.top + 2.5 else 10.2 * b.s, 0)
 		hpGui.Size = if b.boss then UDim2.fromScale(22, 7) else UDim2.fromScale(9, 2.9)
-		hpName.Text = if b.boss then "" elseif b.foe then b.foe.title else FOE[b.kind] or b.kind
+		hpName.Text = if b.boss then "" else FOE[b.kind] or b.kind
 		hpFill.Size = UDim2.fromScale(math.clamp(hpShown, 0.02, 1), 1)
 		hpFill.BackgroundColor3 = Color3.fromRGB(230, 62, 72):Lerp(Theme.Green, hpShown)
 		hpGui.Enabled = not locked
@@ -1565,6 +1595,7 @@ Meteor.landed = function()
 	Fx.tween(k, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
 	task.delay(0.5, function() k:Destroy() end)
 end
+Fuse.show, Fuse.bag, Fuse.landed = function() cinema(false) end, Meteor.bag, Meteor.landed
 local shownSecret = false
 Tutorial.welcome(function()
 	local away_ = info.offline or 0

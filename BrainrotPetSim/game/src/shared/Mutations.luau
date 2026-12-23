@@ -122,6 +122,7 @@ LETTERS.Ruby = { rgb(255, 60, 116), rgb(178, 0, 34) }
 LETTERS.Magma = { rgb(255, 196, 30), rgb(224, 34, 8) }
 LETTERS.Galaxy = { rgb(236, 90, 255), rgb(86, 70, 255) }
 LETTERS.Divine = { rgb(255, 250, 214), rgb(255, 186, 40) }
+function M.letters(id: string, a: Color3, b: Color3) LETTERS[id] = { a, b } end -- two more colours for shining letters
 local WHITE = Color3.new(1, 1, 1)
 local RUN, WIDE = 0.6, 0.24 -- seconds the light needs; half of its width
 -- from, share: which part of the label the word covers

@@ -10,8 +10,17 @@ return {
 	CritMult = 3, EventEvery = 480, EventTime = 60, EventMult = 2,
 	RebirthBase = 1e7, RebirthStep = 30, RebirthBonus = 0.5,
 	Tiers = { { name = "Normal", mult = 1 }, { name = "Golden", mult = 3 }, { name = "Rainbow", mult = 8 } }, FuseCount = 5,
+	-- a win in an arena pays what the team earns in so many seconds of fighting in the best open zone; least and most: times the reward of that zone
+	Arena = { time = 30, least = 15, most = 90, wait = 60 },
+	-- the Fusion Lab: seconds every pet adds to the work; gem: so many seconds are skipped for one gem; how strong the new pet is compared with the strongest one put in: from low to same, to better, to much;
+	-- the chances grow from the first number to the second: weak pets around one strong pet help little, five equal ones help most. All of it stands in the window
+	Fuse = { time = { Common = 12, Uncommon = 30, Rare = 60, Epic = 150, Legendary = 360, Secret = 720, Mythic = 1200 }, gem = 12, low = 0.85, same = 1.5, better = 4, much = 12, oddsBetter = { 18, 48 }, oddsMuch = { 2, 12 } } :: any,
 	-- multipliers of hp and reward
 	Breakables = { Coins = { hp = 1, reward = 1, respawn = 6 }, Crate = { hp = 3, reward = 3.3, respawn = 9 }, PiggyBank = { hp = 8, reward = 9.5, respawn = 14 }, Chest = { hp = 25, reward = 32, respawn = 45 }, ChestSecret = { hp = 60, reward = 90, respawn = 120 }, Boss = { hp = 230, reward = 340, respawn = 420 } } :: { [string]: { hp: number, reward: number, respawn: number } },
+	-- ordinary enemies walk (studs per second) up to `roam` studs around their place. Now and then one hunts a player within `see` studs: chance every half second, for `time` seconds,
+	-- never faster than the player; `rest`: quiet seconds afterwards. A blow takes `damage` of 100 HP, who is beaten loses the part `lose` of his coins.
+	-- Nobody is hunted before he has beaten `after` enemies. heal: HP per half second when `calm` seconds passed without a blow
+	Hunt = { walk = 5.5, run = 21, roam = 13, back = 9, see = 34, leash = 78, chance = 0.09, time = 13, rest = { 14, 30 }, damage = 14, lose = 0.05, after = 3, heal = 4, calm = 5 },
 	-- a boss visits every world with players in it: first after so many seconds, then every so many; it leaves when nobody fights it any more.
 	-- the whole loot goes to the player who did the most damage. secret, mythic: chance of its pet
 	Boss = { first = 75, every = 420, stay = 300, secret = 0.12, mythic = 0.02, gems = 30, size = 2.4 },
@@ -20,18 +29,20 @@ return {
 	-- special attacks of rare pets in a fight with a boss (client/PetPower): seconds between two of one pet, seconds until it lands, times the power of the pet; gap = seconds between two of one team
 	Special = { Legendary = { every = 12, hit = 2.2, mult = 8 }, Secret = { every = 16, hit = 3, mult = 15 }, gap = 3 } :: any,
 	GemChance = 0.05,
+	-- everything here costs coins; the price of the next level is `grow` times higher
 	Upgrades = {
-		{ id = "power", name = "Pet Power", icon = "Sword", text = "+10% damage", step = 0.10, max = 25, cost = 15, grow = 1.35 },
-		{ id = "luck", name = "Egg Luck", icon = "Clover", text = "+6% egg luck", step = 0.06, max = 20, cost = 20, grow = 1.4 },
-		{ id = "magnet", name = "Magnet", icon = "Magnet", text = "+15% pickup range", step = 0.15, max = 12, cost = 12, grow = 1.35 },
-		{ id = "slots", name = "Pet Slot", icon = "Paw", text = "+1 equipped pet", step = 1, max = 5, cost = 5000, grow = 60, coins = true },
-		{ id = "storage", name = "Storage", icon = "Backpack", text = "+20 pet storage", step = 20, max = 20, cost = 25, grow = 1.3 },
+		{ id = "power", name = "Pet Power", icon = "Sword", text = "+10% damage", step = 0.10, max = 25, cost = 250, grow = 4.2 },
+		{ id = "luck", name = "Egg Luck", icon = "Clover", text = "+6% egg luck", step = 0.06, max = 20, cost = 1000, grow = 5 },
+		{ id = "magnet", name = "Magnet", icon = "Magnet", text = "+15% pickup range", step = 0.15, max = 12, cost = 400, grow = 6 },
+		{ id = "slots", name = "Pet Slot", icon = "Paw", text = "+1 equipped pet", step = 1, max = 5, cost = 5000, grow = 60 },
+		{ id = "storage", name = "Storage", icon = "Backpack", text = "+20 pet storage", step = 20, max = 20, cost = 800, grow = 4 },
 	},
+	-- never sold for gems: only the packs of the shop, presents and codes give them
 	Boosts = {
-		{ id = "coins", name = "2x Coins", icon = "PotionCoins", kind = "coins", mult = 2, time = 600, cost = 40 },
-		{ id = "luck", name = "2x Luck", icon = "PotionLuck", kind = "luck", mult = 2, time = 600, cost = 50 },
-		{ id = "damage", name = "2x Damage", icon = "PotionDamage", kind = "dmg", mult = 2, time = 600, cost = 45 },
-		{ id = "speed", name = "Fast Attacks", icon = "PotionSpeed", kind = "speed", mult = 1.5, time = 600, cost = 35 },
+		{ id = "coins", name = "2x Coins", icon = "PotionCoins", kind = "coins", mult = 2, time = 600 },
+		{ id = "luck", name = "2x Luck", icon = "PotionLuck", kind = "luck", mult = 2, time = 600 },
+		{ id = "damage", name = "2x Damage", icon = "PotionDamage", kind = "dmg", mult = 2, time = 600 },
+		{ id = "speed", name = "Fast Attacks", icon = "PotionSpeed", kind = "speed", mult = 1.5, time = 600 },
 	},
 	-- Robux. Put the ids from your Creator Dashboard here; while an id is 0 the price button can be pressed but nothing happens and nothing is given.
 	-- badge: small yellow letters on the picture. The starter pack is a pass too: its things are given once

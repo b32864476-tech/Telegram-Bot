@@ -4,7 +4,7 @@ local Players, RunS = game:GetService("Players"), game:GetService("RunService")
 local Shared = script.Parent.Parent.Shared
 local Fx, World, Pets = require(script.Parent.Fx), require(script.Parent.World), require(script.Parent.Pets)
 local Cam = require(script.Parent.Cam)
-local Block, Puppet = require(script.Parent.Block), require(script.Parent.Puppet)
+local Block = require(script.Parent.Block)
 local Kit = require(script.Parent.ui.Kit)
 local L, Places, Theme = require(Shared.Logic), require(Shared.Places), require(Shared.Theme)
 local T = {}
@@ -76,41 +76,6 @@ function T.welcome(ready: () -> (), scene: ((CFrame, Vector3) -> boolean)?)
 	local go = false
 	local FLY = 2 -- seconds of the flight behind the back after PLAY
 	local play = Kit.button("PLAY", Theme.Green, { Size = UDim2.fromOffset(320, 92), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 800), TextSize = 46, Radius = 22, Stroke = 5, ZIndex = 60, Parent = logo }, function() go = true end)
-	-- who has no pets yet stands among those that can be won
-	local guests: { any } = {}
-	local yard = Instance.new("Folder")
-	yard.Name, yard.Parent = "Guests", workspace
-	if (me:GetAttribute("Pets") or "") == "" then
-		task.spawn(function()
-			local list = {}
-			for z = 1, 4 do local e = L.egg("W" .. World.id .. "E" .. z); if e then table.insert(list, e.pets[#e.pets].id); table.insert(list, 1, e.pets[#e.pets - 1].id) end end
-			for i = 1, math.min(#list, 6) do
-				local rig = Puppet.new("Pets", list[i], 1, yard)
-				if not yard.Parent then return end
-				if rig then
-					local k = math.min(7 / rig.height, 4.2 / rig.wide, 1.6)
-					rig:destroy()
-					table.insert(guests, { rig = Puppet.new("Pets", list[i], k, yard), i = i })
-				end
-			end
-		end)
-	end
-	local function guestStep(t: number, a: number) -- a: the side of the camera
-		local r = body()
-		if not r or #guests == 0 then return end
-		local parts, frames = {}, {}
-		for _, g in guests do
-			local side = if g.i % 2 == 0 then 1 else -1
-			local n = (g.i + 1) // 2
-			local q = a + side * (math.pi / 2 + (n - 1) * 0.5) -- a half circle behind the player
-			local p = r.Position + Vector3.new(math.sin(q), 0, math.cos(q)) * (6 + 5.5 * n)
-			g.y = g.y or Pets.ground(p) or (r.Position.Y - 3)
-			g.at = g.at or p
-			local own = (t * 0.21 + g.i * 0.37) % 1 -- jumps for joy now and then
-			g.rig:pose(CFrame.new(Vector3.new(g.at.X, g.y, g.at.Z)) * CFrame.Angles(0, math.pi + a + side * 0.12, 0), { t = t + g.i * 3.1, speed = 0, phase = 0, seed = g.i * 1.7, joy = if own > 0.8 then (own - 0.8) / 0.2 else nil }, parts, frames, math.clamp((t - 1.5 - g.i * 0.1) * 3, 0.02, 1))
-		end
-		workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
-	end
 	cam.CameraType = Enum.CameraType.Scriptable
 	for _, x in letters do
 		task.delay(0.5 + x.d, function()
@@ -152,7 +117,6 @@ function T.welcome(ready: () -> (), scene: ((CFrame, Vector3) -> boolean)?)
 		local eye, look = O + Vector3.new(math.cos(a) * far, 330 - 170 * smooth(t / 6), math.sin(a) * far), O + Vector3.new(0, 20, 0)
 		local eye2, look2 = nil :: Vector3?, nil :: Vector3?
 		if t > 1 then eye2, look2 = hero(t) end
-		if angle then guestStep(t, angle) end
 		local k = math.clamp((t - 1.4) / 5, 0, 1)
 		k = k * k * (3 - 2 * k) -- softly out of the sky; the eyes stay on the goal the whole way
 		if eye2 and look2 then eye, look = eye:Lerp(eye2, k), look:Lerp(look2, math.min(k * 1.4, 1)) end
@@ -202,8 +166,6 @@ function T.welcome(ready: () -> (), scene: ((CFrame, Vector3) -> boolean)?)
 	if not scene then task.delay(FLY - 0.75 + 0.8 * math.clamp(((eye1 or cam.CFrame.Position) - (body() and (body() :: BasePart).Position or O)).Magnitude / 300 - 0.13, 0, 1), ready) end
 	Fx.sound("whoosh", 1, 0.7)
 	Pets.celebrate()
-	for _, g in guests do Fx.burst(g.at + Vector3.new(0, 3, 0), Theme.Yellow, 9, 16, 1.2, "star") end
-	yard:Destroy()
 	if scene then
 		scene(if eye1 then CFrame.lookAt(eye1, look1) else cam.CFrame, speed)
 		ready()

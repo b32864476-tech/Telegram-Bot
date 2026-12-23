@@ -6,7 +6,7 @@ local M = {}
 M.Tips = {
 	"Pets fight on their own. Bring them close to the coins!",
 	"A pet can hatch with a mutation. The rarer it is, the stronger its boosts.",
-	"Five equal pets make one Golden pet in the Fusion Lab.",
+	"Put any five pets into the Fusion Lab and get a new one.",
 	"Spin the Lucky Wheel every hour for a free prize.",
 	"Better eggs wait in every new zone.",
 	"Gifts grow while you play. Take them in Rewards!",

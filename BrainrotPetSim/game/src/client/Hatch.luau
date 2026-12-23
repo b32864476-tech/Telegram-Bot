@@ -35,7 +35,8 @@ local function moveHalf(rig: any, limb: string, cf: CFrame, scale: number)
 end
 
 -- plate with the name, rarity and boost of a new pet. returns its UIScale
-function H.card(gui: Frame, g: { id: string, new: boolean, mut: string?, size: string? }, i: number, n: number): any
+function H.card(gui: Frame, g: { id: string, new: boolean, mut: string?, size: string?, tier: number? }, i: number, n: number): any
+	local tier = g.tier or 1
 	local d = L.pet(g.id)
 	local col = Theme.Rarity[d.rarity]
 	local many = n > 1
@@ -43,11 +44,11 @@ function H.card(gui: Frame, g: { id: string, new: boolean, mut: string?, size: s
 	local scale = Kit.new("UIScale", { Scale = 0, Parent = card })
 	local plate = Kit.block(Kit.shade(col, 0.72), { Name = "Plate", Look = "plate", Studs = 28, Size = UDim2.fromScale(1, 1), Radius = 13, Stroke = 5, ZIndex = 21, Parent = card })
 	local wide = if many then 340 else 580
-	local boost = L.boostText({ uid = "", id = g.id, tier = 1, mut = g.mut, size = g.size })
+	local boost = L.boostText({ uid = "", id = g.id, tier = tier, mut = g.mut, size = g.size })
 	local name = Kit.text(d.name, Kit.fit(d.name, if many then 30 else 44, wide), { Size = UDim2.new(1, 0, 0, 56), Position = UDim2.fromOffset(0, 26), ZIndex = 22, Parent = plate })
 	if d.rarity == "Secret" then Kit.shine(name, "SecretLight") else Kit.rare(name, d.rarity) end -- the plate is black already
 	Kit.text(boost, Kit.fit(boost, if many then 18 else 25, wide), { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 82), TextColor3 = Color3.fromRGB(170, 255, 236), ZIndex = 22, Parent = plate })
-	local power = L.fmt(L.petPower({ uid = "", id = g.id, tier = 1, mut = g.mut, size = g.size }))
+	local power = L.fmt(L.petPower({ uid = "", id = g.id, tier = tier, mut = g.mut, size = g.size }))
 	Kit.rarity(d.rarity, 22, { Size = UDim2.fromOffset(160, 40), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.5, -6, 1, -28), ZIndex = 22, Parent = plate })
 	Kit.power(power, 23, { Size = UDim2.fromOffset(160, 40), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, 6, 1, -28), ZIndex = 22, Parent = plate })
 	local up = if g.new then -28 else -10 -- size and mutation stand over the plate
@@ -56,9 +57,10 @@ function H.card(gui: Frame, g: { id: string, new: boolean, mut: string?, size: s
 		Kit.text(grown.name, if many then 30 else 40, { Name = "Size", FontFace = Theme.Round, Size = UDim2.new(1, 0, 0, 46), Position = UDim2.fromOffset(0, up - 44), ZIndex = 24, Outline = 5, Parent = plate })
 		up -= 44
 	end
-	if g.mut then
-		local word = Kit.text(Mut.label(g.mut, 1) :: string, if many then 46 else 66, { Name = "Mutation", FontFace = Theme.Round, Size = UDim2.new(1, 0, 0, 76), Position = UDim2.fromOffset(0, up - 70), ZIndex = 24, Outline = 6, Parent = plate })
-		Kit.shine(word, g.mut)
+	if g.mut or tier > 1 then
+		local label = Mut.label(g.mut, tier) :: string
+		local word = Kit.text(label, if many then 46 else Kit.fit(label, 66, 900), { Name = "Mutation", FontFace = Theme.Round, Size = UDim2.new(1, 0, 0, 76), Position = UDim2.fromOffset(0, up - 70), ZIndex = 24, Outline = 6, Parent = plate })
+		Kit.shine(word, Mut.look(g.mut, tier) :: string)
 	end
 	if g.new then
 		local tag = Kit.block(Theme.Yellow, { Name = "New", Look = "plate", Size = UDim2.fromOffset(120, 42), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 0), Radius = 10, Stroke = 4, ZIndex = 23, Parent = plate })

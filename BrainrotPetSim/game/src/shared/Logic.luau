@@ -12,6 +12,7 @@ export type State = {
 	daily: number, spin: number, spins: number, unlocked: { [string]: boolean }, joined: number, last: number, playtime: number,
 	receipts: { [string]: boolean }, eggs: number, tutorial: number,
 	streak: number, stats: { [string]: number }, quests: any, goals: { [string]: number }, book: number,
+	fuse: any, -- {} or { pets, start, ready }: what lies in the machine of the Fusion Lab
 }
 local Data: any = nil
 local PET: { [string]: any } = {}
@@ -56,7 +57,7 @@ function L.clock(sec: number): string
 end
 
 function L.new(now: number): State
-	return { coins = 100, gems = 10, speed = 0, rebirths = 0, world = 1, zone = 1, total = 0, donated = 0, pets = {}, index = {}, up = {}, boosts = {}, gifts = {}, codes = {}, settings = { music = true, musicVol = 0.7, sfx = true, fast = false, others = true, auto = false, skip = false, speed = true }, passes = {}, daily = 0, spin = 0, spins = 0, unlocked = { ["11"] = true }, joined = now, last = now, playtime = 0, receipts = {}, given = {}, promise = {}, eggs = 0, tutorial = 0, streak = 0, stats = {}, quests = { day = 0, n = {}, got = {} }, goals = {}, book = 0 }
+	return { coins = 100, gems = 10, speed = 0, rebirths = 0, world = 1, zone = 1, total = 0, donated = 0, pets = {}, fuse = {}, index = {}, up = {}, boosts = {}, gifts = {}, codes = {}, settings = { music = true, musicVol = 0.7, sfx = true, fast = false, others = true, auto = false, skip = false, speed = true }, passes = {}, daily = 0, spin = 0, spins = 0, unlocked = { ["11"] = true }, joined = now, last = now, playtime = 0, receipts = {}, given = {}, promise = {}, eggs = 0, tutorial = 0, streak = 0, stats = {}, quests = { day = 0, n = {}, got = {} }, goals = {}, book = 0 }
 end
 -- fills fields that old saves do not have yet
 function L.repair(s: any, now: number): State
@@ -67,13 +68,16 @@ function L.repair(s: any, now: number): State
 	for k, v in d.settings do
 		if type(s.settings[k]) ~= type(v) then s.settings[k] = v end
 	end
-	for i = #s.pets, 1, -1 do
-		local p = s.pets[i]
-		if type(p) ~= "table" or not PET[p.id] or not Config.Tiers[p.tier] then table.remove(s.pets, i) else
-			if not Mut.real(p.mut) then p.mut = nil end
-			if not Mut.size(p.size) then p.size = nil end
+	for _, list in { s.pets, s.fuse.pets or {} } do
+		for i = #list, 1, -1 do
+			local p = list[i]
+			if type(p) ~= "table" or not PET[p.id] or not Config.Tiers[p.tier] then table.remove(list, i) else
+				if not Mut.real(p.mut) then p.mut = nil end
+				if not Mut.size(p.size) then p.size = nil end
+			end
 		end
 	end
+	if s.fuse.pets and (#s.fuse.pets == 0 or type(s.fuse.ready) ~= "number" or type(s.fuse.start) ~= "number") then s.fuse = {} end
 	if type(s.quests.day) ~= "number" or type(s.quests.n) ~= "table" or type(s.quests.got) ~= "table" then s.quests = { day = 0, n = {}, got = {} } end
 	L.rescue(s)
 	return s
@@ -96,16 +100,15 @@ function L.upgradeCost(id: string, lvl: number): number
 	local u = L.upgrade(id)
 	return math.floor(u.cost * u.grow ^ lvl + 0.5)
 end
--- pays for one level; pet slots cost coins, everything else costs gems
+-- pays coins for one level
 function L.buyUpgrade(s: State, id: string): (boolean, string?)
 	local u = L.upgrade(id)
 	if not u then return false, "No such upgrade" end
 	local lvl = L.level(s, id)
 	if lvl >= u.max then return false, "Already at max" end
 	local cost = L.upgradeCost(id, lvl)
-	local money = if u.coins then "coins" else "gems"
-	if (s :: any)[money] < cost then return false, "Not enough " .. money end;
-	(s :: any)[money] -= cost
+	if s.coins < cost then return false, "Not enough coins" end
+	s.coins -= cost
 	s.up[id] = lvl + 1
 	return true
 end
@@ -188,6 +191,18 @@ function L.reward(s: State, kind: string, w: number, z: number, now: number, eve
 	if kind == "Chest" or kind == "ChestSecret" then m *= L.boost(s, "chest", w, z, now) end
 	return base * m
 end
+-- coins for a win in an arena: grows with the pets, the upgrades and the zones of the player
+function L.arena(s: State, now: number): number
+	local A = Config.Arena
+	local bw, bz = 1, 1
+	for k in s.unlocked do
+		local w, z = tonumber(string.sub(k, 1, 1)) :: number, tonumber(string.sub(k, 2)) :: number
+		if L.zone(w, z).reward > L.zone(bw, bz).reward then bw, bz = w, z end
+	end
+	local q = L.zone(bw, bz)
+	local perSecond = L.damage(s, bw, bz, now) * L.boost(s, "speed", bw, bz, now) / Config.HitTime
+	return math.floor(math.clamp(perSecond * A.time / q.hp, A.least, A.most) * q.reward * L.boost(s, "coins", bw, bz, now))
+end
 
 -- luck moves weight from Common to the rest; the table always sums to 1
 function L.chances(eggId: string, luck: number): { { id: string, chance: number } }
@@ -251,27 +266,88 @@ function L.count(s: State, id: string, tier: number): number
 	end
 	return n
 end
-function L.fuse(s: State, id: string, tier: number, uid: string): (boolean, string?)
-	if not PET[id] or not Config.Tiers[tier + 1] then return false, "This pet is already Rainbow" end
-	if L.count(s, id, tier) < Config.FuseCount then return false, "You need " .. Config.FuseCount .. " equal pets" end
-	-- plain pets go first; if mutated ones are needed too, the best mutation and the biggest size stay on the new pet
-	local list, eq, mut, size, grown = {}, false, nil :: string?, nil :: string?, 0
-	for _, p in s.pets do if p.id == id and p.tier == tier and not p.lock then table.insert(list, p) end end
-	table.sort(list, function(a, b)
-		local x, y = L.petPower(a), L.petPower(b)
-		return if x == y then a.uid < b.uid else x < y
-	end)
-	for i = 1, Config.FuseCount do
-		local p = list[i]
-		eq = eq or (p.eq == true)
-		mut = p.mut or mut
-		local _, k = Mut.size(p.size)
-		if k > grown then size, grown = p.size, k end
-		table.remove(s.pets, table.find(s.pets, p) :: number)
+-- ---------- the Fusion Lab ----------
+-- what these pets can become: time = seconds of work, top = the strongest of them (its mutation and size stay), odds = whole percents of the pools: almost the same, better, much better
+function L.fusion(pets: { OwnedPet }): any
+	local F, top, best, sum, time = Config.Fuse, pets[1], 0, 0, 0
+	for _, p in pets do
+		local v = L.petPower(p)
+		sum += v
+		time += F.time[PET[p.id].rarity]
+		if v > best then top, best = p, v end
 	end
-	local p = L.give(s, id, uid, tier + 1, mut, size)
-	p.eq = eq or p.eq
+	local pools: { { any } } = { {}, {}, {} }
+	local high = PET[top.id].rarity == "Secret" or PET[top.id].rarity == "Mythic"
+	for _, d in Data.pets do
+		for tier = 1, #Config.Tiers do
+			local k = L.petPower({ uid = "", id = d.id, tier = tier, mut = top.mut, size = top.size }) / best
+			local n = if k < F.low then 0 elseif k <= F.same then 1 elseif k <= F.better then 2 elseif k <= F.much then 3 else 0
+			if n == 0 or d.id == top.id and tier == top.tier then continue end
+			if not high and (d.rarity == "Mythic" or d.rarity == "Secret" and n < 3) then continue end -- secret pets are only for the greatest luck
+			table.insert(pools[n], { id = d.id, tier = tier, w = 1 / tier })
+		end
+	end
+	if #pools[1] == 0 then pools[1] = { { id = top.id, tier = top.tier, w = 1 } } end
+	local share = math.clamp((sum / best / Config.FuseCount - 0.2) / 0.8, 0, 1)
+	local better = math.floor(F.oddsBetter[1] + (F.oddsBetter[2] - F.oddsBetter[1]) * share + 0.5)
+	local much = math.floor(F.oddsMuch[1] + (F.oddsMuch[2] - F.oddsMuch[1]) * share + 0.5)
+	if #pools[3] == 0 then better, much = better + much, 0 end
+	if #pools[2] == 0 then better = 0 end
+	return { time = time, top = top, odds = { 100 - better - much, better, much }, pools = pools }
+end
+function L.fuseLeft(s: State, now: number): number? return if s.fuse.pets then math.max(s.fuse.ready - now, 0) else nil end
+-- gems to finish the work at once
+function L.fuseCost(left: number): number return math.max(math.ceil(left / Config.Fuse.gem), 3) end
+function L.fuseSkip(s: State, now: number): (boolean, string?)
+	local left = L.fuseLeft(s, now)
+	if not left then return false, "The machine is empty" end
+	if left <= 0 then return true end
+	local cost = L.fuseCost(left)
+	if s.gems < cost then return false, "Not enough gems" end
+	s.gems -= cost
+	s.fuse.ready = now
 	return true
+end
+-- five pets go into the machine
+function L.fuse(s: State, uids: { any }, now: number): (boolean, string?)
+	if s.fuse.pets then return false, "The machine is busy" end
+	local list, seen = {}, {}
+	for _, uid in uids do
+		for _, p in s.pets do
+			if p.uid == uid and not seen[p] then
+				if p.lock then return false, "Locked pets stay with you" end
+				seen[p] = true
+				table.insert(list, p)
+			end
+		end
+	end
+	if #list ~= Config.FuseCount then return false, "Put in " .. Config.FuseCount .. " pets" end
+	if #s.pets <= #list then return false, "Keep one more pet for yourself" end
+	for _, p in list do table.remove(s.pets, table.find(s.pets, p) :: number) end
+	for _, p in list do p.eq = nil end
+	if #L.team(s) == 0 then L.best(s) end
+	s.fuse = { pets = list, start = now, ready = now + L.fusion(list).time }
+	return true
+end
+-- the player comes back for the new pet. r, r2: luck, 0..1
+function L.fuseClaim(s: State, now: number, r: number, r2: number, uid: string): (boolean, string?, any)
+	local left = L.fuseLeft(s, now)
+	if not left then return false, "The machine is empty" end
+	if left > 0 then return false, "Ready in " .. L.clock(left) end
+	if #s.pets >= L.storage(s) then return false, "Pet storage is full" end
+	local f = L.fusion(s.fuse.pets)
+	local rank = if r * 100 < f.odds[3] then 3 elseif r * 100 < f.odds[3] + f.odds[2] then 2 else 1
+	local pool, sum, acc = f.pools[rank], 0, 0
+	for _, q in pool do sum += q.w end
+	local pick = pool[1]
+	for _, q in pool do
+		acc += q.w / sum
+		if r2 < acc then pick = q break end
+	end
+	local out = { id = pick.id, tier = pick.tier, mut = f.top.mut, size = f.top.size, rank = rank, new = not s.index[pick.id .. pick.tier], from = s.fuse.pets }
+	L.give(s, pick.id, uid, pick.tier, f.top.mut, f.top.size)
+	s.fuse = {}
+	return true, nil, out
 end
 function L.remove(s: State, uid: string): (boolean, string?)
 	for i, p in s.pets do
@@ -382,7 +458,7 @@ function L.goalReady(s: State, g: any): boolean
 end
 -- how many presents wait in every window
 function L.waiting(s: State, now: number, session: number): { [string]: number }
-	local r = { Daily = if L.dailyReady(s, now) then 1 else 0, Quests = 0, Gifts = 0, Wheel = if now - s.spin >= Config.WheelWait then 1 else 0, Goals = 0, Index = if L.bookReady(s) then 1 else 0 }
+	local r = { Daily = if L.dailyReady(s, now) then 1 else 0, Quests = 0, Gifts = 0, Wheel = if now - s.spin >= Config.WheelWait then 1 else 0, Goals = 0, Index = if L.bookReady(s) then 1 else 0, Fusion = if L.fuseLeft(s, now) == 0 then 1 else 0 }
 	if s.quests.day == L.day(now) then
 		for i = 1, #Config.Quests do if L.questDone(s, i) and not s.quests.got[tostring(i)] then r.Quests += 1 end end
 	end

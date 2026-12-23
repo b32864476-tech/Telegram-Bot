@@ -2,11 +2,43 @@
 -- The camera goes back from a cinematic to the player without a jump: the camera of Roblox already works again,
 -- but for a moment the picture glides from the last cinematic frame to it.
 local RunS, Players = game:GetService("RunService"), game:GetService("Players")
+local World = require(script.Parent.World)
 local M = {}
 M.TIME = 0.9
 type Glide = { from: CFrame, fov: number, to: number, at: number, real: CFrame, seen: boolean }
 local glide: Glide? = nil
 local LAST = Enum.RenderPriority.Camera.Value
+
+-- The camera of Roblox looks through everything unseen, and the floors people walk on are unseen: it would sink into the ground.
+-- Here it comes closer along its own line and stops above the ground, above the water and in front of a cliff.
+local AIR, SEA = 0.9, 1.2 -- studs between the camera and the ground, the water
+local ray = RaycastParams.new()
+ray.FilterType = Enum.RaycastFilterType.Include
+local room = 1e4 -- how far from the player the camera may stand now
+local function dry(cf: CFrame, focus: Vector3, dt: number): CFrame
+	local way = cf.Position - focus
+	local far = way.Magnitude
+	if far < 0.6 or not World.folder then return cf end
+	local dir, free = way / far, far
+	if World.sea and focus.Y > World.sea + SEA and dir.Y < 0 then free = math.min(free, (focus.Y - World.sea - SEA) / -dir.Y) end
+	ray.FilterDescendantsInstances = { World.folder }
+	local from = 0
+	for _ = 1, 24 do -- trees, roofs and names are passed by, only the ground counts
+		if from >= free + 3 then break end
+		local r = workspace:Raycast(focus + dir * from, dir * (free + 3 - from), ray)
+		if not r then break end
+		from += r.Distance + 0.05
+		if r.Instance.Name == "Floor" or r.Instance.Name == "Sand" then
+			free = math.min(free, from - AIR / math.max(math.abs(dir:Dot(r.Normal)), 0.3))
+			break
+		end
+	end
+	free = math.max(free, 0.6)
+	-- at once closer, softly back
+	room = if free < room then free else room + (free - room) * (1 - math.exp(-dt * 9))
+	if free >= far and room > far - 0.05 then room = 1e4 end -- nothing in the way: zooming out is not held back
+	return if room < far then cf - way + dir * room else cf
+end
 
 -- fov: the field of view of the game
 function M.back(fov: number?)
@@ -39,10 +71,11 @@ RunS:BindToRenderStep("BPS_GlideA", LAST - 1, function()
 	if cam.CameraType ~= Enum.CameraType.Custom then glide = nil return end -- the next film has begun
 	cam.CFrame = g.real
 end)
-RunS:BindToRenderStep("BPS_GlideB", LAST + 1, function()
+RunS:BindToRenderStep("BPS_GlideB", LAST + 1, function(dt: number)
 	local g = glide
-	if not g then return end
 	local cam = workspace.CurrentCamera
+	if cam.CameraType == Enum.CameraType.Custom then cam.CFrame = dry(cam.CFrame, cam.Focus.Position, dt) end
+	if not g then return end
 	if cam.CameraType ~= Enum.CameraType.Custom then glide = nil return end
 	if not g.seen then g.seen, g.at = true, os.clock() end
 	g.real = cam.CFrame

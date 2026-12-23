@@ -33,15 +33,16 @@ for w, world in Worlds do
 	pad.Parent = workspace
 end
 
-type P = { s: any, save: boolean, joined: number, target: { number }?, nextHit: number, toy: any, hatch: any, calls: number, callT: number, dirty: boolean, best: number, minute: number, trip: number?, stun: number?, special: any }
+type P = { s: any, save: boolean, joined: number, target: { number }?, nextHit: number, toy: any, hatch: any, calls: number, callT: number, dirty: boolean, best: number, minute: number, trip: number?, stun: number?, special: any, quiet: number?, hurt: number?, bitten: boolean? }
 local all: { [Player]: P } = {}
 local boards: { [string]: { any } } = {}
+local Hunt: any = {} -- see hunting()
 local eventEnd = 0
 local rng = Random.new()
 local now = os.time
 
 -- ---------- breakables ----------
-type B = { hp: number, max: number, kind: string, zone: number, pos: Vector3, by: { [Player]: number }, back: number }
+type B = { hp: number, max: number, kind: string, zone: number, pos: Vector3, by: { [Player]: number }, back: number, hunt: Player?, till: number?, bit: number? }
 local breaks: { { B } } = {}
 for w, world in Worlds do
 	breaks[w] = {}
@@ -180,7 +181,16 @@ local function character(p: Player)
 		h.JumpPower, h.UseJumpPower = 66, true
 		h.CameraOffset = Vector3.new(0, 1.5 * (Config.BodyScale - 1) + 0.6, 0)
 		h.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
+		d.quiet = os.clock() + 12 -- nobody hunts him right after he has come
 		h.Died:Once(function()
+			if d.bitten and all[p] == d then -- beaten by an enemy: a part of the coins is gone
+				local lost = math.floor(d.s.coins * Config.Hunt.lose)
+				d.s.coins -= lost
+				d.dirty = true
+				Push:FireClient(p, "Fell", lost)
+				task.wait(1)
+			end
+			d.bitten = nil
 			task.wait(2)
 			if p.Parent then character(p) end
 		end)
@@ -299,6 +309,7 @@ Act.OnServerInvoke = function(p: Player, name: any, ...: any): ...any
 		for q, e in all do if q ~= p and e.s.world == d.s.world then Push:FireClient(q, "Stunned", p, (...) == true) end end
 		return true
 	end
+	if name == "Bite" then return Hunt.bite(p, d, (...)) end -- an enemy that hunts him has reached him
 	if name == "World" then -- health of everything in the current world
 		local out = {}
 		for i, b in breaks[d.s.world] do
@@ -338,6 +349,60 @@ Target.OnServerEvent:Connect(function(p: Player, i: any)
 	if type(i) ~= "number" or not breaks[d.s.world][i] then d.target = nil return end
 	d.target = { d.s.world, i }
 end)
+
+-- ---------- enemies that hunt a player. Where they stand is known to the clients (client/Roam): here is only who hunts whom ----------
+local function release(w: number, i: number, b: B)
+	local p = b.hunt
+	if not p then return end
+	b.hunt = nil
+	local d = all[p]
+	if d then d.quiet = os.clock() + rng:NextNumber(Config.Hunt.rest[1], Config.Hunt.rest[2]) end
+	inWorld(w, "Hunt", i, nil)
+end
+local function hunting()
+	local H, t = Config.Hunt, os.clock()
+	local busy: { [Player]: boolean } = {}
+	for w, list in breaks do
+		for i, b in list do
+			local p = b.hunt
+			if not p then continue end
+			local d, r = all[p], root(p)
+			local h = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+			if not d or d.s.world ~= w or not r or not h or h.Health <= 0 or b.back > 0 or t > (b.till or 0) or (r.Position - b.pos).Magnitude > H.leash then release(w, i, b) else busy[p] = true end
+		end
+	end
+	for p, d in all do
+		local r = root(p)
+		local h = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+		if not r or not h or h.Health <= 0 then continue end
+		if h.Health < h.MaxHealth and t - (d.hurt or -99) > H.calm then
+			h.Health = math.min(h.Health + H.heal, h.MaxHealth)
+			Push:FireClient(p, "Health", h.Health / h.MaxHealth, false)
+		end
+		if busy[p] or t < (d.quiet or 0) or (d.s.stats.foe or 0) < H.after or rng:NextNumber() > H.chance then continue end
+		local w = d.s.world
+		local near = {}
+		for i, b in breaks[w] do
+			if b.kind == "PiggyBank" and b.back == 0 and not b.hunt and b.hp == b.max and d.s.unlocked[w .. "" .. b.zone] and (r.Position - b.pos).Magnitude < H.see then table.insert(near, i) end
+		end
+		if #near > 0 then
+			local i = near[rng:NextInteger(1, #near)]
+			breaks[w][i].hunt, breaks[w][i].till = p, t + H.time
+			inWorld(w, "Hunt", i, p)
+		end
+	end
+end
+function Hunt.bite(p: Player, d: P, i: any): boolean
+	local b = if type(i) == "number" then breaks[d.s.world][i] else nil
+	local t, r = os.clock(), root(p)
+	local h = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+	if not b or b.hunt ~= p or b.back > 0 or t - (b.bit or -99) < 0.6 or not r or not h or h.Health <= 0 then return false end
+	b.bit, d.hurt = t, t
+	d.bitten = h.Health <= Config.Hunt.damage
+	Push:FireClient(p, "Health", math.max(h.Health - Config.Hunt.damage, 0) / h.MaxHealth, true)
+	h.Health = math.max(h.Health - Config.Hunt.damage, 0)
+	return true
+end
 
 -- ---------- fighting ----------
 -- who did the most damage to a boss (of those who are still in its world)
@@ -407,6 +472,7 @@ local function hurt(p: Player, w: number, i: number, b: B, power: number, crit: 
 	local dmg = math.min(power, b.hp)
 	b.hp -= dmg
 	b.by[p] = (b.by[p] or 0) + dmg
+	if b.hunt then release(w, i, b) end -- the pets are here: it lets the player go
 	local top = if b.kind == "Boss" then leader(w, b) else nil
 	inWorld(w, "Hit", i, b.hp / b.max, dmg, crit, p, top and top.DisplayName)
 	if b.hp <= b.max * 1e-9 then reward(w, i, b) end
@@ -446,7 +512,7 @@ task.spawn(function()
 				elseif not d.s.unlocked[w .. "" .. b.zone] then
 					d.target = nil
 					Push:FireClient(p, "Locked", w, b.zone)
-				elseif L.teamPower(d.s) > 0 and (r.Position - b.pos).Magnitude <= Config.HitRange * 1.35 then
+				elseif L.teamPower(d.s) > 0 and (r.Position - b.pos).Magnitude <= Config.HitRange * 1.35 + (if b.kind == "PiggyBank" then 40 else 0) then -- an enemy may have walked away from its place
 					d.nextHit = t + Config.HitTime / L.boost(d.s, "speed", w, b.zone, now())
 					local crit = rng:NextNumber() < math.min(L.boost(d.s, "crit", w, b.zone, now()) - 0.95, 0.75)
 					hurt(p, w, i, b, L.damage(d.s, w, b.zone, now()) * (if crit then Config.CritMult else 1), crit)
@@ -464,6 +530,7 @@ task.spawn(function()
 		task.wait(0.5)
 		tick += 1
 		local t = now()
+		hunting()
 		for w, list in breaks do
 			for i, b in list do
 				if b.back > 0 and t >= b.back then

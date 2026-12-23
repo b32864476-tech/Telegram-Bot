@@ -179,11 +179,6 @@ function M.build(ctx: any): any
 			small(area, i, y, BOOST[p.key], { icon = p.icon, title = p.name, amount = p.text, price = p.robux, tag = p.tag, click = buy(p) })
 		end
 	end
-	y += 246 + GAP
-	for n, b in Config.Boosts do
-		local left = (s.boosts[b.id] or 0) - ctx.now
-		small(area, n, y, BOOST[b.id], { icon = b.icon, title = b.name, amount = if left > 0 then "Active " .. L.clock(left) else "10 minutes", price = b.cost, gems = true, click = function() ctx.act("Boost", b.id) end })
-	end
 	y += 246 + 16
 	area.CanvasSize = px(0, y)
 	return w

@@ -26,17 +26,6 @@ function A.Lock(_, s, uid)
 	return false, "Pet not found"
 end
 function A.Upgrade(_, s, id) local k = text(id); if not k then return false end; return L.buyUpgrade(s, k) end
-function A.Boost(env, s, id)
-	for _, b in Config.Boosts do
-		if b.id == id then
-			if s.gems < b.cost then return false, "Not enough gems" end
-			s.gems -= b.cost
-			Core.boost(s, b.id, env.now)
-			return true, b.name .. " is active!"
-		end
-	end
-	return false, "No such boost"
-end
 function Core.boost(s: any, id: string, now: number)
 	for _, b in Config.Boosts do
 		if b.id == id then s.boosts[id] = math.max(s.boosts[id] or 0, now) + b.time end
@@ -152,11 +141,20 @@ function A.Setting(_, s, id, on)
 	s.settings[id] = on
 	return true
 end
-function A.Fuse(env, s, id, tier)
-	local k, t = text(id), int(tier, 1, 2)
-	if not k or not t then return false end
-	local ok, msg = L.fuse(s, k, t, env.uid())
-	return ok, if ok then Config.Tiers[t + 1].name .. " " .. L.pet(k).name .. "!" else msg, if ok then { id = k, tier = t + 1 } else nil
+function A.Fuse(env, s, uids)
+	if type(uids) ~= "table" or #uids ~= Config.FuseCount then return false, "Put in " .. Config.FuseCount .. " pets" end
+	if not env.near("EggShop", s.world, 0) then return false, "Come to the Fusion Lab" end
+	return L.fuse(s, uids, env.now)
+end
+function A.FuseSkip(env, s)
+	if not env.near("EggShop", s.world, 0) then return false, "Come to the Fusion Lab" end
+	return L.fuseSkip(s, env.now)
+end
+function A.FuseClaim(env, s)
+	if not env.near("EggShop", s.world, 0) then return false, "Come to the Fusion Lab" end
+	local ok, msg, out = L.fuseClaim(s, env.now, env.random(), env.random(), env.uid())
+	if ok then L.bump(s, "fuse", 1) end
+	return ok, msg, out
 end
 function A.Rebirth(_, s)
 	local ok, msg = L.rebirth(s)
@@ -208,7 +206,7 @@ function A.Toy(env, s, kind, i)
 	if env.now - (env.toy[key] or -1e9) < (if k == "Treadmill" then 20 else 45) or env.now - (env.toy.any or 0) < 1 then return false end
 	if not env.near(k, s.world, n) then return false end
 	env.toy[key], env.toy.any = env.now, env.now
-	local coins = L.scale(s) * r * 2
+	local coins = if k == "Pen" then L.arena(s, env.now) else L.scale(s) * r * 4
 	L.bump(s, "toy", 1)
 	local fast = 0
 	if k == "Treadmill" then

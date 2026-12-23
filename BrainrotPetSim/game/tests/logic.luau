@@ -68,10 +68,18 @@ ok("unequip", (act("Equip", s.pets[1].uid)) and (act("Equip", s.pets[4].uid)))
 ok("locked zone egg", not (act("Hatch", "W1E2", 1)))
 ok("lock", (act("Lock", s.pets[1].uid)) and not (act("Delete", s.pets[1].uid)))
 ok("delete", (act("Delete", s.pets[2].uid)) and #s.pets == 3)
-for _ = 1, 5 do L.give(s, "CapybarelloTosterino", "f" .. id, 1); id += 1 end
+local five = {}
+for _ = 1, 5 do L.give(s, "CapybarelloTosterino", "f" .. id, 1); table.insert(five, "f" .. id); id += 1 end
 s.pets[1].lock = nil
-ok("fuse", (act("Fuse", "CapybarelloTosterino", 1)))
-ok("fuse again", not (act("Fuse", "CapybarelloTosterino", 2)))
+ok("four are too few", not (act("Fuse", { five[1], five[2], five[3], five[4] })))
+ok("one pet twice", not (act("Fuse", { five[1], five[1], five[2], five[3], five[4] })))
+ok("fuse", (act("Fuse", five)) and s.fuse.pets ~= nil)
+ok("busy", not (act("Fuse", five)))
+ok("claim too early", not (act("FuseClaim")))
+s.gems = 1000
+ok("skip", (act("FuseSkip")) and s.gems < 1000)
+ok("claim", (act("FuseClaim")) and s.fuse.pets == nil)
+ok("arena grows", L.arena(s, now) >= 15 * L.scale(s))
 s.gems = 1e6
 s.coins = 1e30
 for _, u in Config.Upgrades do
@@ -80,7 +88,7 @@ for _, u in Config.Upgrades do
 	ok("upgrade " .. u.id, k == u.max)
 end
 ok("slots", L.slots(s) == 8)
-for _, b in Config.Boosts do ok("boost", (act("Boost", b.id)) and s.boosts[b.id] == now + b.time) end
+for _, b in Config.Boosts do ok("boosts are not for gems", not (act("Boost", b.id))) end
 for _, c in { "RELEASE", " brainrot ", "lucky", "studs" } do ok("code " .. c, (act("Code", c)) and not (act("Code", c))) end
 for i, g in Config.Gifts do ok("gift early", not (act("Gift", i))); ok("gift", (Core.act(env(g.min * 60), s, "Gift", i))) end
 ok("daily", (act("Daily")) and not (act("Daily")))
@@ -235,8 +243,9 @@ do -- mutations and sizes
 	end
 	local q = L.new(now)
 	for k = 1, 5 do L.give(q, "GattinoCactusini", "f" .. k, 1, if k == 2 then "Ruby" else nil, if k == 4 then "Large" else nil) end
-	L.fuse(q, "GattinoCactusini", 1, "new")
-	ok("fusion keeps the best", #q.pets == 1 and q.pets[1].mut == "Ruby" and q.pets[1].size == "Large" and q.pets[1].tier == 2)
+	L.give(q, "GattinoCactusini", "stay", 1)
+	ok("goes in", (L.fuse(q, { "f1", "f2", "f3", "f4", "f5" }, now)))
+	ok("fusion keeps the best", (L.fuseClaim(q, now + 1e5, 0.99, 0.5, "new")) and #q.pets == 2 and q.pets[2].mut == "Ruby")
 	q.pets[1].mut, q.pets[1].size = "Golden", "Tiny"
 	L.repair(q, now)
 	ok("unknown ones are cleaned", q.pets[1].mut == nil and q.pets[1].size == nil)
@@ -263,7 +272,7 @@ while guard < 3000000 do
 		st.coins += L.reward(st, kind, w, z, now, false)
 	end
 	if rand() < Config.GemChance then st.gems += 1 end
-	if st.gems >= L.upgradeCost("power", L.level(st, "power")) then L.buyUpgrade(st, "power") end
+	if st.coins >= 3 * L.upgradeCost("power", L.level(st, "power")) then L.buyUpgrade(st, "power") end
 	if L.level(st, "slots") < 5 and st.coins > L.upgradeCost("slots", L.level(st, "slots")) * 2 then L.buyUpgrade(st, "slots") end
 	local e
 	for _, x in E.data.eggs do if x.world == w and x.zone == z then e = x end end

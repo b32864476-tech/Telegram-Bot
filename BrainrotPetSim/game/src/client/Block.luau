@@ -7,11 +7,14 @@ local grid: { [number]: { Item } } = {}
 M.count = 0
 local function key(x: number, z: number): number return (x // CELL) * 65536 + z // CELL end
 function M.clear()
-	grid = {}
+	grid, moving = {}, {}
 	M.count = 0
 end
+local moving: { [any]: { q: Item, cells: { number } } } = {} -- things with an owner that may walk away
 local function put(q: Item)
 	M.count += 1
+	local cells = {}
+	if q.owner then moving[q.owner] = { q = q, cells = cells } end
 	local ex = math.abs(q.u.X) * q.hx + math.abs(q.u.Y) * q.hz + 5
 	local ez = math.abs(q.u.Y) * q.hx + math.abs(q.u.X) * q.hz + 5
 	for i = (q.x - ex) // CELL, (q.x + ex) // CELL do
@@ -20,8 +23,25 @@ local function put(q: Item)
 			local c = grid[k]
 			if not c then c = {}; grid[k] = c end
 			table.insert(c, q)
+			if q.owner then table.insert(cells, k) end
 		end
 	end
+end
+-- the thing of this owner stands somewhere else now
+function M.move(owner: any, x: number, z: number)
+	local w = moving[owner]
+	if not w then return end
+	local q = w.q
+	local same = q.x // 3 == x // 3 and q.z // 3 == z // 3
+	q.x, q.z = x, z
+	if same then return end -- the cells reach 5 studs further than the thing
+	for _, k in w.cells do
+		local c = grid[k]
+		local i = c and table.find(c, q)
+		if i then table.remove(c, i) end
+	end
+	M.count -= 1
+	put(q)
 end
 -- base: height of the ground there. What is lower than a step or hangs over the heads is no obstacle
 function M.add(cf: CFrame, size: Vector3, base: number, owner: any?)

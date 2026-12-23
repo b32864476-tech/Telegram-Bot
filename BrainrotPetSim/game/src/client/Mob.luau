@@ -4,6 +4,7 @@
 local Fx, World = require(script.Parent.Fx), require(script.Parent.World)
 local M = {}
 M.foe = nil :: ((any, number) -> any)? -- a pet that is attacking this breakable
+M.struck = nil :: ((any) -> ())? -- a blow against a player lands, see Roam
 M.eyes = nil :: ((any) -> Vector3?)? -- the player a boss looks at, see BossActs
 local sin, abs, clamp, A = math.sin, math.abs, math.clamp, CFrame.Angles
 local function bump(x: number, a: number, b: number, c: number): number -- 0 at a, 1 at b, 0 at c, soft
@@ -205,6 +206,15 @@ local function settle(m: any, c: any, dt: number, heavy: boolean, ease: number)
 		m.sp[key], m.sv[key], c[key] = x, s, x
 	end
 end
+-- the pose of a blow, as strong as m.with
+local function blow(a: Act, m: any, c: any, t: number)
+	local k = m.with
+	if k > 0.985 then a.f(m.act, c, t) return end
+	local to = table.clone(c)
+	a.f(m.act, to, t)
+	to.turn = (to.turn + math.pi) % (2 * math.pi) - math.pi
+	for key, v in to do c[key] += (v - c[key]) * k end
+end
 local function pose(b: any, dt: number, t: number)
 	local m = b.mob
 	if not m then
@@ -212,15 +222,25 @@ local function pose(b: any, dt: number, t: number)
 		b.mob = m
 	end
 	local now = os.clock()
-	local fight = b.fight ~= nil and now - b.fight < 1.6
+	local prey = if b.fight ~= nil and now - b.fight < 1.6 then nil else b.prey -- a player it hunts; pets come first
+	local fight = prey ~= nil or b.fight ~= nil and now - b.fight < 1.6
 	local seed, weak = m.seed, fight and b.hp < 0.35
 	local big = if b.boss then 0.72 else 1 -- heavy ones are slower
 	m.calm += ((if fight then 0 else 1) - m.calm) * (1 - math.exp(-dt * 6))
 	-- a boss turns to the players: always while it waits, every second blow in a fight goes to them, the others to the pets. b.aim = the goal of a big attack
 	local eyes: Vector3? = b.aim or if b.boss and M.eyes and not (fight and m.n % 4 ~= 3) then M.eyes(b) else nil
-	local foe = if fight and M.foe and not eyes then M.foe(b, m.n // 2) else nil
+	-- somebody else to fight with (the player, the pets, nobody): the blow it is in fades away, it takes a breath, turns, and only then begins a new one
+	local who = if prey then 1 elseif fight then 2 else 0
+	if who ~= m.who then
+		if not b.boss and (m.who or 0) ~= 0 then m.gap, m.done = 0.5, true end
+		m.who, m.mark = who, nil
+	end
+	m.gap = math.max((m.gap or 0) - dt, 0)
+	if who == 2 and M.foe and not eyes and (b.boss or m.act < 0.05 or not m.mark) then m.mark = M.foe(b, m.n // 2) end -- one blow, one pet
+	local foe = if prey then prey elseif who == 2 and not eyes then m.mark else nil
 	local steps = 0 -- it lifts its feet while it turns
-	local goal: Vector3? = eyes or if foe then foe.pos else nil
+	local goal: Vector3? = eyes or if b.face then b.face elseif foe then foe.pos else nil
+	local pace = b.pace or 0 -- 0 stands, 1 walks, 2 runs
 	if goal then -- turn there, smoothly
 		local to = b.cf:PointToObjectSpace(goal)
 		local want = math.atan2(to.X, to.Z)
@@ -228,12 +248,10 @@ local function pose(b: any, dt: number, t: number)
 		if b.boss then -- a heavy body gets going slowly and comes to rest slowly
 			m.rate = (m.rate or 0) + (clamp(d * 5, -5, 5) - (m.rate or 0)) * (1 - math.exp(-dt * 7))
 			steps = clamp(abs(m.rate) * 0.45, 0, 1)
-		else m.yaw += clamp(d * (1 - math.exp(-dt * 12)), -7 * dt, 7 * dt) end
+		else m.rate = (m.rate or 0) + (clamp(d * 6, -6, 6) - (m.rate or 0)) * (1 - math.exp(-dt * 15)) end -- the turn begins and ends softly too
 	end
-	if b.boss then
-		if not goal then m.rate = (m.rate or 0) * math.exp(-dt * 7) end
-		m.yaw += (m.rate or 0) * dt
-	end
+	if not goal then m.rate = (m.rate or 0) * math.exp(-dt * 7) end
+	m.yaw += (m.rate or 0) * dt
 	local crab = b.foe.act == "crab"
 	-- the body: height, forward, nod, roll; then every limb
 	local c = { y = 0.05 * sin(t * 2.1 + seed), z = 0, nod = 0, roll = 0, turn = 0, tuck = 0, tail = 0, fire = 0, flz = 0, frz = 0, wing = 0.16 * sin(t * 2.4 + seed),
@@ -241,12 +259,36 @@ local function pose(b: any, dt: number, t: number)
 	local ty, tz = 0.45 * sin(t * 6 + seed), 0.2 * sin(t * 4.1 + seed)
 	-- calm: now and then it scrapes the ground with a hoof and sniffs; a crab steps from side to side and snaps
 	local q = (t * 0.13 + seed) % 1
+	if pace > 0.03 and not b.boss then -- the legs go two and two, the body rocks with them
+		local k, run = math.min(pace, 1), clamp(pace - 1, 0, 1)
+		m.gait = (m.gait or 0) + dt * (6.5 * k + 8 * run) * (b.way or 1) -- backwards the legs go backwards
+		local w = sin(m.gait)
+		local wide = (0.5 + 0.35 * run) * k
+		if b.foe.act == "hop" then -- rabbits, frogs, slimes: whole jumps
+			local up = abs(sin(m.gait * 0.6))
+			c.y += 2.1 * up * k; c.nod += (0.16 - 0.3 * up) * k
+			c.fl -= 0.7 * up * k; c.fr -= 0.7 * up * k; c.bl += 0.9 * up * k; c.br += 0.9 * up * k
+		else
+			c.fl += wide * w; c.br += wide * w; c.fr -= wide * w; c.bl -= wide * w
+			c.y += (0.16 + 0.3 * run) * abs(w) * k; c.roll += 0.035 * w * k; c.nod += 0.05 * run * sin(m.gait * 2)
+			c.hx += 0.06 * sin(m.gait * 2) * k - 0.1 * run; c.wing += 0.35 * run * sin(m.gait * 1.5)
+		end
+		if crab then c.roll += 0.06 * w * k; c.y += 0.12 * abs(w) * k end
+		ty *= 1 + 0.6 * k
+		local foot = math.floor(m.gait / math.pi)
+		if foot ~= m.foot and run > 0.25 and b.hunt then -- one hears it coming
+			local near = clamp(1 - (workspace.CurrentCamera.CFrame.Position - b.cf.Position).Magnitude / 70, 0, 1)
+			if near > 0.1 then Fx.sound("thump", 0.9, 0.7 * near) end
+			dust(b.cf.Position + Vector3.new(0, 0.4, 0), 2)
+		end
+		m.foot = foot
+	end
 	if crab then
 		c.y += 0.12 * sin(t * 4 + seed); c.roll += 0.05 * sin(t * 2 + seed) * m.calm
 		c.fl -= 0.25 + 0.2 * sin(t * 1.9 + seed); c.fr -= 0.25 + 0.2 * sin(t * 1.9 + seed + 1.4)
 		c.hy *= 0.4
 	elseif q > 0.8 then
-		local k = bump(q, 0.8, 0.86, 1) * m.calm
+		local k = bump(q, 0.8, 0.86, 1) * m.calm * clamp(1 - pace * 2, 0, 1)
 		c.hx += 0.42 * k + 0.06 * sin(t * 15) * k
 		c.fr -= (0.35 + 0.4 * sin(t * 9)) * k
 		c.nod += 0.05 * k
@@ -271,7 +313,7 @@ local function pose(b: any, dt: number, t: number)
 	if b.move then -- a big attack of a boss has the whole body, see BossActs
 		b.move(c)
 		m.act, m.done = 0, true
-	elseif fight then
+	elseif fight and m.gap <= 0 then
 		local a = act(b, m)
 		m.act += dt * big / (a.long * (if weak then 0.72 else 1))
 		if m.act >= 1 then
@@ -280,15 +322,21 @@ local function pose(b: any, dt: number, t: number)
 			if b.boss then M.grunt(b, 0.5); M.feel(b, "wind", 0.7) end
 			a = act(b, m)
 		end
-		a.f(m.act, c, t)
+		m.with = if b.boss then 1 else (m.with or 0) + (1 - (m.with or 0)) * (1 - math.exp(-dt * 10))
+		blow(a, m, c, t)
 		if b.boss and not m.swung and m.act > a.hit - 0.14 then m.swung = true; M.feel(b, "swing") end
 		if m.act > a.hit and not m.done then m.done = true; M.strike(b, m, foe, a.ring == true) end
 		if weak then -- almost broken: it shivers and staggers
 			c.roll += 0.05 * sin(t * 47) + 0.09 * sin(t * 5)
 			c.y += 0.05 * sin(t * 53)
 		end
+	elseif (m.with or 0) > 0.03 and m.act > 0 and not b.boss then -- the last blow swings out
+		m.with *= math.exp(-dt * 8)
+		local a = act(b, m)
+		m.act = math.min(m.act + dt / a.long, 0.999)
+		blow(a, m, c, t)
 	else
-		m.act, m.done = 0, true
+		m.act, m.done, m.with = 0, true, 0
 	end
 	if b.react then b.react(c, t - (b.reactAt or t)) end -- under a special attack of a pet, see PetPower
 	-- a hit throws it back a little
@@ -353,6 +401,7 @@ function M.strike(b: any, m: any, foe: any, ring: boolean)
 		if m.fire and os.clock() - m.fire < 0.3 then Fx.sound("flame", 0.9, 0.9 * v) end
 	end
 	if not foe then return end
+	if foe == b.prey and foe.me and M.struck then M.struck(b) end
 	local at = foe.pos + Vector3.new(0, 1.5, 0)
 	local away = foe.pos - b.cf.Position
 	away = Vector3.new(away.X, 0, away.Z)

@@ -24,6 +24,7 @@ W.placed = {} :: { any } -- every visible thing: { name, m, cf, sc, tone }, see 
 W.progress = 0
 W.WADE = 1.75 -- depth of the water: up to the knees
 W.sea = nil :: number? -- height of the water or lava
+W.lab = nil :: any -- the Fusion Lab: { cf, text, anchor }
 
 -- how the rivers of every world look. foam: colour of waves, jets and splashes; fall: model of its waterfalls
 W.RIVER = {
@@ -59,8 +60,10 @@ local function prism(a: Vector3, b: Vector3, c: Vector3, h: number)
 	local back = bc.Unit
 	local height = math.abs(ab:Dot(up))
 	local down = Vector3.new(0, -h / 2, 0)
-	solid(Vector3.new(h, height, math.abs(ab:Dot(back))), CFrame.fromMatrix((a + b) / 2 + down, right, up, back), "WedgePart").CanQuery = true
-	solid(Vector3.new(h, height, math.abs(ac:Dot(back))), CFrame.fromMatrix((a + c) / 2 + down, -right, up, -back), "WedgePart").CanQuery = true
+	for _, p in {
+		solid(Vector3.new(h, height, math.abs(ab:Dot(back))), CFrame.fromMatrix((a + b) / 2 + down, right, up, back), "WedgePart"),
+		solid(Vector3.new(h, height, math.abs(ac:Dot(back))), CFrame.fromMatrix((a + c) / 2 + down, -right, up, -back), "WedgePart"),
+	} do p.Name, p.CanQuery = "Floor", true end -- the camera stops at everything called Floor, see Cam
 end
 
 -- h: font size in studs, width: the words are never wider than this
@@ -146,11 +149,15 @@ function W.breakable(i: number, alive: boolean, quick: boolean?)
 		b.hp = 1
 		local m = Mesh.get("Props", b.model or b.kind)
 		if not m or b.parts then return end
+		if b.home then -- it comes back where it lives, not where it was beaten
+			b.cf, b.roam, b.hunt, b.mob = b.home, nil, nil, nil
+			if b.wall then b.wall.CFrame = b.cf * b.wallAt; Block.move(b, b.wall.Position.X, b.wall.Position.Z) end
+		end
 		b.parts, b.items = Mesh.place(m, b.cf, Vector3.one * b.s, W.folder), m.items
 		if not b.wall then -- nobody walks through it while it stands there
 			local size = m.size * b.s * Vector3.new(0.8, 0.94, 0.8)
 			local cf = b.cf * CFrame.new(m.center * b.s)
-			b.wall = solid(size, cf)
+			b.wall, b.wallAt = solid(size, cf), CFrame.new(m.center * b.s)
 			Block.add(cf, size, b.cf.Position.Y, b)
 		end
 		b.wall.CanCollide = true
@@ -196,7 +203,7 @@ function W.clear()
 	Block.clear()
 	workspace.Terrain:Clear()
 	for _, x in W.lights do if x.l.Parent then x.l.Parent:Destroy() end end
-	W.lights, W.chest, W.solids, W.placed = {}, nil, {}, {}
+	W.lights, W.chest, W.lab, W.solids, W.placed = {}, nil, nil, {}, {}
 	W.breaks, W.toys, W.sway, W.move, W.gates, W.boards, W.fences, W.falls = {}, {}, {}, {}, {}, {}, {}, {}
 end
 -- yields while it builds; done near the spawn first. progress goes 0..1
@@ -471,6 +478,11 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 				g.Face, g.SizingMode, g.PixelsPerStud, g.LightInfluence = Enum.NormalId.Front, Enum.SurfaceGuiSizingMode.PixelsPerStud, 30, 0
 				g.Parent = face
 				W.boards[info.id] = g
+			elseif kind == "EggShop" then -- the second line tells what the machine is doing, see Fuse
+				local _, second = sign(kind, cf, sc)
+				local anchor = solid(Vector3.one, cf)
+				anchor.CanCollide = false
+				W.lab = { cf = cf, text = second, anchor = anchor }
 			else
 				sign(kind, cf, sc)
 			end
