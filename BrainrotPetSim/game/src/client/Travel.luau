@@ -169,6 +169,10 @@ local function heal(c: Crack, stones: { any }, foot: Vector3, color: Color3, wai
 		c.box:Destroy()
 	end)
 end
+local CHARGE: { any } = { { 0, "stand" }, { 0.5, "stand" }, { CROUCH + 0.6, "gather" }, { 2.6, "gather" }, { GO - 0.16, "load" }, { GO, "fly" } }
+local FLIGHT: { any } = { { 0, "fly" }, { UP, "fly" } }
+-- the blow presses the body down, it lifts the head, pushes itself up
+local LANDING: { any } = { { 0, "land" }, { 0.1, "landLow" }, { 0.45, "land" }, { 1.05, "land" }, { 1.5, "landLook" }, { 1.75, "landLook" }, { 2.25, "rise" }, { 2.8, "stand" }, { 3.3, "stand" } }
 local function power(char: Model, root: BasePart, at: CFrame, foot: Vector3, dye: Color3, mine: boolean): any
 	local first = root.CFrame
 	Body.stay[char] = at * CF(0, 0, 13) -- the pets step back and wait on the ground
@@ -200,9 +204,11 @@ local function power(char: Model, root: BasePart, at: CFrame, foot: Vector3, dye
 		local f = pose
 		local low = smooth((t - CROUCH) / 0.9)
 		local load = smooth((t - 2.9) / 0.6) -- the last moment before the start: still lower, trembling
-		if f then 
-			local snap = smooth((t - GO + 0.13) / 0.13) -- the body snaps straight, that is the start
-			f.k, f.power, f.arms, f.head, f.wave = smooth(t / 0.4), low * (0.8 + 0.2 * load) * (1 - snap), 0.1 * (1 - low), 0.32 * low - 0.75 * load, (0.03 * low + 0.07 * load) * (1 - snap)
+		if f then
+			f.k = smooth(t / 0.4)
+			f.pose = Body.track(CHARGE, t)
+			local tense = (0.02 * low + 0.05 * load) * (1 - smooth((t - GO + 0.13) / 0.1)) -- the arms tremble
+			f.pose[2] += tense * sin(t * 57); f.pose[4] += tense * sin(t * 61); f.pose[10] += 0.02 * low * sin(t * 3.1)
 		end
 		energy.set(low * (1 - 0.6 * load) + load, load)
 		hum(low * (0.35 + 0.65 * smooth((t - 1.2) / 2.2)), 0.6 + 0.9 * smooth((t - 0.6) / 2.9) + 0.35 * load)
@@ -258,8 +264,12 @@ local function power(char: Model, root: BasePart, at: CFrame, foot: Vector3, dye
 		local y = 760 * t + 60 * t * t -- gone at once
 		local p = foot + V(0, FEET + max(y, 0), 0)
 		local f = pose
-		if f then f.k, f.low, f.arms, f.legs, f.head, f.wave = 1, 0, 0.15, 0.05, -0.55, 0.1 end
-		root.CFrame = CF(p) * at.Rotation * A(0, 5 * t, 0)
+		if f then -- one fist ahead, the legs close together, they tremble in the wind
+			local q = Body.track(FLIGHT, t)
+			q[6] += 0.05 * sin(t * 31); q[8] += 0.05 * sin(t * 31 + 2); q[4] += 0.04 * sin(t * 37)
+			f.k, f.pose = 1, q
+		end
+		root.CFrame = CF(p) * at.Rotation * A(0, 1.8 * t, 0)
 		if along then along(p, max(y - high, 1)) end
 		high = max(y, 0)
 		while torn < 7 and y > 25 + torn * 85 do
@@ -325,13 +335,12 @@ function T.watch(char: Model, stage: string, w: number)
 		task.delay(6, function() if root.Parent and sky.Y > at.Y + 50 and (root.Position - sky).Magnitude < 1 then root.CFrame = at end end) -- the trip did not happen after all
 	else
 		local st = STYLE[w]
-		local pose: any = { arms = 0.3, legs = 0, head = 0.55, wave = 0, k = 1, low = 1, hand = 1 }
+		local pose: any = { k = 1, pose = Body.POSE.land }
 		Body.others[char] = pose
 		local c, stones = impact(root, foot, st.a, st.b, false)
 		Fx.run(3.2, function(k)
 			local t = k * 3.2
-			local up = smooth((t - 1.25) / 1)
-			pose.low, pose.hand, pose.head, pose.arms, pose.k = 1 - up, 1 - smooth((t - 1.1) / 0.6), 0.55 * (1 - smooth((t - 0.8) / 0.8)), 0.3 * (1 - up), 1 - smooth((t - 2.3) / 0.7)
+			pose.pose, pose.k = Body.track(LANDING, t), 1 - smooth((t - 2.6) / 0.55)
 		end)
 		if Body.others[char] == pose then Body.others[char] = nil end
 		heal(c, stones, foot, st.b, 0.6)
@@ -474,7 +483,7 @@ function T.play(from: number, w: number, go: () -> CFrame?): boolean
 	if landing and T.tell then T.tell("land") end
 	local c2, stones = impact(root, foot, st.a, st.b, true)
 	root.CFrame = at
-	Body.fly = { arms = 0.3, legs = 0, head = 0.55, wave = 0, k = 1, low = 1, hand = 1 }
+	Body.fly = { k = 1, pose = Body.POSE.land }
 	air(0, 1); rip(0, 1)
 	local pitch = math.rad(18)
 	local aim = (at.LookVector * cos(pitch) - V(0, sin(pitch), 0)).Unit
@@ -485,9 +494,8 @@ function T.play(from: number, w: number, go: () -> CFrame?): boolean
 	task.delay(1.35, function() if T.show then T.show() end end)
 	Fx.run(LAND, function(k)
 		local t = k * LAND
-		local up = smooth((t - 1.25) / 1)
 		local f = Body.fly
-		if f then f.low, f.hand, f.head, f.arms, f.k = 1 - up, 1 - smooth((t - 1.1) / 0.6), 0.55 * (1 - smooth((t - 0.8) / 0.8)), 0.3 * (1 - up), 1 - smooth((t - 2.5) / 0.7) end
+		if f then f.pose, f.k = Body.track(LANDING, t), 1 - smooth((t - 2.65) / 0.55) end
 		root.CFrame = at
 		c2.set(1, 0.75 + 0.25 * cos(t * 9) * (1 - k))
 		-- low in front of the player, around the side and up behind

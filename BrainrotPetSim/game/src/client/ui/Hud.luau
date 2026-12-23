@@ -56,7 +56,7 @@ function Hud.build(ctx: any): any
 	local team = new("Frame", { Name = "Team", BackgroundTransparency = 1, Size = px(820, 104), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Parent = root }, { Kit.list(9, true, Enum.HorizontalAlignment.Center) })
 	h.team = team
 	Hud.team(h, ctx)
-	-- right side: auto farm in the middle of the edge, running boosts hang below it
+	-- right side: auto farm in the middle of the edge
 	local right = new("Frame", { Name = "Right", BackgroundTransparency = 1, Size = px(206, 490), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0.5, -36), Parent = root }, { Kit.list(15, false, Enum.HorizontalAlignment.Right) })
 	-- the farm button changes its colour, so it is built again
 	h.repaint = function(on: boolean)
@@ -64,7 +64,9 @@ function Hud.build(ctx: any): any
 		h.auto = Kit.button(if on then "Auto: On" else "Auto Farm", if on then T.Green else T.Orange, { Size = px(202, 66), LayoutOrder = 1, Icon = "Sword", TextSize = 23, Parent = right }, function() ctx.act("Setting", "auto", not ctx.s.settings.auto) end)
 	end
 	h.repaint(s.settings.auto)
-	h.boosts = new("Frame", { BackgroundTransparency = 1, Size = px(202, 230), LayoutOrder = 4, Parent = right }, { Kit.list(6, false, Enum.HorizontalAlignment.Right) })
+	-- everything that works for a while stands in the corner below: the first at the bottom, the next above it, a full column goes on to the left. On a phone the jump button is there: it begins above it
+	local low = if game:GetService("UserInputService").TouchEnabled then 230 else 20
+	h.boosts = new("Frame", { Name = "Boosts", BackgroundTransparency = 1, Size = UDim2.new(0, 460, 0.5, -48 - low), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -low), Parent = root })
 	Hud.boosts(h, ctx)
 	return h
 end
@@ -105,11 +107,11 @@ function Hud.team(h: any, ctx: any)
 end
 function Hud.boosts(h: any, ctx: any)
 	Kit.clear(h.boosts)
-	Kit.list(12, false, Enum.HorizontalAlignment.Right).Parent = h.boosts
+	new("UIGridLayout", { CellSize = px(140, 50), CellPadding = px(14, 14), FillDirection = Enum.FillDirection.Vertical, StartCorner = Enum.StartCorner.BottomRight, HorizontalAlignment = Enum.HorizontalAlignment.Right, VerticalAlignment = Enum.VerticalAlignment.Bottom, SortOrder = Enum.SortOrder.LayoutOrder, Parent = h.boosts })
 	for i, b in Config.Boosts do
 		local left = (ctx.s.boosts[b.id] or 0) - ctx.now
 		if left > 0 then
-			block(Kit.shade(BOOST[b.id] or T.Blue, 0.92), { Studs = 22, Size = px(140, 48), LayoutOrder = i, Radius = 12, Parent = h.boosts }, { icon(b.icon, { Size = px(54, 54), Position = px(-4, -4) }), text(L.clock(left), 25, { Size = UDim2.new(1, -54, 1, 0), Position = px(48, 0) }) })
+			block(Kit.shade(BOOST[b.id] or T.Blue, 0.92), { Studs = 22, Size = px(140, 50), LayoutOrder = i, Radius = 12, Parent = h.boosts }, { icon(b.icon, { Size = px(54, 54), Position = px(-4, -4) }), text(L.clock(left), 25, { Size = UDim2.new(1, -54, 1, 0), Position = px(48, 0) }) })
 		end
 	end
 end

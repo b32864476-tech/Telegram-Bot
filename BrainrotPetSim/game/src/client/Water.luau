@@ -1,5 +1,5 @@
 --!strict
--- Living water: flat cartoon waves that swim down the rivers and roll to the banks, running jets, foam, rings and drops of the waterfalls.
+-- Living water of the waterfalls: running jets, foam, rings and drops. The rivers and the sea move by their own picture (World.luau).
 -- Everything is a flat mesh (gen/water.py) moved by hand, so it looks the same in every world and needs no uploaded pictures.
 local RS = game:GetService("ReplicatedStorage")
 local Mesh, Fx, World = require(script.Parent.Mesh), require(script.Parent.Fx), require(script.Parent.World)
@@ -8,13 +8,9 @@ local M = {}
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local sin, floor, clamp, sqrt = math.sin, math.floor, math.clamp, math.sqrt
 type Piece = { p: { BasePart }, off: { CFrame }, full: { Vector3 }, s: Vector3, fade: number }
-type Wave = { q: Piece, kind: string, seed: number, life: number, turn: number, at: { number }? }
 type Fall = { cf: CFrame, w: number, h: number, z: number, low: boolean, edge: boolean, on: boolean, tick: number?, jets: { Piece }, puffs: { Piece }, rings: { Piece }, drops: { Piece } }
 local folder: Folder? = nil
-local waves: { Wave }, falls: { Fall } = {}, {}
-local spots: any = nil
-local near: { [string]: { { number } } } = { flow = {}, shore = {} }
-local seen = V(1e6, 0, 0)
+local falls: { Fall } = {}
 local neon: Color3? = nil
 local world = 0
 
@@ -57,7 +53,7 @@ end
 
 function M.clear()
 	if folder then folder:Destroy() end
-	folder, waves, falls, spots, seen = nil, {}, {}, nil, V(1e6, 0, 0)
+	folder, falls = nil, {}
 end
 -- called when a world is built
 function M.set(w: number)
@@ -67,19 +63,6 @@ function M.set(w: number)
 	F.Name = "Water"
 	F.Parent = World.folder
 	folder = F
-	local all = require(RS:WaitForChild("Data"):WaitForChild("Waves") :: ModuleScript) :: any
-	spots = all[tostring(w)]
-	neon = World.river.foam
-	if spots then
-		local k = if Fx.low then 0.35 else 1
-		for _, x in { { "WaterFlow", "flow", 32, 5 }, { "WaterArc", "flow", 24, 4.2 }, { "WaterShore", "shore", 30, 3.6 } } :: { any } do
-			for i, q in many(math.ceil(x[3] * k), x[1], neon) do
-				if World.id ~= w then return end
-				table.insert(waves, { q = q, kind = x[2], seed = i * 1.37 + x[3], life = x[4] * (0.85 + 0.3 * dice(i, 3)), turn = -1, at = nil })
-			end
-		end
-	end
-	neon = nil
 	for _, f in World.falls do
 		table.insert(falls, { cf = f.cf, w = 22 * f.sc.X, h = 30 * f.sc.Y, z = f.sc.Z, low = f.cf.Position.Y - Places.Offset[w].Y < 2, edge = f.edge == true, on = false, jets = {}, puffs = {}, rings = {}, drops = {} })
 	end
@@ -136,43 +119,8 @@ end
 local FAR = CF(0, -600, 0) -- not deeper: the engine deletes what falls too far
 function M.step(t: number, eye: Vector3, parts: { BasePart }, frames: { CFrame })
 	if not folder or World.id ~= world then return end
-	local O = Places.Offset[world]
-	if spots and World.sea then
-		if (V(eye.X, 0, eye.Z) - seen).Magnitude > 22 then -- the places around the camera
-			seen = V(eye.X, 0, eye.Z)
-			for kind, all in spots do
-				local out = {}
-				for _, s in all do
-					local x, z = O.X + s[1] - eye.X, O.Z + s[2] - eye.Z
-					if x * x + z * z < 15000 then table.insert(out, s) end
-				end
-				near[kind] = out
-			end
-		end
-		for _, w in waves do
-			local x = t / w.life + w.seed
-			local turn, k = floor(x), x % 1
-			if turn ~= w.turn then
-				w.turn = turn
-				local list = near[w.kind]
-				w.at = if #list > 0 then list[floor(dice(w.seed, turn % 997) * #list) + 1] else nil
-				if not w.at then put(w.q, FAR, w.q.s, parts, frames) end
-			end
-			local s = w.at
-			if s then
-				local base = CF(O.X + s[1], World.sea, O.Z + s[2]) * A(0, math.rad(s[3]), 0)
-				if w.kind == "flow" then
-					local g = ends(k, 0.28)
-					put(w.q, base * CF(0.5 * sin(t * 1.3 + w.seed), 0.16, (k - 0.5) * 17) * A(0, math.pi + 0.09 * sin(t * 2 + w.seed), 0), V(g, 1, 0.3 + 0.7 * g), parts, frames)
-				else -- rolls to the bank, gets thin and slides back a little
-					local far = if k < 0.7 then 9 - 6 * ease(k / 0.7) else 3 + 1.6 * ease((k - 0.7) / 0.3)
-					put(w.q, base * CF(0, 0.68, -far), V(ends(k, 0.25), 1, 0.35 + 0.9 * sin(k * math.pi)), parts, frames)
-				end
-			end
-		end
-	end
 	for n, f in falls do
-		local on = (f.cf.Position - eye).Magnitude < (if Fx.low then 110 else 230)
+		local on = (f.cf.Position - eye).Magnitude < (if Fx.low then 130 else 380)
 		if on and #f.jets == 0 then
 			local k = if Fx.low then 0.5 else 1
 			neon = World.river.foam
@@ -186,8 +134,9 @@ function M.step(t: number, eye: Vector3, parts: { BasePart }, frames: { CFrame }
 			neon = nil
 		end
 		if on then
-			f.tick = (f.tick or n) + 1 -- a far one gets every second frame
-			if f.tick % 2 == 0 or (f.cf.Position - eye).Magnitude < 110 then stepFall(f, n, t, eye, parts, frames) end
+			f.tick = (f.tick or n) + 1 -- a far one gets every second or fourth frame
+			local far = (f.cf.Position - eye).Magnitude
+			if far < 110 or f.tick % (if far < 230 then 2 else 4) == 0 then stepFall(f, n, t, eye, parts, frames) end
 		elseif f.on then
 			for _, list in { f.jets, f.puffs, f.rings, f.drops } do for _, q in list do put(q, FAR, q.s, parts, frames) end end
 		end

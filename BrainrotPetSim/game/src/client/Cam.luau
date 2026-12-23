@@ -52,4 +52,15 @@ RunS:BindToRenderStep("BPS_GlideB", LAST + 1, function()
 	cam.FieldOfView = g.fov + (g.to - g.fov) * k
 	if x >= 1 then glide = nil end
 end)
+-- Roblox makes the body of the player half transparent when the camera comes close. Here it stays solid; only from inside the head it is hidden
+RunS:BindToRenderStep("BPS_Solid", LAST + 2, function()
+	local char = Players.LocalPlayer.Character
+	local head = char and char:FindFirstChild("Head") :: BasePart?
+	if not char or not head then return end
+	local far = (workspace.CurrentCamera.CFrame.Position - head.Position).Magnitude
+	if far < 1.2 or far > 8 then return end
+	for _, p in char:GetDescendants() do
+		if (p:IsA("BasePart") or p:IsA("Decal")) and (p :: any).LocalTransparencyModifier > 0 then (p :: any).LocalTransparencyModifier = 0 end
+	end
+end)
 return M
