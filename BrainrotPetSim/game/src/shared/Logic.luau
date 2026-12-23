@@ -383,8 +383,17 @@ function L.waiting(s: State, now: number, session: number): { [string]: number }
 	return r
 end
 function L.offline(s: State, now: number): number
-	local t = math.clamp(now - s.last, 0, 8 * 3600)
+	local t = math.clamp(now - s.last, 0, Config.Return.most)
 	if t < 300 or #L.team(s) == 0 then return 0 end
-	return L.scale(s) * t / 60 * 0.5 * L.boost(s, "offline", 1, 1, now)
+	return L.scale(s) * t / 60 * Config.Return.rate * L.boost(s, "offline", 1, 1, now)
+end
+-- what waits for a player who comes back: coins, or a secret pet instead of them; and is it long enough for WELCOME BACK? luck: 0..1
+function L.comeback(s: State, now: number, luck: number): (number, string?, boolean)
+	local gift = L.offline(s, now)
+	local long = gift > 0 and now - s.last >= Config.Return.away
+	if long and luck < Config.Return.secret then
+		for _, q in Data.pets do if q.world == s.world and q.rarity == "Secret" then return 0, q.id, true end end
+	end
+	return gift, nil, long
 end
 return L

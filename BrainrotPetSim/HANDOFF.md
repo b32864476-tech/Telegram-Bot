@@ -140,3 +140,13 @@ Python 3.13 и `pip install bpy numpy scipy scikit-image pillow` (bpy 5.3.1 тр
 - **Обводка только в интерфейсе**: яйца в окнах получают чёрный контур (`Mesh.rim`, ставится в `Kit.drawPet` позади яйца), тёмные плашки тоже (`Kit.block`). Питомцы и всё на карте без контура.
 - Картинки яиц для просмотра окон: `node gen/view/peticons.js <папка> Eggs`.
 - Проверка: `tests/logic` (месяц возвращений), `tests/play` (все страницы Rewards), ролик `tests/film/film <папка> 1 09_rewards`; `AWAY=<секунды>` со сценой `load` показывает возвращение игрока.
+
+## Возвращение игрока и сцена с метеоритом (23.12)
+
+- **Когда**: `Config.Return`: окно WELCOME BACK только после 10 часов отсутствия (`away`), монеты копятся не дольше 12 часов (`most`), шанс секретки вместо монет 3 % (`secret`). После короткого отсутствия (от 5 минут) монеты просто влетают в баланс, без окна и без секретки.
+- **Кто решает**: сервер при входе (`L.comeback`), пока идёт загрузка; секретка сразу в сохранении. Клиент узнаёт из `Hello` (`offline`, `long`, `meteor`) и до PLAY собирает сцену (`Meteor.prepare`).
+- **Сцена**: `client/Meteor.luau` (этапы в `Meteor.stage`, около 34 с), космос и планета `client/Planet.luau`. Ошибка в сцене, пропавшее тело или нехватка памяти: камера и свет возвращаются, питомца показывает обычная карточка.
+- **Картинки и модели**: `gen/planet.py` (`python3 planet.py world1_top.png`) -> `assets/Sheet/Earth_*`, `Isle_1`; `gen/meteor.py` -> `assets/Props/Comet1..5(_open)`.
+- **Посмотреть в Studio**: `Config.StudioReturn` = "secret" (метеорит при каждом запуске), "coins" (карточка с монетами) или "" (ничего). В опубликованной игре не действует.
+- **Проверка**: `PART=back lune run tests/play coins|short|secret|cut|bare|gone|leave`; ролик `AWAY=40000 WORLD=1..5 lune run tests/film/film <папка> 2 meteor`.
+- В настоящем Roblox Studio не запускалось.

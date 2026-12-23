@@ -8,6 +8,7 @@ local Data = require(RS:WaitForChild("Data"):WaitForChild("Data") :: ModuleScrip
 L.init(Data)
 local C = script.Parent
 local Mesh, Fx, World, Pets, Puppet, Hatch, Travel, Tutorial = require(C.Mesh), require(C.Fx), require(C.World), require(C.Pets), require(C.Puppet), require(C.Hatch), require(C.Travel), require(C.Tutorial)
+local Meteor = require(C.Meteor)
 require(C.Body)
 -- the server builds R6 characters itself, so the camera is told whom to follow
 local function follow(c: Model)
@@ -58,7 +59,7 @@ end
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 fit()
 local Boss = require(script.Parent.Boss)
-Hatch.gui, Travel.gui, Tutorial.gui, Boss.gui = topFull, topFull, topFull, topFull
+Hatch.gui, Travel.gui, Tutorial.gui, Boss.gui, Meteor.gui = topFull, topFull, topFull, topFull, topFull
 
 -- loading picture
 local loading = require(C.ui.Loading).build()
@@ -162,22 +163,24 @@ end
 
 -- a prize: card in the middle, the picture jumps, square confetti flies out of it
 local prizeCard: any = nil
-local function reward(title: string, icon: string, msg: string, color: Color3, small: string?)
+-- taken: the card waits until the player claims it, then this is called; the coins fly a moment later
+local function reward(title: string, icon: string, msg: string, color: Color3, small: string?, taken: (() -> ())?)
 	if prizeCard then prizeCard.root:Destroy() end
 	local r: any
 	local function shut()
 		if prizeCard ~= r then return end
 		prizeCard = nil
-		Gain.release()
+		if taken then taken(); task.delay(0.45, Gain.release) else Gain.release() end
 		Fx.tween(r.root, 0.2, { BackgroundTransparency = 1 })
 		Fx.tween(r.scale, 0.2, { Scale = 0.01 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
 		task.delay(0.22, function() r.root:Destroy() end)
 	end
-	r = require(C.ui.Reward).build(title, icon, msg, color, small)
+	r = require(C.ui.Reward).build(title, icon, msg, color, small, if taken then "CLAIM" else nil)
 	prizeCard = r
 	r.scale = Kit.new("UIScale", { Scale = 0.1, Parent = r.card })
 	r.root.Parent = topFull
 	Kit.click(r.root, shut)
+	if r.claim then Kit.press(r.claim); Kit.click(r.claim, shut) end
 	Fx.sound("rare")
 	Fx.tween(r.scale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
 	local COL = { Theme.Yellow, Theme.Red, Theme.Blue, Theme.Green, Theme.Pink, Theme.Purple }
@@ -193,7 +196,7 @@ local function reward(title: string, icon: string, msg: string, color: Color3, s
 			task.wait()
 		end
 	end)
-	task.delay(1.9, shut) -- nobody has to click
+	task.delay(if taken then 20 else 1.9, shut) -- nobody has to click
 end
 
 -- ---------- state ----------
@@ -1415,6 +1418,9 @@ drawBoards()
 task.spawn(function() Pets.fill(Data) end)
 bossHere(w0)
 Fx.zoneMusic(w0, 0)
+-- the server has already decided what this return brings. The film with the meteor is ready before the loading screen goes away, or it is not shown at all
+local comet = info.meteor :: Meteor.Gift?
+local film_ = comet ~= nil and Meteor.prepare(comet, w0)
 Fx.sound("reveal", 1.1, 0.7)
 loading.title.Text = "READY!"
 task.wait(0.4) -- then the whole picture slides up like a curtain
@@ -1422,18 +1428,61 @@ Fx.tween(load, 0.7, { Position = UDim2.fromScale(0.5, -0.8) }, Enum.EasingStyle.
 Fx.tween(loading.view, 0.7, { Position = UDim2.fromScale(0, -1.3) }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
 task.delay(0.75, function() load:Destroy(); loading.view:Destroy() end)
 local fresh = (s.tutorial or 0) == 0 and s.total == 0
-Tutorial.welcome(function()
+local back = false -- the interface is on the screen again
+local function arrive()
+	if back then return end
+	back = true
 	refreshHud()
 	cinema(false)
+end
+local function bagButton(): GuiObject?
+	return hud and hud.root:FindFirstChild("Pets", true) :: GuiObject?
+end
+Meteor.show = arrive
+Meteor.bag = function(): Vector2?
+	local b = bagButton()
+	return if b then b.AbsolutePosition + b.AbsoluteSize / 2 + game:GetService("GuiService"):GetGuiInset() else nil
+end
+Meteor.landed = function()
+	local b = bagButton()
+	if not b then return end
+	local k = Kit.new("UIScale", { Name = "Catch", Scale = 1.25, Parent = b })
+	Fx.tween(k, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+	task.delay(0.5, function() k:Destroy() end)
+end
+local shownSecret = false
+Tutorial.welcome(function()
 	local away_ = info.offline or 0
-	if away_ <= 0 then note(if fresh then "Welcome, " .. me.DisplayName .. "!" else "Welcome back, " .. me.DisplayName .. "!", true) else -- the coins fly out of the card into the balance
+	if comet then
+		if not shownSecret then -- no film on this device, or it was cut off: the pet is shown on the card
+			local d = L.pet(comet.id)
+			refreshHud()
+			reward("WELCOME BACK!", "pet_" .. Mut.key(comet.id, comet.mut), d.name, Theme.Rarity[d.rarity], "A secret pet was waiting for you!", arrive)
+		end
+		task.spawn(function() Act:InvokeServer("Landed") end)
+	elseif away_ > 0 then -- the interface stays away until the coins are claimed, then they fly out of the card into the balance
+		refreshHud()
 		shown.coins = math.max(s.coins - away_, 0)
 		hud.coins.Text = L.fmt(shown.coins)
 		Gain.quiet = true
 		Gain.change("coins", away_)
-		reward("WELCOME BACK!", "CoinBag", "You got " .. L.fmt(away_) .. " coins!", Theme.Orange, "Your pets worked while you were away")
+		if not info.long then -- only a short time away: no card, the coins fly in when the interface is there
+			arrive()
+			note("Welcome back, " .. me.DisplayName .. "!", true)
+			task.delay(0.6, Gain.release)
+			return
+		end
+		reward("WELCOME BACK!", "CoinBag", "You got " .. L.fmt(away_) .. " coins!", Theme.Orange, "Your pets worked while you were away", arrive)
+	else
+		arrive()
+		note(if fresh then "Welcome, " .. me.DisplayName .. "!" else "Welcome back, " .. me.DisplayName .. "!", true)
 	end
-end)
+end, if film_ then function(from: CFrame, speed: Vector3): boolean
+	shownSecret = Meteor.play(from, speed)
+	return shownSecret
+end else nil)
+while prizeCard do task.wait(0.1) end
+arrive()
 locked = false
 refreshHud()
 local old = s.tutorial == 1 and (s.total > 3000 or s.rebirths > 0) -- played before the second step existed

@@ -1,5 +1,6 @@
 -- lune run tests/play : starts the real server and client scripts in the fake engine and plays the game like a person
 -- lune run tests/play 2 3 : only these worlds (parts can run at the same time)
+-- PART=back … coins|short|secret|cut|bare|gone|leave : only somebody who comes back
 -- PART=toys|trip|solid|foes|worlds before it: only this long part, for running them side by side
 local process, roblox = require("@lune/process"), require("@lune/roblox")
 local E = require("./engine")
@@ -69,11 +70,24 @@ E.ray = function(from, dir)
 	end
 	return nil
 end
+if process.env.PART == "back" then -- somebody who was away: coins | short (9 hours: no card) | secret | cut (the film breaks) | bare (it cannot be built) | gone (the body disappears in it) | leave (the player leaves in it)
+	local G = S("ServerScriptService").Game
+	local St, Lo = E.need(G.Server.Store), E.need(G.Shared.Logic)
+	local load_ = St.load
+	St.load = function(id, now)
+		local s, can = load_(id, now)
+		s.coins, s.total, s.tutorial, s.streak, s.last = 5200, 90000, 3, 2, now - (if process.args[1] == "short" then 9 * 3600 else 11 * 3600)
+		for i, p in { "CapybarelloTosterino", "GattinoCactusini" } do Lo.give(s, p, "old" .. i) end
+		return s, can
+	end
+	E.need(G.Shared.Config).Return.secret = if process.args[1] == "coins" then 0 else 1
+end
 E.task.spawn(function() E.run(srv, "src/server/Main.server.luau") end)
 E.go(2)
 if problems() > 0 then process.exit(1) end
 say("server started, character:", me.Character ~= nil)
 E.task.spawn(function() E.run(cli, "src/client/Main.client.luau") end)
+if process.env.PART == "back" and process.args[1] == "bare" then E.module(root.StarterPlayer.StarterPlayerScripts.Game.Client.Planet).make = function() error("no memory on purpose") end end
 local gui = me.PlayerGui
 local function find(text, where) -- a visible button with this text
 	for _, d in (where or gui):GetDescendants() do
@@ -91,6 +105,85 @@ local ok = E.go(200, 1 / 15, function() return find("PLAY") ~= nil end)
 say("world built and welcome screen:", ok, "meshes", E.meshes)
 if problems() > 0 or not ok then process.exit(1) end
 E.go(3)
+if process.env.PART == "back" then
+	local C = root.StarterPlayer.StarterPlayerScripts.Game.Client
+	local Me, Pl, Fx = E.module(C.Meteor), E.module(C.Planet), E.module(C.Fx)
+	local Tr = E.module(C.Travel)
+	local mode = process.args[1]
+	local D = E.need(S("ReplicatedStorage").Data.Data)
+	local cam = E.workspace.CurrentCamera
+	local function expect(ok_, what) if not ok_ then E.errors["TEST: " .. what] = 1 end end
+	local function hud() return gui.Hud end
+	local state: any
+	S("ReplicatedStorage").Net.Push.OnClientEvent:Connect(function(n, a) if n == "State" then state = a end end)
+	if mode == "coins" or mode == "short" then expect(not Me.ready, "a film is built for coins")
+	elseif mode == "bare" then expect(not Me.ready, "the film is ready without its meshes")
+	else expect(Me.ready, "no film for the secret pet") end
+	if mode == "cut" then local v, n = Fx.sound, 0; Fx.sound = function(...) if Me.stage == "blow" and n == 0 then n = 1; error("broken on purpose") end return v(...) end end
+	local NAMES = { "Boom", "Heart", "Air", "Planet", "Stars", "Earth", "Isle" }
+	local function count(k) local n = 0; for _, d in E.workspace:GetDescendants() do if d.Name == k and d:IsA("BasePart") then n += 1 end end return n end
+	local lights = S("Lighting")
+	local before = { fog = lights.FogEnd, clock = lights.ClockTime, kids = #lights:GetChildren() }
+	press(find("PLAY"), "PLAY")
+	local seen, first, t0 = {}, false, E.now
+	local quiet = true
+	E.go(60, 1 / 30, function()
+		if Me.stage ~= "" and not seen[Me.stage] then seen[Me.stage] = E.now - t0 end
+		if Me.busy and not Fx.silent then quiet = false end
+		if mode == "gone" and seen.fall and not first then first = true; E.fire(E.sig(me, "CharacterRemoving"), me.Character) end
+		if mode == "leave" and seen.air then return true end
+		return find("CLAIM") ~= nil or seen.over ~= nil or mode == "short" and E.now - t0 > 6
+	end)
+	say(mode, "film", seen.up, "stage", Me.stage, "over", seen.over, "card", find("CLAIM") ~= nil)
+	if mode == "leave" then
+		E.errors = {}
+		E.quit(me); E.go(5)
+		local save, n = E.stores["Brainrot_v1"].u101, 0
+		for _, p in save.data.pets do for _, q in D.pets do if q.id == p.id and q.rarity == "Secret" then n += 1 end end end
+		say("secret pets in the save", n)
+		process.exit(if n == 1 then 0 else 1)
+	end
+	expect(quiet, "music plays in the film")
+	if mode == "secret" then
+		for _, k in { "up", "out", "wait", "beside", "air", "fall", "blow", "swing", "glow", "figure", "tremble", "secret", "end", "over" } do expect(seen[k], "no stage " .. k) end
+		expect(not find("CLAIM"), "a card after the film")
+		expect(Fx.silent, "the music is back at once")
+		E.go(4); expect(Fx.silent, "the music is back before 5 seconds")
+		E.go(2)
+	elseif mode == "short" then
+		expect(not find("CLAIM"), "a card after a short time")
+	else
+		expect(find("CLAIM"), "no card")
+		E.go(1)
+		press(find("CLAIM"), "CLAIM")
+	end
+	E.go(8)
+	expect(not find("CLAIM"), "the card stays")
+	expect(not Fx.silent, "the music does not come back")
+	expect(not Me.busy, "the film is busy for ever")
+	expect(tostring(cam.CameraType) == "Enum.CameraType.Custom", "the camera is not free: " .. tostring(cam.CameraType))
+	expect(find("Pets", hud()), "no button Pets")
+	expect(lights.ClockTime == before.clock, "the time of day is changed")
+	for _, k in NAMES do local n = count(k); expect(n == 0, string.format("left in the world: %s %d", k, n)) end
+	E.task.spawn(function() S("ReplicatedStorage").Net.Act:InvokeServer("Setting", "sfx", true) end) E.go(0.3)
+	for _, e in lights:GetChildren() do if e:IsA("DepthOfFieldEffect") and e.Name ~= "Blur" and (e.FarIntensity or 0) > 0.3 then expect(false, "the picture stays blurred") end end
+	expect(state, "no state")
+	local team, secret = 0, 0
+	for _, p in state and state.pets or {} do
+		if p.eq then team += 1 end
+		for _, q in D.pets do if q.id == p.id and q.rarity == "Secret" then secret += 1; expect(p.eq, "the secret pet is not in the team") end end
+	end
+	expect(secret == (if mode == "coins" or mode == "short" then 0 else 1), "secret pets: " .. secret)
+	say("coins", state and state.coins, "team", team, "secret", secret)
+	-- the game goes on: a window opens
+	press(find("Pets", hud()), "Pets"); E.go(0.8)
+	expect(#gui.Windows.Full:GetChildren() > 0, "the inventory does not open")
+	local n = 0
+	for w = 1, #E.warns do if mode == "coins" or mode == "short" or mode == "secret" then print("WARN: " .. E.warns[w]) end end
+	for e, c in E.errors do n += 1; print("ERROR x" .. c .. ": " .. e) end
+	say(n, "problems")
+	process.exit(if n > 0 then 1 else 0)
+end
 press(find("PLAY"), "PLAY")
 E.go(4)
 local folder = root.StarterPlayer.StarterPlayerScripts.Game.Client

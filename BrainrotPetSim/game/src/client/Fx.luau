@@ -47,6 +47,10 @@ local BASE: { [string]: { number } } = {
 	wind = { 9113287001, 1, 2.6, 2, 26.5 }, rumble = { 9112824733, 1.6, 0.8 },
 	-- bosses: a voice for everyone, falling rocks, stars around the head
 	roar1 = { 9113985604, 0.72, 2.4, 0, 3 }, roar2 = { 9113985604, 1.35, 2.2, 0, 3 }, howl = { 9120790529, 0.8, 0.9, 0.2, 2.6 }, roar3 = { 9113987603, 0.85, 1.3, 1, 3.6 }, roar4 = { 9113980507, 1.2, 1.5, 5.4, 8.2 },
+	-- the meteor of the welcome film: take-off, burning air, space, the blow, the swing of the bat, ringing ears, the dark figure, one voice for every world
+	launch = { 9120704346, 1, 1.2, 0.1, 3 }, fireball = { 9114428742, 1, 1.2, 0.8, 3.9 }, firepass = { 9126232346, 1, 1.3, 7.2, 12.5 }, space = { 9112777364, 1, 3.2, 0, 41 }, quake = { 9120769456, 1, 1, 0.98, 6 },
+	bat = { 9113305631, 1, 1.3, 0.24, 1.1 }, bat2 = { 9113305619, 1, 0.9 }, charge = { 9125980816, 1, 5, 0.1, 1.7 }, ringing = { 9116916985, 1.7, 0.7, 0.95, 3.8 }, ghost = { 9120054451, 1, 3, 4.75, 7.4 }, rattle = { 9116420641, 1, 1.6, 1.2, 2.6 },
+	sparkle = { 9119447936, 1, 5, 0.35, 4 }, deep = { 9114343510, 1, 3, 2.6, 10 }, arc = { 9114237976, 1, 4, 1, 4 }, doom = { 9114352428, 1, 3, 0.66, 7 }, bell = { 9113804175, 1, 3, 0, 6 },
 	rock = { 9118588165, 0.8, 4 }, dizzy = { 9126073001, 0.7, 1.2, 0.105, 0.85 },
 }
 local group = Instance.new("SoundGroup")
@@ -64,12 +68,15 @@ local function voice(name: string): Sound
 	table.insert(voices[name], s)
 	return s
 end
-function Fx.preload()
+local FILM: { [string]: boolean } = {} -- loaded only for the one who sees the meteor
+for n in string.gmatch("launch fireball firepass space quake bat bat2 charge ringing ghost rattle sparkle deep arc doom bell", "%a+%d?") do FILM[n] = true end
+function Fx.preload(film: boolean?)
 	local list = {}
 	for n in BASE do
+		if (FILM[n] == true) ~= (film == true) then continue end
 		for _ = 1, if n == "hit" or n == "hit2" or n == "coin" or n == "tick" or n == "hover" then 4 else 2 do table.insert(list, voice(n)) end
 	end
-	Spark.warm()
+	if not film then Spark.warm() end
 	pcall(function() game:GetService("ContentProvider"):PreloadAsync(list) end)
 end
 function Fx.sound(name: string, pitch: number?, volume: number?, at: BasePart?): Sound?
@@ -106,6 +113,21 @@ function Fx.hit(volume: number)
 	Fx.sound("hit", 1, volume)
 	Fx.sound("hit2", 1, volume)
 end
+-- 1: after a blow nearly only the deep tones are heard, 0: normal
+local ears: EqualizerSoundEffect? = nil
+function Fx.deaf(k: number)
+	if k <= 0 then
+		if ears then ears:Destroy(); ears = nil end
+		return
+	end
+	if not ears then
+		local e = Instance.new("EqualizerSoundEffect")
+		e.LowGain, e.Parent = 0, group
+		ears = e
+	end
+	local e = ears :: EqualizerSoundEffect
+	e.HighGain, e.MidGain = -42 * k, -22 * k
+end
 -- a long sound that changes smoothly: returns set(volume, pitch) and stop(time)
 function Fx.loop(name: string, at: Instance?): ((number, number) -> (), (number) -> ())
 	local b = BASE[name]
@@ -122,6 +144,7 @@ end
 
 -- ---------- music: only one track plays at any moment, near a border there is silence ----------
 Fx.volume = 0.7 -- 0..1, from the settings
+Fx.silent = false -- no music at all: the meteor film
 Fx.near = 1 -- 0 at a zone border, 1 far from it
 local tracks: { [string]: Sound } = {}
 local want, playing, duck, level = "", "", 1, 0
@@ -143,7 +166,7 @@ end
 function Fx.refreshMusic(k: number?) duck = k or 1 end -- quieter during scenes
 RS.Heartbeat:Connect(function(dt)
 	local s = tracks[playing]
-	local goal = if playing == want and Fx.music then duck * Fx.near else 0
+	local goal = if playing == want and Fx.music and not Fx.silent then duck * Fx.near else 0
 	-- fades out in about a second, comes back a little slower
 	level += math.clamp(goal - level, -dt * 0.9, dt * 0.55)
 	if s then s.Volume = level * level * (3 - 2 * level) * (Config.MusicVolume[playing] or 0.3) * Fx.volume * 1.4 end

@@ -59,7 +59,8 @@ function T.move(x: any, time: number, y: number, style: Enum.EasingStyle, dir: E
 end
 -- the menu before the game: the camera flies down to the player, the name of the game and PLAY under it in the middle,
 -- the world behind them is blurred. After PLAY they fly past the camera, the blur goes away and the camera goes behind the player. ready: called when the interface may come
-function T.welcome(ready: () -> ())
+-- ready: the menu is gone. scene: a film that begins where the camera of the menu is, and ends behind the player
+function T.welcome(ready: () -> (), scene: ((CFrame, Vector3) -> boolean)?)
 	local gui = T.gui :: Frame
 	local cam = workspace.CurrentCamera
 	local me = Players.LocalPlayer
@@ -197,11 +198,16 @@ function T.welcome(ready: () -> ())
 		Fx.run(1.3, function(k) blur.Size = soft * (1 - smooth(k)) end)
 		blur:Destroy()
 	end)
-	task.delay(FLY - 0.75 + 0.8 * math.clamp(((eye1 or cam.CFrame.Position) - (body() and (body() :: BasePart).Position or O)).Magnitude / 300 - 0.13, 0, 1), ready)
+	if not scene then task.delay(FLY - 0.75 + 0.8 * math.clamp(((eye1 or cam.CFrame.Position) - (body() and (body() :: BasePart).Position or O)).Magnitude / 300 - 0.13, 0, 1), ready) end
 	Fx.sound("whoosh", 1, 0.7)
 	Pets.celebrate()
 	for _, g in guests do Fx.burst(g.at + Vector3.new(0, 3, 0), Theme.Yellow, 9, 16, 1.2, "star") end
 	yard:Destroy()
+	if scene then
+		scene(if eye1 then CFrame.lookAt(eye1, look1) else cam.CFrame, speed)
+		ready()
+		return
+	end
 	-- to the place behind the back from wherever the camera is now: it keeps the speed it has, hurries more from far away and lands softly
 	local r0 = body()
 	while not r0 and os.clock() - seen < 15 do RunS.RenderStepped:Wait(); r0 = body() end

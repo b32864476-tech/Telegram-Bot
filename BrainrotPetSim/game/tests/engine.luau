@@ -257,6 +257,9 @@ function Methods.AddItem(_, o, t) assert(isInst(o)); task.delay(t or 10, functio
 function Methods.JSONDecode(_, s) return serde.decode("json", s) end
 local gid = 0
 function Methods.GenerateGUID() gid += 1; return string.format("%08x-aaaa-bbbb-cccc-000000000000", gid) end
+M.sun = roblox.Vector3.new(1.2, 2.2, -1.3).Unit
+function Methods.GetGuiInset() return roblox.Vector2.new(0, 58), roblox.Vector2.new(0, 0) end
+function Methods.GetSunDirection() return M.sun end
 function Methods.IsStudio() return M.studio == true end
 function Methods.BindToRenderStep(_, n, p, f) assert(type(p) == "number"); M.bound = M.bound or {}; table.insert(M.bound, f) end
 function Methods.SetCoreGuiEnabled(_, t, b) assert(kindOf(t) == "EnumItem" and type(b) == "boolean") end

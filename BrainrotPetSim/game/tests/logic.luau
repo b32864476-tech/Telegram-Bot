@@ -29,6 +29,28 @@ for _, name in Core.names do
 		end
 	end
 end
+do -- somebody comes back: coins, or a secret pet of the world instead of them
+	local b = L.new(now)
+	L.give(b, E.data.pets[1].id, "back", 1)
+	L.best(b)
+	local function back(away, luck) b.last = now - away; return L.comeback(b, now, luck) end
+	local c, p = back(299, 0); ok("too early", c == 0 and p == nil)
+	local long
+	c, p, long = back(36000 - 1, 0); ok("less than 10 hours: only coins, no card", c > 0 and p == nil and not long)
+	c, p, long = back(36000, Config.Return.secret); ok("coins", c > 0 and p == nil and long)
+	c = (back(7200, 1))
+	ok("two hours give twice as much as one", math.abs(c / (back(3600, 1)) - 2) < 1e-6)
+	ok("not more than 12 hours", (back(12 * 3600, 1)) == (back(80 * 3600, 1)))
+	for w = 1, 5 do
+		b.world = w
+		c, p = back(36000, 0)
+		local d = p and L.pet(p)
+		ok("secret of world " .. w, c == 0 and d and d.rarity == "Secret" and d.world == w)
+	end
+	b.pets = {}
+	c, p = back(36000, 0); ok("nothing without pets", c == 0 and p == nil)
+	ok("the chance", Config.Return.secret == 0.03)
+end
 ok("unknown", not (Core.act(env(), s, "Nope")))
 s = L.new(now)
 toy = {}

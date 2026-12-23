@@ -178,13 +178,27 @@ local function join(p: Player)
 	local b = Instance.new("IntValue"); b.Name = "Rebirths"; b.Parent = ls
 	ls.Parent = p
 	passes(p, d)
-	local gift = L.offline(s, now())
+	-- decided now, while the player still sees the loading screen: the client learns it with its first call and prepares the right welcome
+	local gift, secret, long = L.comeback(s, now(), rng:NextNumber())
+	if game:GetService("RunService"):IsStudio() and Config.StudioReturn ~= "" then
+		gift, secret, long = L.scale(s) * 60, nil, true
+		if Config.StudioReturn == "secret" then for _, q in Data.pets do if q.world == s.world and q.rarity == "Secret" then gift, secret = 0, q.id end end end
+	end
 	if gift > 0 then Core.coins(s, gift) end
+	if secret then -- it is in the save at once, so leaving during the film loses nothing; it joins the team when the film has shown it
+		local fresh = not s.index[secret .. 1]
+		local mut, size = Mut.roll(rng:NextNumber(), L.boost(s, "luck", s.world, 1, now())), Mut.rollSize(rng:NextNumber())
+		if mut then L.bump(s, "mut", 1) end
+		local pet = L.give(s, secret, string.sub(Http:GenerateGUID(false), 1, 13), 1, mut, size)
+		pet.eq = false
+		d.toy.meteor = { id = secret, mut = mut, size = size, new = fresh }
+		d.toy.comet = pet
+	end
 	s.last = now()
 	all[p] = d
 	character(p)
 	sync(p, d)
-	d.toy.offline = gift
+	d.toy.offline, d.toy.long = gift, long
 end
 local function leave(p: Player)
 	local d = all[p]
@@ -221,7 +235,15 @@ Act.OnServerInvoke = function(p: Player, name: any, ...: any): ...any
 	if d.calls > 15 then return false, "Too fast" end
 	if name == "Hello" then -- what the client needs when it has just started
 		sync(p, d)
-		return true, nil, { boards = boards, offline = d.toy.offline or 0, event = eventEnd }
+		return true, nil, { boards = boards, offline = d.toy.offline or 0, long = d.toy.long, meteor = d.toy.meteor, event = eventEnd }
+	end
+	if name == "Landed" then -- the film with the secret pet is over
+		local pet = d.toy.comet
+		if not pet then return false end
+		d.toy.comet, d.toy.meteor = nil, nil
+		if table.find(d.s.pets, pet) and #L.team(d.s) < L.slots(d.s) then pet.eq = true end
+		sync(p, d)
+		return true
 	end
 	if name == "Trip" then -- the others in this world see how somebody flies away or lands
 		local stage = ...

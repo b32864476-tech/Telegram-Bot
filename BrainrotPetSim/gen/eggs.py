@@ -60,7 +60,7 @@ def egg(n):
         if z==3: [N.add(spiral(t,14,2.2,4.2,.06,.03,200),g,0) for t in(0,120,240)]
     return [q for q in(B,D,N) if q.g]+[q for q in(R,X) if q.sh]
 def low_t(h,k): h=h.lstrip('#'); return '#%02x%02x%02x'%tuple(int(int(h[i:i+2],16)*k) for i in(0,2,4))
-TEETH=9
+TEETH=9; INNER='#fff1d6'   # colour of the walls inside a half
 def crack(p):
     """>0 above the zigzag line around the egg"""
     t=np.arctan2(p[:,0],-p[:,2])/(2*math.pi)*TEETH; z=np.abs((t%1)-.5)*2; k=np.floor(t)%3; return p[:,1]-(2.35+(z-.5)*(.62+.16*k))
@@ -71,7 +71,7 @@ def shape(ps,n,half):
         if not isinstance(s,Sc): continue
         q=Sc(s.mat,s.vox); q.g=s.g; q.pt=list(s.pt); q.shade=0; k=(lambda p,f=s.field:f(p)) if half is None else (lambda p,f=s.field,w=(shell(-.2) if s is ps[0] else shell(-.06)):np.maximum.reduce([f(p),-w(p),-half*crack(p)*.62-0]))
         q.field=k
-        if half and s is ps[0]: q.pt.append((lambda p,w=shell(-.045):w(p),'#fff1d6',.02,0))
+        if half and s is ps[0]: q.pt.append((lambda p,w=shell(-.045):w(p),INNER,.02,0))
         if half and (np.asarray(k(PTS))<0).sum()<6: continue
         Q.append(q)
     for s in Q:

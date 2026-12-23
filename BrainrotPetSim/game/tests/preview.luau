@@ -75,7 +75,7 @@ do -- presents taken, a long time in the game
 	for k in s do s[k] = nil end
 	for k, v in keep do s[k] = v end
 end
-out.Reward3 = dump(E.load("src/client/ui/Reward").build("WELCOME BACK!", "CoinBag", "You got 5.2K coins!", E.load("src/shared/Theme").Orange, "Your pets worked while you were away").root)
+out.Reward3 = dump(E.load("src/client/ui/Reward").build("WELCOME BACK!", "CoinBag", "You got 5.2K coins!", E.load("src/shared/Theme").Orange, "Your pets worked while you were away", "CLAIM").root)
 for i, m in { "You got 2.4K coins!", "You got 250 gems!" } do
 	local w = E.load("src/shared/Config").Wheel[if i == 1 then 1 else 8]
 	out["Reward" .. i] = dump(E.load("src/client/ui/Reward").build("YOU WON!", w.icon, m, E.load("src/shared/Theme").Wheel[if i == 1 then 1 else 8]).root)

@@ -71,7 +71,8 @@ local function floorAt(p: Vector3, y: number): number return Soil.height(p, y, 7
 
 -- ---------- the broken ground: plates of the floor stand up around the feet
 type Crack = { set: (number, number, number?) -> (), box: Folder, plan: any }
-local function crack(foot: Vector3, color: Color3, seed: number): Crack
+local function crack(foot: Vector3, color: Color3, seed: number, big: number?): Crack -- big: how many times wider than under a player
+	local B = big or 1
 	local home = folder
 	folder = Instance.new("Folder")
 	folder.Name, folder.Parent = "Crack", workspace
@@ -79,33 +80,33 @@ local function crack(foot: Vector3, color: Color3, seed: number): Crack
 	local plan = Soil.plan(foot)
 	-- plates of the floor: each one looks like the very place where it lies, and lies only where the whole of it has ground under it
 	local plates = {}
-	for ring = 1, if plan.ok then 2 else 0 do
-		local n = if ring == 1 then 9 else 13
+	for ring = 1, if not plan.ok then 0 elseif B > 1 then 3 else 2 do
+		local n = if ring == 1 then 9 elseif ring == 2 then 13 else 19
 		for i = 1, n do
 			local a = (i + 0.5 * dice(i, ring)) / n * pi * 2
-			local r = ring * 2.7 + 0.8 + dice(i, ring + 2)
-			local s = V(1.9 + dice(i, 1), 0.7, 1.5 + 0.8 * dice(i, 2)) * (if ring == 1 then 1 else 1.25)
+			local r = (ring * 2.7 + 0.8 + dice(i, ring + 2)) * B
+			local s = V(1.9 + dice(i, 1), 0.7, 1.5 + 0.8 * dice(i, 2)) * (if ring == 1 then 1 else 1.25) * B
 			local out = V(cos(a), 0, sin(a))
 			local at = foot + out * r
 			local l = Soil.at(at, foot.Y)
-			local edge, under = Soil.height(at + out * 1.1, foot.Y)
+			local edge, under = Soil.height(at + out * 1.1 * B, foot.Y)
 			if not l or l.kind == "water" or math.abs(l.y - foot.Y) > 1.3 or not edge or math.abs(edge - l.y) > 0.8 or under and under.Name == "Sand" then continue end
-			table.insert(plates, { p = piece(l, 2, s), cf = CF(V(at.X, l.y, at.Z)) * A(0, -a + pi / 2, 0), t = r, lean = 0.35 + 0.3 * dice(i, 8), up = 0.1 + 0.5 * dice(i, 9) })
+			table.insert(plates, { p = piece(l, 2, s), cf = CF(V(at.X, l.y, at.Z)) * A(0, -a + pi / 2, 0), t = r, lean = 0.35 + 0.3 * dice(i, 8), up = (0.1 + 0.5 * dice(i, 9)) * B })
 		end
 	end
 	local lamp = part(Vector3.one, color)
 	lamp.Transparency, lamp.CFrame = 1, CF(foot + V(0, 2, 0))
 	local glow = Instance.new("PointLight")
-	glow.Color, glow.Range, glow.Brightness, glow.Shadows, glow.Parent = color, 26, 0, false, lamp
+	glow.Color, glow.Range, glow.Brightness, glow.Shadows, glow.Parent = color, math.min(26 * B, 60), 0, false, lamp
 	folder = home
 	-- open: how far the ground has broken (0..1), light: how strong they shine
 	-- gone: 0 whole .. 1 everything is see-through and has sunk into the ground
 	local function set(open: number, light: number, gone: number?)
 		local g = gone or 0
-		local far = open * 26
+		local far = open * 26 * B
 		for _, q in plates do
 			local k = smooth((far - q.t) / 5)
-			q.p.CFrame = q.cf * CF(0, -0.5 + (0.32 + q.up) * k - 1.5 * g, 0) * A(-q.lean * k, 0, 0)
+			q.p.CFrame = q.cf * CF(0, -0.5 * B + (0.32 * B + q.up) * k - 1.5 * B * g, 0) * A(-q.lean * k, 0, 0)
 			q.p.Transparency = if k > 0.01 then g else 1
 		end
 		glow.Brightness = 3 * light * open * (1 - g)
@@ -138,13 +139,14 @@ local CROUCH, GO, UP = 1.25, 3.5, 1.75
 local function near(at: Vector3): number -- far away the ground shakes less
 	return math.clamp(1 - (workspace.CurrentCamera.CFrame.Position - at).Magnitude / 170, 0, 1)
 end
-local function rubble(foot: Vector3, color: Color3, n: number): { any } -- stones that lie around the crater
+local function rubble(foot: Vector3, color: Color3, n: number, big: number?): { any } -- stones that lie around the crater
+	local B = big or 1
 	local out = {}
 	if not Soil.plan(foot).ok then return out end
 	for i = 1, if Fx.low then n // 2 else n do
-		local a, r = dice(i, 21) * pi * 2, 6 + 13 * dice(i, 22) ^ 1.5
+		local a, r = dice(i, 21) * pi * 2, (6 + 13 * dice(i, 22) ^ 1.5) * (0.4 + 0.6 * B)
 		local q = foot + V(cos(a) * r, 0, sin(a) * r)
-		local s = 0.5 + 1.1 * dice(i, 23)
+		local s = (0.5 + 1.1 * dice(i, 23)) * (0.5 + 0.5 * B)
 		local l = Soil.at(q, foot.Y, 5)
 		if l and l.kind ~= "water" then table.insert(out, { p = piece(l, 1, V(s, s * 0.9, s * 1.1)), at = V(q.X, l.y + s * 0.3, q.Z), r = A(i, i * 2, i * 3), clear = 0 }) end
 	end
@@ -518,5 +520,5 @@ function T.play(from: number, w: number, go: () -> CFrame?): boolean
 	heal(c2, stones, foot, st.b, 1)
 	return ok
 end
-T.broken, T.heal = crack, heal
+T.broken, T.heal, T.rubble, T.splash = crack, heal, rubble, splash
 return T

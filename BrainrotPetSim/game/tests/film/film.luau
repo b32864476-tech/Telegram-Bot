@@ -211,9 +211,15 @@ if process.env.AWAY then -- an old player comes back after so many seconds
 		local s, can = real(id, now)
 		s.coins, s.total, s.tutorial, s.streak, s.last = 5200, 90000, 3, 2, now - (tonumber(process.env.AWAY) :: number)
 		for i, p in { "CapybarelloTosterino", "GattinoCactusini", "PinguinoGelatoni" } do Lo.give(s, p, "old" .. i) end
+		if process.env.WORLD then -- in this world
+			s.world = tonumber(process.env.WORLD) :: number
+			for w = 1, s.world do s.unlocked[w .. "1"] = true end
+		end
 		return s, can
 	end
 end
+if process.env.AWAY then E.need(S("ServerScriptService").Game.Shared.Config).Return.secret = if ONLY == "meteor" then 1 else 0 end
+if process.env.WORLD == "3" or process.env.WORLD == "4" then E.sun = V(1.2, 2.2, 1.3).Unit end -- the sun of the painter
 E.task.spawn(function() E.run(srv, "") end)
 E.go(2)
 if process.args[3] == "load" then R.start("load") end
@@ -248,6 +254,26 @@ M.Mesh.get = function(f, n, c) painted = nil; local m = get(f, n, c)
 		later[OUT .. "/mut_" .. n .. ".raw"] = serde.encode("json", t)
 	end
 	if m then R.tag(m, f .. "/" .. n) end return m end
+do -- the planet and the stars are made by the game itself: written down for the painter
+	local P = E.module(client.Planet)
+	local mesh, picture = P.mesh, P.picture
+	local dyn: { [string]: any } = {}
+	local function flat(t) local o = table.create(#t * 3); for _, v in t do table.insert(o, v.X); table.insert(o, v.Y); if E.typeof(v) == "Vector3" then table.insert(o, v.Z) end end return o end
+	P.mesh = function(n, s)
+		local p = mesh(n, s)
+		raw[p].p.Dyn = n
+		local f = {}
+		for _, q in s.f do for i = 1, 3 do table.insert(f, q[i]) end end
+		dyn[n] = { v = flat(s.v), nr = flat(s.n), uv = flat(s.uv), f = f }
+		return p
+	end
+	P.picture = function(n, size, b)
+		local d = dyn[n] or {}
+		d.n = size
+		later[OUT .. "/dyn_" .. n .. ".raw"], later[OUT .. "/pix_" .. n .. ".raw"] = serde.encode("json", d), buffer.tostring(b)
+		return picture(n, size, b)
+	end
+end
 local L = E.module(root.StarterPlayer.StarterPlayerScripts.Game.Shared.Logic)
 local Data = E.module(S("ReplicatedStorage").Data.Data)
 -- names of the sounds
@@ -340,12 +366,40 @@ local function menu(name) for _, x in gui.Hud:GetDescendants() do if x.Name == n
 local function press(key) E.fire(E.sig(S("UserInputService"), "InputBegan"), { UserInputType = E.Enum.UserInputType.Keyboard, KeyCode = E.Enum.KeyCode[key] }, false); go(0.5) end
 local function window() for _, c in gui.Windows.Full:GetChildren() do if c:IsA("Frame") then return c end end return nil end
 
+if ONLY == "meteor" then -- somebody comes back and gets the secret pet: from the last moments of the menu to the free game
+	go(90, function() return find("PLAY") ~= nil end)
+	go(tonumber(process.env.WAIT) or 7)
+	local Me = E.module(client.Meteor)
+	Me.bag = function() return roblox.Vector2.new(cam.ViewportSize.X * 0.042, cam.ViewportSize.Y * 0.305) end -- the fake engine does not know where the button Pets is
+	F.dist, F.up = 12.07, 4.74
+	R.start("meteor")
+	go(0.5)
+	click(find("PLAY"), 0.3)
+	F.cursor = nil
+	local stage, marks = "", {}
+	if not Me.ready then for _, v in E.warns do print("WARN", v) end end
+	go(60, function()
+		if Me.stage ~= stage then stage = Me.stage; table.insert(marks, stage .. "=" .. R.n) end
+		return stage == "over"
+	end)
+	go(3)
+	R.stop()
+	for k, v in later do fs.writeFile(k, v) end
+	for _, v in E.warns do print("WARN", v) end
+	print("stages " .. table.concat(marks, " "))
+	print("done meteor") process.exit(0)
+end
 if ONLY == "load" then -- the loading screen, then the menu and the start
 	local slow = E.now
 	go(60, function() return find("PLAY") ~= nil and E.now - slow > 5 end)
 	go(tonumber(process.env.WAIT) or 9)
 	F.dist, F.up = 12.07, 4.74 -- the default camera of Roblox
 	click(find("PLAY"), 4)
+	if process.env.AWAY then
+		print("card", find("CLAIM") ~= nil)
+		go(1)
+		click(find("CLAIM"), 4)
+	end
 	R.stop()
 	print("done load") process.exit(0)
 end
@@ -356,6 +410,16 @@ local function intro()
 	click(find("PLAY"), 2.6)
 end
 local function team(list) for i, q in list do L.give(saved, q[1], "demo" .. i, q[2]) end; L.best(saved); server("Best") end
+if ONLY == "top" then -- the map of world 1 from straight above: the big island of the planet (gen/planet.py)
+	intro()
+	S("Lighting"):FindFirstChildOfClass("Atmosphere").Density = 0.001
+	for _, x in gui:GetChildren() do if x:IsA("ScreenGui") then x.Enabled = false end end
+	R.start("top")
+	F.cam = function() return E.lookAt(V(0, 3000, 0.01), V(0, 0, 0)) , 54 end
+	go(0.2)
+	R.stop()
+	print("done top") process.exit(0)
+end
 if ONLY == "shop" then -- money in the corner, the plus button, the page glides to the coins, every section, a price is pressed
 	intro()
 	server("Setting", "sfx", true)

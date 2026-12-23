@@ -104,6 +104,12 @@ return {
 	WorldLight = 1,
 	-- for testing: only inside Roblox Studio you start with this much and it is filled up again. Players of the published game never get it. 0 = off (then Studio saves progress as usual)
 	StudioCoins = 1e27, StudioGems = 1e7,
+	-- a player comes back: coins the pets have earned (rate: share of what they earn while playing, for at most `most` seconds). After at least `away` seconds the card
+	-- WELCOME BACK shows them, or, with the chance `secret` and instead of the coins, a secret pet of the player's world comes down in a meteor (client/Meteor).
+	-- After a shorter time (from 5 minutes) the coins just fly into the balance, without a card and never with a secret pet
+	Return = { rate = 1, secret = 0.03, away = 10 * 3600, most = 12 * 3600 },
+	-- only inside Roblox Studio, where nobody ever comes back: what every start shows. "secret" = the meteor, "coins" = the card with coins, "" = neither
+	StudioReturn = "secret",
 	-- how big the players are (1 = the usual Roblox size)
 	BodyScale = 1.5,
 	-- music ids: calm tracks of the official Roblox library (APM Music), free to use in every game. 0 = silent; you can put your own ids here
