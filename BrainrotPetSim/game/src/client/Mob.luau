@@ -1,12 +1,12 @@
 --!strict
 -- Living enemies: they breathe and look around, turn to the attackers and fight back, every kind in its own way (ACTS),
 -- and every kind has its own end (DIE). Pieces, joints and names come from gen/foes.py and gen/props.py (pig).
-local Fx, World = require(script.Parent.Fx), require(script.Parent.World)
+local Fx, World, Mesh = require(script.Parent.Fx), require(script.Parent.World), require(script.Parent.Mesh)
 local M = {}
 M.foe = nil :: ((any, number) -> any)? -- a pet that is attacking this breakable
 M.struck = nil :: ((any) -> ())? -- a blow against a player lands, see Roam
 M.eyes = nil :: ((any) -> Vector3?)? -- the player a boss looks at, see BossActs
-local sin, abs, clamp, A = math.sin, math.abs, math.clamp, CFrame.Angles
+local sin, abs, clamp, A, V3 = math.sin, math.abs, math.clamp, CFrame.Angles, Vector3.new
 local function bump(x: number, a: number, b: number, c: number): number -- 0 at a, 1 at b, 0 at c, soft
 	return if x <= a or x >= c then 0 elseif x < b then Fx.smooth((x - a) / (b - a)) else 1 - Fx.smooth((x - b) / (c - b))
 end
@@ -25,7 +25,7 @@ function M.hit(b: any, crit: boolean)
 end
 
 -- one blow: function(x 0..1, c = pose of the body, t) and the moment it lands
-type Act = { hit: number, long: number, f: (number, any, number) -> (), ring: boolean? }
+type Act = { hit: number, long: number, f: (number, any, number) -> (), ring: boolean?, shot: string? }
 local ACTS: { [string]: Act } = {}
 ACTS.Ram = { hit = 0.44, long = 1.35, f = function(x: number, c: any, _t: number)
 	local back, hit = bump(x, 0, 0.3, 0.44), bump(x, 0.32, 0.46, 0.85)
@@ -136,7 +136,83 @@ ACTS.Breath = { hit = 0.46, long = 2, f = function(x: number, c: any, t: number)
 	c.fl -= 0.3 * suck; c.fr -= 0.3 * suck
 	c.fire = blow
 end }
+-- the second animals: blobs, birds, spiders, ghosts, golems, mushrooms
+ACTS.Leap = { hit = 0.6, long = 1.6, ring = true, f = function(x: number, c: any, _t: number) -- a blob: down like a spring, a high jump, lands flat
+	local low, fly = bump(x, 0, 0.22, 0.34), bump(x, 0.28, 0.45, 0.62)
+	c.sq += 0.42 * low - 0.3 * bump(x, 0.26, 0.36, 0.52) + 0.55 * bump(x, 0.56, 0.63, 0.86)
+	c.y += 7 * fly; c.z += -0.6 * low + 4.2 * bump(x, 0.28, 0.6, 1)
+end }
+ACTS.Spit = { hit = 0.5, long = 1.4, shot = "goo", f = function(x: number, c: any, t: number)
+	local suck, out = bump(x, 0, 0.36, 0.5), bump(x, 0.44, 0.54, 0.85)
+	c.sq += -0.3 * suck + 0.32 * out + 0.03 * sin(t * 40) * suck; c.hx += -0.35 * suck + 0.3 * out
+	c.z += -0.9 * suck - 0.7 * out; c.nod += -0.2 * suck + 0.12 * out
+end }
+ACTS.Bounce = { hit = 0.66, long = 1.5, f = function(x: number, c: any, _t: number) -- three quick hops, the last one hits
+	local w = x * 3 / 0.95
+	if w < 3 then c.y += 2.4 * sin(w % 1 * math.pi); c.sq += 0.22 * math.cos(w % 1 * 2 * math.pi) end
+	c.z += 3.4 * bump(x, 0.1, 0.68, 1); c.roll += 0.16 * sin(w * math.pi)
+end }
+ACTS.Swoop = { hit = 0.54, long = 1.6, f = function(x: number, c: any, t: number) -- up, folds its wings and dives with the claws in front
+	local up, down = bump(x, 0, 0.3, 0.5), bump(x, 0.36, 0.55, 0.9)
+	c.y += 4.4 * up - 1.6 * down; c.z += -1.8 * up + 4.8 * down
+	c.nod += -0.35 * up + 0.55 * bump(x, 0.34, 0.45, 0.56) - 0.5 * bump(x, 0.5, 0.58, 0.85)
+	c.wing += 0.7 * sin(t * 26) * up + 1.1 * down; c.bl -= 1.7 * down; c.br -= 1.5 * down
+end }
+ACTS.Peck = { hit = 0.36, long = 1.2, f = function(x: number, c: any, _t: number)
+	local go = bump(x, 0, 0.3, 0.95)
+	local k = go * abs(sin(clamp(x * 1.5, 0, 1) * math.pi * 3))
+	c.z += 1.6 * go; c.nod += 0.36 * k; c.hx += 0.55 * k - 0.3 * go; c.wing += 0.5 * go; c.tail += 0.5 * k
+end }
+ACTS.Gust = { hit = 0.55, long = 1.7, shot = "wind", f = function(x: number, c: any, t: number)
+	local k = bump(x, 0, 0.45, 0.95)
+	c.y += 1.6 * k; c.nod -= 0.4 * k; c.z -= 1 * k; c.wing += 1.15 * sin(t * 24) * k; c.bl += 0.5 * k; c.br += 0.5 * k; c.hx += 0.35 * k
+end }
+ACTS.Jab = { hit = 0.42, long = 1.15, f = function(x: number, c: any, _t: number) -- a spider rears and stabs with the front legs
+	local up, hit = bump(x, 0, 0.27, 0.42), bump(x, 0.3, 0.43, 0.8)
+	c.nod += -0.5 * up + 0.16 * hit; c.y += 1.3 * up; c.fl -= 0.9 * up - 0.35 * hit; c.fr -= 0.9 * up - 0.35 * hit
+	c.flz += -0.3 * up - 0.35 * hit; c.frz += 0.3 * up + 0.35 * hit; c.z += -0.7 * up + 2.4 * hit; c.hx += -0.3 * up + 0.4 * hit
+end }
+ACTS.Web = { hit = 0.48, long = 1.4, shot = "web", f = function(x: number, c: any, t: number)
+	local low, out = bump(x, 0, 0.32, 0.48), bump(x, 0.42, 0.52, 0.85)
+	c.y -= 1.1 * low; c.nod += 0.2 * low - 0.32 * out; c.hx += 0.25 * low - 0.45 * out; c.roll += 0.05 * sin(t * 44) * low; c.z -= 0.8 * out
+end }
+ACTS.Fright = { hit = 0.46, long = 1.5, f = function(x: number, c: any, t: number) -- a ghost makes itself small, then it is all arms and mouth
+	local low, boo = bump(x, 0, 0.3, 0.44), bump(x, 0.34, 0.48, 0.92)
+	c.sq += 0.24 * low - 0.26 * boo; c.y += -0.9 * low + 1.5 * boo; c.z += -1.4 * low + 3 * boo
+	c.fl -= 0.5 * low + 2 * boo; c.fr -= 0.5 * low + 2 * boo; c.flz += 0.35 * boo; c.frz -= 0.35 * boo
+	c.hx += 0.3 * low - 0.25 * boo; c.roll += 0.05 * sin(t * 38) * boo
+end }
+ACTS.Drill = { hit = 0.55, long = 1.7, f = function(x: number, c: any, _t: number)
+	local k = bump(x, 0.08, 0.52, 0.94)
+	c.turn = Fx.smooth(clamp((x - 0.12) / 0.72, 0, 1)) * math.pi * 6
+	c.fl -= 1.5 * k; c.fr -= 1.5 * k; c.z += 3 * bump(x, 0.25, 0.56, 0.95); c.y += 0.9 * k; c.sq -= 0.14 * k
+end }
+ACTS.Hammer = { hit = 0.52, long = 1.6, ring = true, f = function(x: number, c: any, _t: number) -- both fists over the head and down
+	local up, hit = bump(x, 0, 0.34, 0.5), bump(x, 0.42, 0.53, 0.88)
+	c.fl -= 2.9 * up + 0.75 * hit; c.fr -= 2.9 * up + 0.75 * hit; c.flz -= 0.25 * up; c.frz += 0.25 * up
+	c.nod += -0.24 * up + 0.42 * hit; c.y += 0.4 * up - 0.7 * hit; c.z += -0.5 * up + 1.7 * hit; c.hx += -0.25 * up + 0.2 * hit
+end }
+ACTS.Punch = { hit = 0.42, long = 1.15, f = function(x: number, c: any, _t: number)
+	local back, hit = bump(x, 0, 0.27, 0.42), bump(x, 0.31, 0.43, 0.8)
+	c.turn += 0.6 * back - 0.55 * hit; c.fr += 0.75 * back - 1.7 * hit; c.fl -= 0.5 * back - 0.4 * hit
+	c.z += -0.6 * back + 2.6 * hit; c.nod += 0.12 * hit; c.br += 0.35 * hit; c.bl -= 0.35 * hit
+end }
+ACTS.Throw = { hit = 0.5, long = 1.5, shot = "rock", f = function(x: number, c: any, _t: number)
+	local dig, up, out = bump(x, 0, 0.14, 0.28), bump(x, 0.16, 0.38, 0.5), bump(x, 0.43, 0.53, 0.85)
+	c.fr += -0.3 * dig - 3 * up - 1.2 * out; c.nod += 0.4 * dig - 0.25 * up + 0.28 * out; c.turn += 0.3 * up - 0.3 * out; c.y -= 0.7 * dig; c.z += 1.1 * out; c.fl += 0.5 * out
+end }
+ACTS.Spores = { hit = 0.5, long = 1.6, ring = true, shot = "spore", f = function(x: number, c: any, t: number)
+	local k, out = bump(x, 0, 0.4, 0.54), bump(x, 0.46, 0.55, 0.9)
+	c.sq += 0.28 * k - 0.24 * out; c.roll += 0.09 * sin(t * 42) * k; c.hx += 0.2 * k - 0.2 * out; c.y += 1.1 * out
+	c.fl -= 0.8 * k; c.fr -= 0.8 * k; c.flz -= 0.4 * k; c.frz += 0.4 * k
+end }
+ACTS.Spin = { hit = 0.52, long = 1.5, f = function(x: number, c: any, _t: number) -- arms out, round and round
+	local k = bump(x, 0.05, 0.5, 0.95)
+	c.turn = Fx.smooth(clamp((x - 0.1) / 0.76, 0, 1)) * math.pi * 4
+	c.flz += 0.9 * k; c.frz -= 0.9 * k; c.fl -= 1.2 * k; c.fr -= 1.2 * k; c.z += 2.6 * bump(x, 0.25, 0.54, 0.95); c.y += 0.5 * k; c.roll += 0.12 * k
+end }
 local STYLE: { [string]: { string } } = {
+	hop = { "Leap", "Spit", "Bounce" }, bird = { "Swoop", "Peck", "Gust" }, spider = { "Jab", "Web", "Pounce" }, ghost = { "Fright", "Drill", "Claw" }, golem = { "Hammer", "Punch", "Throw", "Stomp" }, shroom = { "Spores", "Ram", "Spin" },
 	pig = { "Ram", "Stomp", "Kick" }, bull = { "Charge", "Stomp", "Butt", "Charge" }, goat = { "Butt", "Kick", "Ram" }, crab = { "Snap", "Slam", "Pinch" },
 	rat = { "Bite", "Pounce", "Whip" }, turtle = { "Shell", "Ram", "Stomp" }, lizard = { "Whip", "Bite", "Pounce" }, wolf = { "Pounce", "Claw", "Bite" },
 	drake = { "Breath", "Whip", "Stomp", "Bite" }, bear = { "Claw", "Stomp", "Bite" },
@@ -163,6 +239,20 @@ function M.grunt(b: any, volume: number?)
 	local far = (workspace.CurrentCamera.CFrame.Position - b.cf.Position).Magnitude
 	local v = (volume or 1) * clamp(1.25 - far / 160, 0, 1)
 	if v > 0.04 then Fx.sound("grunt" .. World.id, 0.92 + 0.07 * (b.said * 2 % 5) / 2, v) end
+end
+-- every kind of enemy has a voice of its own when it strikes; quiet, only near, and never two at once
+local VOICE: { [string]: { any } } = {
+	pig = { "grunt5", 1.5, 0.4 }, bull = { "steam", 1.1, 0.5 }, goat = { "grunt4", 1.7, 0.4 }, crab = { "crack", 1.5, 0.5 }, rat = { "grunt2", 2, 0.35 }, turtle = { "stones", 1.6, 0.5 }, lizard = { "steam", 1.9, 0.5 }, wolf = { "grunt3", 1.3, 0.5 }, drake = { "flame", 1.4, 0.5 }, bear = { "grunt1", 1.1, 0.45 },
+	hop = { "jump", 0.75, 0.6 }, bird = { "grunt2", 2.5, 0.35 }, spider = { "rattle", 1.7, 0.6 }, ghost = { "howl", 1.7, 0.4 }, golem = { "stones", 0.8, 0.8 }, shroom = { "pop", 0.6, 1 },
+}
+local spoke = 0
+local function speak(b: any, m: any)
+	local now, v = os.clock(), VOICE[b.foe.act]
+	if not v or b.duel or now - spoke < 0.9 or now - (m.spoke or 0) < 3 then return end
+	local near = clamp(1.15 - (workspace.CurrentCamera.CFrame.Position - b.cf.Position).Magnitude / 90, 0, 1)
+	if near < 0.1 then return end
+	spoke, m.spoke = now, now
+	Fx.sound(v[1], v[2] * (0.94 + 0.12 * math.random()), v[3] * near)
 end
 -- every world has its own sound for whatever its boss does: a step, taking a swing, the swing, the blow, standing around, calming down
 local FEEL: { any } = {
@@ -254,20 +344,34 @@ local function pose(b: any, dt: number, t: number)
 	m.yaw += (m.rate or 0) * dt
 	local crab = b.foe.act == "crab"
 	-- the body: height, forward, nod, roll; then every limb
-	local c = { y = 0.05 * sin(t * 2.1 + seed), z = 0, nod = 0, roll = 0, turn = 0, tuck = 0, tail = 0, fire = 0, flz = 0, frz = 0, wing = 0.16 * sin(t * 2.4 + seed),
+	local c = { y = 0.05 * sin(t * 2.1 + seed), z = 0, nod = 0, roll = 0, turn = 0, tuck = 0, sq = 0, tail = 0, fire = 0, flz = 0, frz = 0, wing = 0.16 * sin(t * 2.4 + seed),
 		hx = 0.05 * sin(t * 1.6 + seed), hy = 0.42 * sin(t * 0.7 + seed) * m.calm, hz = 0.06 * sin(t * 1.1 + seed), fl = 0, fr = 0, bl = 0, br = 0 }
 	local ty, tz = 0.45 * sin(t * 6 + seed), 0.2 * sin(t * 4.1 + seed)
 	-- calm: now and then it scrapes the ground with a hoof and sniffs; a crab steps from side to side and snaps
 	local q = (t * 0.13 + seed) % 1
+	local kind = b.foe.act
+	if kind == "hop" then c.sq += 0.045 * sin(t * 3.1 + seed); c.y = 0; c.hx *= 0.5; c.hy *= 0.5 -- a blob wobbles and never leaves the ground
+	elseif kind == "shroom" then c.sq += 0.03 * sin(t * 2.4 + seed); c.hz *= 1.6; c.hy = 0
+	elseif kind == "ghost" then -- hangs in the air, leans into its way
+		c.y += 0.9 + 0.5 * sin(t * 1.9 + seed); c.nod += 0.16 * math.min(pace, 2); c.fl -= 0.35 + 0.22 * sin(t * 2.2 + seed); c.fr -= 0.35 + 0.22 * sin(t * 2.2 + seed + 1.3); c.tail += 0.2 * sin(t * 2.6 + seed) - 0.25 * math.min(pace, 2)
+	elseif kind == "golem" then c.fl += 0.05 * sin(t * 1.5 + seed); c.fr -= 0.05 * sin(t * 1.5 + seed)
+	elseif kind == "bird" then -- on the ground it walks; to hunt and to fight it takes off
+		m.air = (m.air or 0) + ((if fight or b.hunt then 1 else 0) - (m.air or 0)) * (1 - math.exp(-dt * 4))
+		local air = m.air
+		c.y += (3 + 0.45 * sin(t * 13)) * air; c.wing += (0.25 + 0.95 * sin(t * 13)) * air + (1 - air) * 1.0 * bump(q, 0.3, 0.36, 0.44) * sin(t * 26); c.bl += 0.8 * air; c.br += 0.8 * air; c.nod += 0.12 * air * math.min(pace, 1)
+	end
 	if pace > 0.03 and not b.boss then -- the legs go two and two, the body rocks with them
 		local k, run = math.min(pace, 1), clamp(pace - 1, 0, 1)
 		m.gait = (m.gait or 0) + dt * (6.5 * k + 8 * run) * (b.way or 1) -- backwards the legs go backwards
 		local w = sin(m.gait)
 		local wide = (0.5 + 0.35 * run) * k
-		if b.foe.act == "hop" then -- rabbits, frogs, slimes: whole jumps
+		if kind == "hop" then -- blobs: whole jumps, stretched in the air and flat on the ground
 			local up = abs(sin(m.gait * 0.6))
-			c.y += 2.1 * up * k; c.nod += (0.16 - 0.3 * up) * k
-			c.fl -= 0.7 * up * k; c.fr -= 0.7 * up * k; c.bl += 0.9 * up * k; c.br += 0.9 * up * k
+			c.y += (1.7 + 1.2 * run) * up * k; c.nod += (0.1 - 0.2 * up) * k; c.sq += (0.26 - 0.42 * up) * k
+		elseif kind == "spider" then -- the legs swing on the sides, see below
+			c.y += 0.14 * abs(w) * k; c.roll += 0.03 * w * k; c.hx += 0.05 * sin(m.gait * 2) * k
+		elseif kind == "ghost" then c.roll += 0.07 * w * k
+		elseif kind == "bird" and (m.air or 0) > 0.5 then c.roll += 0.06 * w * k
 		else
 			c.fl += wide * w; c.br += wide * w; c.fr -= wide * w; c.bl -= wide * w
 			c.y += (0.16 + 0.3 * run) * abs(w) * k; c.roll += 0.035 * w * k; c.nod += 0.05 * run * sin(m.gait * 2)
@@ -276,7 +380,7 @@ local function pose(b: any, dt: number, t: number)
 		if crab then c.roll += 0.06 * w * k; c.y += 0.12 * abs(w) * k end
 		ty *= 1 + 0.6 * k
 		local foot = math.floor(m.gait / math.pi)
-		if foot ~= m.foot and run > 0.25 and b.hunt then -- one hears it coming
+		if foot ~= m.foot and run > 0.25 and b.hunt and kind ~= "ghost" and kind ~= "bird" then -- one hears it coming
 			local near = clamp(1 - (workspace.CurrentCamera.CFrame.Position - b.cf.Position).Magnitude / 70, 0, 1)
 			if near > 0.1 then Fx.sound("thump", 0.9, 0.7 * near) end
 			dust(b.cf.Position + Vector3.new(0, 0.4, 0), 2)
@@ -287,7 +391,7 @@ local function pose(b: any, dt: number, t: number)
 		c.y += 0.12 * sin(t * 4 + seed); c.roll += 0.05 * sin(t * 2 + seed) * m.calm
 		c.fl -= 0.25 + 0.2 * sin(t * 1.9 + seed); c.fr -= 0.25 + 0.2 * sin(t * 1.9 + seed + 1.4)
 		c.hy *= 0.4
-	elseif q > 0.8 then
+	elseif q > 0.8 and kind ~= "hop" and kind ~= "ghost" and kind ~= "spider" then
 		local k = bump(q, 0.8, 0.86, 1) * m.calm * clamp(1 - pace * 2, 0, 1)
 		c.hx += 0.42 * k + 0.06 * sin(t * 15) * k
 		c.fr -= (0.35 + 0.4 * sin(t * 9)) * k
@@ -324,8 +428,14 @@ local function pose(b: any, dt: number, t: number)
 		end
 		m.with = if b.boss then 1 else (m.with or 0) + (1 - (m.with or 0)) * (1 - math.exp(-dt * 10))
 		blow(a, m, c, t)
-		if b.boss and not m.swung and m.act > a.hit - 0.14 then m.swung = true; M.feel(b, "swing") end
-		if m.act > a.hit and not m.done then m.done = true; M.strike(b, m, foe, a.ring == true) end
+		if not m.swung and m.act > a.hit - 0.14 then
+			m.swung = true
+			if b.boss then M.feel(b, "swing") else speak(b, m) end
+		end
+		if m.act > a.hit and not m.done then
+			m.done = true
+			if a.shot and foe then M.shoot(b, m, foe, a.shot, a.ring == true) else M.strike(b, m, foe, a.ring == true) end
+		end
 		if weak then -- almost broken: it shivers and staggers
 			c.roll += 0.05 * sin(t * 47) + 0.09 * sin(t * 5)
 			c.y += 0.05 * sin(t * 53)
@@ -355,8 +465,15 @@ local function pose(b: any, dt: number, t: number)
 	local limb = { Head = A(c.hx, c.hy, c.hz), Tail = A(tz + c.tail, ty, 0), FL = A(c.fl, c.flz, 0), FR = A(c.fr, c.frz, 0), BL = A(c.bl, 0, 0), BR = A(c.br, 0, 0), WL = A(0, 0.25 * c.wing, c.wing), WR = A(0, -0.25 * c.wing, -c.wing) }
 	if crab then -- the legs of a crab go up and down on the sides
 		limb.BL, limb.BR = A(c.bl, 0, 0.07 * sin(t * 8 + seed)), A(c.br, 0, 0.07 * sin(t * 8 + seed + 2))
+	elseif kind == "spider" then -- its legs reach forward, press down and pull, two and two
+		local k = math.min(pace, 1)
+		local function leg(side: number, ph: number, x: number, z: number): CFrame
+			local w = (m.gait or 0) * 1.4 + ph
+			return A(x, z - side * 0.32 * k * sin(w), side * (0.2 * k * math.max(math.cos(w), 0) + 0.03 * sin(t * 3 + seed + ph)))
+		end
+		limb.FL, limb.BR, limb.FR, limb.BL = leg(1, 0, c.fl, c.flz), leg(-1, 0, c.br, 0), leg(-1, math.pi, c.fr, c.frz), leg(1, math.pi, c.bl, 0)
 	end
-	m.tuck = c.tuck
+	m.tuck, m.sq = c.tuck, clamp(c.sq, -0.45, 0.6)
 	if c.fire > 0.05 and now - (m.fire or 0) > (if Fx.low then 0.12 else 0.05) then -- the breath
 		m.fire = now
 		local j = b.foe.j.Head
@@ -384,6 +501,34 @@ function M.breath(mouth: CFrame, color: Color3, s: number)
 		if i ~= 2 then e.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.4), color) end
 		e:Emit(if i == 1 then 3 else 1)
 	end
+end
+-- a blow from afar: goo, a web, a rock, wind or spores fly over and hit when they arrive
+function M.shoot(b: any, m: any, foe: any, what: string, ring: boolean)
+	local s, c = b.s, Color3.fromHex(b.foe.light)
+	local j = b.foe.j.Head
+	local from = (b.cf * A(0, m.yaw, 0) * CFrame.new(V3(j[1], j[2] + (if what == "rock" then 3 else 0) + 3 * (m.air or 0), j[3] + 2) * s)).Position
+	local near = clamp(1.2 - (workspace.CurrentCamera.CFrame.Position - from).Magnitude / 100, 0, 1)
+	Fx.sound(if what == "wind" then "whoosh" elseif what == "rock" then "whoosh" elseif what == "web" then "steam" else "splash", if what == "goo" then 1.7 elseif what == "web" then 2 else 1, 0.45 * near)
+	if what == "wind" or what == "spore" then
+		for i = 1, 5 do task.delay(i * 0.04, function() local to = foe.pos + V3(0, 1.5, 0); Fx.burst(from:Lerp(to, i / 5), if what == "wind" then Color3.new(1, 1, 1) else c, 4, 9, 2 + i * 0.3, if what == "wind" then true else nil) end) end
+		task.delay(0.2, function() if b.alive then M.strike(b, m, foe, ring) end end)
+		return
+	end
+	local p = Instance.new("Part")
+	p.Shape = if what == "rock" then Enum.PartType.Block else Enum.PartType.Ball
+	p.Material, p.Color, p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = Enum.Material.SmoothPlastic, (if what == "web" then Color3.fromRGB(240, 244, 250) elseif what == "rock" then Color3.fromHex(b.foe.chip) else c), true, false, false, false, false
+	local size = V3(1, 1, 1) * (if what == "rock" then 2 else 1.6) * s
+	p.Size, p.CFrame, p.Parent = size * 0.4, CFrame.new(from), workspace.CurrentCamera
+	task.spawn(function()
+		Fx.run(0.32, function(k)
+			local to = foe.pos + V3(0, 1.5, 0)
+			p.CFrame = CFrame.new(from:Lerp(to, k) + V3(0, 5 * sin(k * math.pi), 0)) * A(k * 9, k * 5, 0)
+			p.Size = size * math.min(0.4 + k * 3, 1)
+		end)
+		Fx.chips(p.Position, p.Color, 6, 20, 0.6)
+		p:Destroy()
+		if b.alive then M.strike(b, m, foe, ring) end
+	end)
 end
 function M.strike(b: any, m: any, foe: any, ring: boolean)
 	local light = Color3.fromHex(b.foe.light)
@@ -434,7 +579,21 @@ function M.step(dt: number, t: number, eye: Vector3, parts: { BasePart }, frames
 	for _, b in World.breaks do
 		if b.foe and b.parts and b.items and not b.grow and not b.held and (b.cf.Position - eye).Magnitude < (if b.boss then 420 else far) then
 			local root, limb = pose(b, dt, t)
-			put(b, b.items, root, limb, 1, function(i, cf)
+			local k: any = 1
+			local act_ = b.foe.act
+			if act_ == "hop" or act_ == "ghost" or act_ == "shroom" then -- soft bodies: flat and wide or thin and tall
+				if b.fullOf ~= b.parts then
+					b.fullOf, b.full, b.flat = b.parts, {}, 0
+					for i, p in b.parts do b.full[i] = p.Size end
+				end
+				local q = b.mob.sq or 0
+				k = Vector3.new(1 + 0.55 * q, 1 - q, 1 + 0.55 * q)
+				if abs(q - b.flat) > 0.012 then
+					b.flat = q
+					for i, p in b.parts do p.Size = b.full[i] * k end
+				end
+			end
+			put(b, b.items, root, limb, k, function(i, cf)
 				table.insert(parts, b.parts[i])
 				table.insert(frames, cf)
 			end)
@@ -695,6 +854,254 @@ function DIE.party(d: any, seen: () -> ()) -- blown up like a balloon until it p
 	end
 	task.wait(0.3)
 end
+-- ---------- the ends of the second animals
+local function chip(d: any): Color3 return Color3.fromHex(d.b.foe.chip) end
+local function box(d: any, shape: Enum.PartType, size: Vector3, cf: CFrame, color: Color3): BasePart
+	local p = Instance.new("Part")
+	p.Shape, p.Material, p.Color, p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = shape, Enum.Material.SmoothPlastic, color, true, false, false, false, false
+	p.Size, p.CFrame, p.Parent = size, cf, d.box
+	return p
+end
+function DIE.spores(d: any, seen: () -> ()) -- the cap shoots off like a cork, sails round and bursts into spores
+	local s, c = d.s, light(d)
+	Fx.sound("steam", 1.6, 0.4)
+	Fx.run(0.5, function(k) draw(d, d.root, shiver(d, sin(k * 60) * 0.5, 0.4 * k), V(1 + 0.3 * k, 1 - 0.42 * Fx.smooth(k), 1 + 0.3 * k)) end)
+	seen()
+	Fx.sound("pop", 0.6, 1.3); Fx.sound("jump", 0.8, 0.5)
+	Fx.burst(d.c, c, 22, 24, 1.6)
+	local l = shiver(d, 0, 0.5)
+	Fx.run(1, function(k)
+		local up = 13 * Fx.smooth(math.min(k * 1.7, 1)) - 2.5 * math.max(k - 0.6, 0)
+		l.Head = CFrame.new(2.4 * s * sin(k * 9) * k, up * s, 2.4 * s * math.cos(k * 9) * k) * A(0.24 * sin(k * 8), k * 16, 0.24 * math.cos(k * 8))
+		draw(d, d.root, l, V(1, 1, 1))
+		for i, it in d.items do if it.limb ~= "Head" then d.parts[i].Size *= math.max(1 - Fx.smooth(k * 2.4), 0.01) end end
+		if math.random() < 0.3 then Fx.burst(d.root.Position + V(0, (up + 4) * s, 0), c, 2, 5, 1.4) end
+	end)
+	local at = d.root.Position + V(0, 16 * s, 0)
+	for _, p in d.parts do p.Transparency = 1 end
+	Fx.sound("pop", 0.9, 1)
+	Fx.burst(at, c, 34, 20, 1.6, "star"); Fx.chips(at, chip(d), 12, 26, 1)
+	task.wait(0.2)
+end
+function DIE.deflate(d: any, seen: () -> ()) -- a balloon that is let go: swells, whistles through the air and is gone
+	local s, c = d.s, light(d)
+	Fx.sound("rise", 1.9, 0.4)
+	Fx.run(0.42, function(k) draw(d, d.root, shiver(d, sin(k * 50) * 0.4, 0.2), 1 + 0.45 * Fx.smooth(k) + 0.03 * sin(k * 70)) end)
+	seen()
+	Fx.sound("steam", 1.9, 0.8)
+	Fx.run(1.05, function(k)
+		local w = k * 15
+		local r = 5.5 * s * math.min(k * 3, 1) * (1 - 0.4 * k)
+		local at = d.b.cf.Position + V(sin(w) * r, (4 + 9 * k + 2.4 * sin(w * 1.7)) * s, math.cos(w) * r - r * (1 - math.min(k * 3, 1)))
+		local n = math.max(1.45 * (1 - k) ^ 0.7, 0.03)
+		draw(d, CFrame.new(at) * A(w * 1.3, w, 0.5 * sin(w * 2)) * CFrame.new(0, -4 * s * n, 0), d.limb, V(n * (1 + 0.16 * sin(k * 70)), n, n * (1 - 0.16 * sin(k * 70))))
+		if math.random() < 0.7 then Fx.burst(at, c, 2, 8, 1.6, true) end
+		d.c = at
+	end)
+	Fx.sound("pop", 1.3, 0.9); Fx.burst(d.c, c, 16, 20, 1.1)
+end
+function DIE.topple(d: any, seen: () -> ()) -- a tower of stone: sways, tips over backwards and breaks on the ground
+	local s, c = d.s, light(d)
+	Fx.sound("stones", 0.8, 0.6)
+	local l = d.limb
+	Fx.run(0.95, function(k)
+		local sway = 0.09 * sin(k * 22) * (1 - k)
+		l = shiver(d, 0, -1.5 * Fx.smooth((k - 0.35) / 0.65))
+		l.BL, l.BR = A(0, 0, 0), A(0, 0, 0)
+		draw(d, d.root * A(-math.pi / 2 * math.max((k - 0.25) / 0.75, 0) ^ 2.6 + sway, 0, sway), l, 1)
+	end)
+	seen()
+	local floor = d.root * CFrame.new(0, 0.5, -6 * s)
+	Fx.sound("boom", 1.5, 0.5); Fx.sound("smash", 0.6, 0.8)
+	Fx.shake(0.2 * clamp(1.2 - (workspace.CurrentCamera.CFrame.Position - floor.Position).Magnitude / 60, 0, 1))
+	M.ring(floor.Position, c, 34 * s); dust(floor.Position, 22)
+	for i = 1, math.min(#d.at, 6) do Fx.chips(d.at[i].Position, chip(d), 5, 24, 1.5) end
+	Fx.burst(floor.Position, c, 18, 22, 1.2)
+	d.c = floor.Position - V(0, 3, 0)
+	scatter(d, 11, 9, 1.05)
+end
+function DIE.curl(d: any, seen: () -> ()) -- a spider: jumps, lands on its back, the legs fold in and twitch
+	local s = d.s
+	Fx.sound("rattle", 1.6, 0.6)
+	local l: any = {}
+	for n, cf in d.limb do l[n] = cf end
+	local function legs(q: number, w: number)
+		l.FL, l.BL = A(0, -0.2 * q, 1.15 * q + w), A(0, 0.2 * q, 1.15 * q - w)
+		l.FR, l.BR = A(0, 0.2 * q, -1.15 * q - w), A(0, -0.2 * q, -1.15 * q + w)
+	end
+	Fx.run(0.5, function(k)
+		legs(-0.25 * sin(k * math.pi), 0.12 * sin(k * 50))
+		draw(d, turned(d, 0, math.pi * Fx.smooth(k), sin(k * math.pi) * 7 * s), l, 1)
+	end)
+	seen()
+	Fx.sound("thump", 0.7, 0.8); dust(d.b.cf.Position + V(0, 0.6, 0), 12)
+	Fx.run(0.85, function(k)
+		legs(Fx.smooth(k * 1.6), 0.14 * sin(k * 70) * (1 - k))
+		draw(d, turned(d, 0, math.pi + 0.05 * sin(k * 30) * (1 - k), -0.4 * s), l, 1)
+	end)
+	Fx.sound("crack", 0.9, 0.8)
+	Fx.burst(d.c, light(d), 20, 22, 1.2)
+	for i = 1, math.min(#d.at, 7) do Fx.chips(d.at[i].Position, chip(d), 5, 26, 1) end
+	scatter(d, 15, 9, 0.7)
+end
+function DIE.disco(d: any, seen: () -> ()) -- the last dance: faster and faster in all colours, then the ball bursts
+	local s = d.s
+	Fx.sound("rise", 1.5, 0.5)
+	local rays = {}
+	for i = 1, 6 do rays[i] = box(d, Enum.PartType.Block, V(0.3, 0.3, 13) * s, d.root, Color3.fromHSV(i / 6, 0.7, 1)); rays[i].Material, rays[i].Transparency = Enum.Material.Neon, 1 end
+	Fx.run(0.95, function(k)
+		local up = 5 * s * Fx.smooth(k)
+		draw(d, d.root * CFrame.new(0, up, 0) * A(0, k * k * 26, 0.12 * sin(k * 30)), shiver(d, sin(k * 30), 1.4 * k), V(1, 1 + 0.12 * sin(k * 40), 1))
+		d.flash.FillColor, d.flash.FillTransparency = Color3.fromHSV(k * 4 % 1, 0.75, 1), 1 - 0.6 * Fx.smooth(k * 2)
+		for i, r in rays do
+			r.CFrame = CFrame.new(d.root.Position + V(0, up + 8 * s, 0)) * A(0.5 * sin(k * 7 + i), i / 6 * 2 * math.pi - k * 9, 0) * CFrame.new(0, 0, -7 * s)
+			r.Transparency = 1 - 0.5 * Fx.smooth(k * 3)
+		end
+	end)
+	seen()
+	local at = d.root.Position + V(0, 11 * s, 0)
+	for _, p in d.parts do p.Transparency = 1 end
+	for _, r in rays do Fx.tween(r, 0.25, { Transparency = 1 }) end
+	Fx.sound("chime", 1.3, 0.8); Fx.sound("pop", 0.8, 1)
+	for i = 1, 5 do Fx.burst(at, Color3.fromHSV(i / 5, 0.7, 1), 9, 32, 1.3, if i % 2 == 0 then "star" else "stud"); Fx.chips(at, Color3.fromHSV(i / 5, 0.7, 1), 4, 36, 0.8) end
+	task.wait(0.35)
+end
+function DIE.feathers(d: any, seen: () -> ()) -- a bird: flutters up, loses its strength and leaves nothing but feathers
+	local s, c = d.s, light(d)
+	Fx.sound("grunt2", 2.4, 0.4)
+	local l = shiver(d, 0, 0.4)
+	Fx.run(0.8, function(k)
+		local w = 1.2 * sin(k * 60)
+		l.WL, l.WR = A(0, 0, w), A(0, 0, -w)
+		draw(d, turned(d, 0.3 * sin(k * 20), 0.4 * sin(k * 16), 9 * s * Fx.smooth(k)) * A(0, k * 7, 0), l, 1)
+		if math.random() < 0.4 then Fx.chips(d.root.Position + V(0, 9 * s * k + 4, 0), chip(d), 1, 10, 0.7) end
+	end)
+	seen()
+	local at = d.root.Position + V(0, 13 * s, 0)
+	Fx.sound("pop", 0.8, 1); Fx.sound("whoosh", 1.4, 0.4)
+	Fx.burst(at, WHITE, 14, 16, 3.6, true); Fx.burst(at, c, 20, 24, 1.3)
+	for _, p in d.parts do p.Transparency = 1 end
+	local f = {}
+	for i = 1, 12 do f[i] = box(d, Enum.PartType.Block, V(0.16, 1.9, 0.75) * s, CFrame.new(at), if i % 3 == 0 then c else chip(d)) end
+	Fx.run(1.5, function(k) -- they rock down like real ones
+		local out = 1 - (1 - math.min(k * 3, 1)) ^ 3
+		for i, p in f do
+			local a = i * 2.4
+			local w = k * 11 + i
+			p.CFrame = CFrame.new(at + V(math.cos(a) * (3 + i % 4) * s * out + 1.1 * sin(w) * s, (2 * out - 13 * k) * s, sin(a) * (3 + i % 4) * s * out)) * A(0, a, 0.9 * math.cos(w) + math.pi / 2)
+			p.Transparency = Fx.smooth((k - 0.7) / 0.3)
+		end
+	end)
+end
+function DIE.hammer(d: any, seen: () -> ()) -- three blows of a great hammer drive it into the ground
+	local s, c = d.s, light(d)
+	local head = box(d, Enum.PartType.Block, V(4.4, 3.4, 3.4) * s, d.root, Color3.fromHex("#747d90"))
+	local grip = box(d, Enum.PartType.Block, V(0.8, 11, 0.8) * s, d.root, Color3.fromHex("#8a5a2e"))
+	local stud = Mesh.studImage()
+	if stud then
+		for _, f in Enum.NormalId:GetEnumItems() do
+			pcall(function()
+				local tx = Instance.new("Texture") :: any
+				tx.Face, tx.StudsPerTileU, tx.StudsPerTileV, tx.ColorMapContent, tx.Color3, tx.Parent = f, 1.1 * s, 1.13 * s, stud, Color3.new(0.6, 0.64, 0.73), head
+			end)
+		end
+	end
+	local high, from = 11.5, 1
+	for n, to in { 0.72, 0.42, 0.12 } do
+		local function swing(a: number, top: number)
+			local pivot = d.root * CFrame.new(11 * s, top * s, 0) * A(0, 0, -a)
+			grip.CFrame = pivot * A(0, 0, math.pi / 2) * CFrame.new(0, 5.5 * s, 0)
+			head.CFrame = pivot * CFrame.new(-11 * s, 1.7 * s, 0) * A(0, 0, math.pi / 2)
+		end
+		Fx.run(0.24, function(k) swing(1.5 * (1 - k * k * k), high * from + 0.2); draw(d, d.root, shiver(d, 0.3 * sin(k * 40), 0), V(1 + 0.4 * (1 - from), from, 1 + 0.4 * (1 - from))) end)
+		if n == 3 then seen() end
+		Fx.sound("bat2", 0.8 + 0.1 * n, 0.6); Fx.sound("thump", 0.6, 0.8)
+		M.ring(d.b.cf.Position + V(0, 0.3, 0), c, (18 + 7 * n) * s); Fx.burst(d.root.Position + V(0, high * to * s, 0), c, 12, 26, 0.9)
+		Fx.run(0.2, function(k)
+			local e = to + (from - to) * math.exp(-k * 6) * math.cos(k * 14)
+			swing(1.5 * Fx.smooth(k) * (if n == 3 then 0.35 else 1), high * to + 0.2)
+			draw(d, d.root, d.limb, V(1 + 0.4 * (1 - e), e, 1 + 0.4 * (1 - e)))
+		end)
+		from = to
+	end
+	Fx.chips(d.root.Position + V(0, 1, 0), chip(d), 14, 26, 1.1)
+	local a, b = head.Size, grip.Size
+	Fx.run(0.35, function(k) local q = math.max(1 - Fx.smooth(k), 0.02); head.Size, grip.Size = a * q, b * q; draw(d, d.root, d.limb, V(1.35 * q, 0.12 * q, 1.35 * q)) end)
+end
+function DIE.vanish(d: any, seen: () -> ()) -- a ghost: pulled long and thin, twists like smoke and is blown away
+	local s, c = d.s, light(d)
+	Fx.sound("howl", 1.9, 0.45)
+	local l = shiver(d, 0, 0)
+	Fx.run(0.7, function(k)
+		local m = Fx.smooth(k)
+		l.FL, l.FR = A(-2.6 * m, 0, 0.3 * sin(k * 30)), A(-2.6 * m, 0, -0.3 * sin(k * 30))
+		draw(d, d.root * A(0, k * k * 12, 0.1 * sin(k * 24)), l, V(1 - 0.55 * m, 1 + 0.9 * m, 1 - 0.55 * m))
+	end)
+	seen()
+	Fx.sound("whoosh", 0.8, 0.5)
+	Fx.run(0.7, function(k)
+		local q = math.max(0.45 * (1 - k), 0.01)
+		draw(d, d.root * CFrame.new(0, 10 * s * k * k, 0) * A(0, 12 + k * 14, 0), l, V(q, 1.9 - 0.6 * k, q))
+		for _, p in d.parts do p.Transparency = k * k end
+		if math.random() < 0.6 then Fx.burst(d.root.Position + V(0, (4 + 14 * k) * s, 0), c, 2, 6, 2.4, true) end
+	end)
+	Fx.burst(d.root.Position + V(0, 20 * s, 0), c, 18, 18, 1.4, "star")
+end
+function DIE.rain(d: any, seen: () -> ()) -- a cloud: turns grey, thunder, and it rains itself away
+	local s = d.s
+	local full = {}
+	for i, p in d.parts do full[i] = p.Color end
+	Fx.run(0.6, function(k)
+		draw(d, d.root * CFrame.new(0, 7 * s * Fx.smooth(k), 0), shiver(d, 0.2 * sin(k * 30), 0), V(1 + 0.2 * k, 1 - 0.1 * k, 1 + 0.2 * k))
+		for i, p in d.parts do p.Color = full[i]:Lerp(Color3.fromRGB(110, 122, 150), Fx.smooth(k)) end
+	end)
+	seen()
+	Fx.sound("thunder", 1.9, 0.35); Fx.sound("splash", 1.4, 0.4)
+	d.flash.FillColor, d.flash.FillTransparency = WHITE, 0.1
+	Fx.tween(d.flash, 0.3, { FillTransparency = 1 })
+	local drops = {}
+	for i = 1, 16 do drops[i] = box(d, Enum.PartType.Block, V(0.2, 1.5, 0.2) * s, d.root, Color3.fromRGB(120, 196, 255)) end
+	Fx.run(1.15, function(k)
+		local q = math.max(1 - Fx.smooth(k), 0.02)
+		draw(d, d.root * CFrame.new(0, (7 + 3 * k) * s, 0), d.limb, V(1.2 * q, 0.9 * q, 1.2 * q))
+		for i, p in drops do
+			local f = (k * 2.6 + i * 0.37) % 1
+			local a = i * 2.4
+			p.CFrame = CFrame.new(d.root.Position + V(math.cos(a) * i * 0.2 * s, (8 * (1 - f * f) + 0.7) * s, sin(a) * i * 0.2 * s))
+			p.Transparency = if k > 0.75 then Fx.smooth((k - 0.75) * 4) else 0
+		end
+	end)
+end
+function DIE.eaten(d: any, seen: () -> ()) -- somebody is hungry: four bites and only crumbs are left
+	local s, from = d.s, 1
+	for n, to in { 0.78, 0.54, 0.3, 0.02 } do
+		Fx.sound("crack", 0.8 + 0.12 * n, 0.8)
+		if n == 3 then seen() end
+		local at = d.root.Position + V(sin(n * 2.4) * 3 * from, 5 * from, math.cos(n * 2.4) * 3 * from) * s
+		Fx.chips(at, chip(d), 8, 22, 0.8); Fx.burst(at, light(d), 7, 16, 1.2)
+		Fx.run(0.24, function(k)
+			local e = to + (from - to) * math.exp(-k * 7) * math.cos(k * 13)
+			draw(d, d.root * CFrame.new(0.3 * s * sin(k * 50) * (1 - k), 0, 0) * A(0, 0, 0.14 * sin(k * 12) * (1 - k)), shiver(d, sin(k * 60) * 0.4, 0.2), V(math.max(e, 0.02), math.max(e, 0.02), math.max(e, 0.02)))
+		end)
+		from = to
+	end
+	Fx.sound("grunt1", 1.3, 0.35)
+end
+function DIE.thaw(d: any, seen: () -> ()) -- melts from above into a puddle that dries up
+	local s, c = d.s, light(d)
+	Fx.sound("steam", 1, 0.5)
+	local pool = box(d, Enum.PartType.Cylinder, V(0.2, 1, 1), d.root * CFrame.new(0, 0.16, 0) * A(0, 0, math.pi / 2), c)
+	Fx.run(1.1, function(k)
+		local m = Fx.smooth(k)
+		draw(d, d.root * A(0.05 * sin(k * 14), 0, 0.09 * sin(k * 10)), shiver(d, 0.1 * sin(k * 20), -0.5 * m), V(1 + 0.28 * m, math.max(1 - m, 0.02), 1 + 0.28 * m))
+		pool.Size = V(0.2, 13 * s * m + 1, 13 * s * m + 1)
+		if math.random() < 0.25 then Fx.burst(d.root.Position + V((math.random() - 0.5) * 5, 7 * (1 - m), 2) * s, c, 2, 5, 1.2) end
+		if k > 0.6 and not d.told then d.told = true; Fx.sound("splash", 1.6, 0.3); seen() end
+	end)
+	if not d.told then seen() end
+	for _, p in d.parts do p.Transparency = 1 end
+	Fx.run(0.7, function(k) local q = math.max(1 - Fx.smooth(k), 0.02); pool.Size = V(0.2, (13 * s + 1) * q, (13 * s + 1) * q) end)
+end
 M.DIE = DIE
 -- takes the model out of the world and gets it ready for its end
 function M.take(b: any): any
@@ -702,14 +1109,16 @@ function M.take(b: any): any
 	b.parts = nil -- the world does not own them any more
 	if not parts or not items then return nil end
 	b.move, b.shift, b.aim = nil, nil, nil
+	if b.fullOf == parts then for i, p in parts do p.Size = b.full[i] end end
+	b.fullOf, b.full = nil, nil
 	local root, limb = pose(b, 0, os.clock())
 	put(b, items, root, limb, 1, function(i, cf) parts[i].CFrame = cf end)
 	b.fight, b.hurt = nil, nil
 	if b.mob then b.mob.tuck = 0 end
 	local box = Instance.new("Model")
 	local size = {}
+	box.Parent = workspace.CurrentCamera -- first the box, then the pieces: a piece without a place in the world is gone for a frame
 	for i, p in parts do size[i] = p.Size; p.Parent = box end
-	box.Parent = workspace.CurrentCamera
 	local flash = Instance.new("Highlight")
 	flash.FillColor, flash.FillTransparency, flash.OutlineTransparency, flash.DepthMode = WHITE, 1, 1, Enum.HighlightDepthMode.Occluded
 	flash.Parent = box

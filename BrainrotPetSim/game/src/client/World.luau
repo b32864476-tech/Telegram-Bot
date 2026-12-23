@@ -155,7 +155,8 @@ function W.breakable(i: number, alive: boolean, quick: boolean?)
 		end
 		b.parts, b.items = Mesh.place(m, b.cf, Vector3.one * b.s, W.folder), m.items
 		if not b.wall then -- nobody walks through it while it stands there
-			local size = m.size * b.s * Vector3.new(0.8, 0.94, 0.8)
+			local wide = if b.foe and (b.foe.act == "bird" or b.foe.act == "spider") then 0.5 else 0.8 -- wings and long legs are no wall
+			local size = m.size * b.s * Vector3.new(wide, 0.94, wide)
 			local cf = b.cf * CFrame.new(m.center * b.s)
 			b.wall, b.wallAt = solid(size, cf), CFrame.new(m.center * b.s)
 			Block.add(cf, size, b.cf.Position.Y, b)
