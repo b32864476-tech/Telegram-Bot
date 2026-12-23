@@ -213,3 +213,13 @@ Python 3.13 и `pip install bpy numpy scipy scikit-image pillow` (bpy 5.3.1 тр
 - **Seen:** win, loss, draw, queue of three attacks, prize without outline, KO on the button, all five bosses, backgrounds of all worlds, clean start without errors.
 - **Not checked:** a duel of two real players and the saving of the handed over pet, spectators, touch and gamepad, the loudness of the bosses by ear, the cards "declined".
 - **Owner has to decide before release:** the loser loses his best pet; pets can come from purchases, so check the Roblox rules about stakes.
+
+## Громкость, телефон, полоса дорожки (23.12)
+Сделано и проверено в Studio:
+- Громкость измерена числом (`Volume * PlaybackLoudness`) у боссов пяти миров, в дуэли и для всех вызовов звука в ультах. Падающие камни были в 4 раза громче остального (1430, стало 320), рёв боссов разный (254-534, стало около 340), убавлены колокол и пролёт метеорита. После правки боссы перемерены только в 1-м мире: вместе не громче 346.
+- Телефон (Galaxy A06, iPhone 17 Pro, iPhone 7) и iPad в симуляторе: меню и деньги не под джойстиком, окна крупнее, полосы сцен до края, джойстика нет на загрузке и в сценах, плашка дуэли и STEP OFF по размеру пальца, подсказки TAP и HOLD.
+- Окно Settings стало выше: строка кода вылезала за край.
+- Полоса на панели дорожки обрезана по круглым углам (CanvasGroup), просмотрена во всех пяти мирах.
+- Дуэль: пет переходит победителю, копию не выдавать (дюп). Выход из боя: сначала пет переходит, потом пишется сохранение (`Duel.leave` до `Store.save`), проверено чтением кода.
+
+Не проверено: настоящий телефон, звук на слух, дуэль двух живых игроков, геймпад.

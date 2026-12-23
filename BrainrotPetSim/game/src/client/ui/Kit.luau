@@ -10,6 +10,8 @@ Kit.turnPet = nil :: ((ViewportFrame, string, string?) -> ())?
 Kit.drawPet = nil :: ((ViewportFrame, string) -> ())?
 Kit.press = nil :: ((GuiButton) -> ())?
 Kit.pop = nil :: ((GuiObject) -> ())?
+-- fingers instead of a mouse; phone = a small screen in the hand; low = so many units above the lower edge begin the stick and the jump button
+Kit.touch, Kit.phone, Kit.low = false, false, 0
 
 type Props = { [any]: any }
 
@@ -344,6 +346,10 @@ function Kit.window(title: string, icon: string, color: Color3, w: number, h: nu
 	return { root = root, body = body, close = close }
 end
 
+-- a black bar of a film (i = 0 above, 1 below) also covers what lies outside the safe area of a phone: beside the camera hole and under the lower edge
+function Kit.edge(bar: any, i: number)
+	new("Frame", { Name = "Edge", BackgroundColor3 = bar.BackgroundColor3, Size = UDim2.new(3, 0, 1, 300), AnchorPoint = Vector2.new(0.5, 1 - i), Position = UDim2.fromScale(0.5, 1 - i), ZIndex = bar.ZIndex, Parent = bar })
+end
 -- progress bar: a dark groove with a glossy strip inside, like a tube of paint. Kit.fill(bar, 0..1, seconds?) moves it
 function Kit.bar(value: number, color: Color3, text: string, props: Props?): any
 	local b = Kit.block(Color3.fromRGB(36, 14, 58), { Radius = 10, Stroke = 3 })

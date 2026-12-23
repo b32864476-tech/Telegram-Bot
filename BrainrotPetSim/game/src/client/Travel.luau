@@ -385,7 +385,9 @@ function T.play(from: number, w: number, go: () -> CFrame?): boolean
 	local cover = Kit.new("Frame", { Name = "Black", BackgroundColor3 = Color3.new(), BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 30, Parent = gui })
 	local bars = {} -- two dark bars like in the cinema
 	for i = 0, 1 do bars[i + 1] = Kit.new("Frame", { Name = "Bar", BackgroundColor3 = Color3.new(), Size = UDim2.fromScale(1, 0), AnchorPoint = Vector2.new(0, i), Position = UDim2.fromScale(0, i), ZIndex = 31, Parent = gui }) end
-	local function frame(k: number) for _, b in bars do b.Size = UDim2.fromScale(1, 0.09 * k) end end
+	local function frame(k: number) for i, b in bars do b.Size, b.Position = UDim2.fromScale(1, 0.09), UDim2.fromScale(0, if i == 1 then -0.18 * (1 - k) else 1 + 0.18 * (1 - k)) end end
+	for i, b in bars do Kit.edge(b, i - 1) end
+	frame(0)
 	local title = Kit.text(st.name, 78, { Position = UDim2.new(0, 0, 0.5, -70), Outline = 5, TextTransparency = 1, ZIndex = 32, Parent = gui })
 	local sub = Kit.text(st.text, 27, { Position = UDim2.new(0, 0, 0.5, 22), TextTransparency = 1, ZIndex = 32, Parent = gui })
 	for _, l in { title, sub } do l.UIStroke.Transparency = 1 end

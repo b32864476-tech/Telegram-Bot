@@ -18,7 +18,10 @@ function Hud.build(ctx: any): any
 	local root = new("Frame", { Name = "Hud", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
 	local h: any = { root = root }
 	-- in the middle of the left side: the menu. The corner above belongs to the Roblox buttons and the chat
-	local menu = new("Frame", { Name = "Menu", BackgroundTransparency = 1, Size = px(122, 534), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 18, 0.5, 0), Parent = root }, { Kit.grid(122, 123, 14) })
+	-- with fingers the stick lies in the corner below: the money begins above it, the menu stands over the money, two and two
+	local touch, low = Kit.touch, Kit.low
+	local step = if touch then 60 else 70
+	local menu = new("Frame", { Name = "Menu", BackgroundTransparency = 1, Size = if touch then px(258, 260) else px(122, 534), AnchorPoint = Vector2.new(0, if touch then 1 else 0.5), Position = if touch then UDim2.new(0, 18, 1, -low - step * 3 - 12) else UDim2.new(0, 18, 0.5, 0), Parent = root }, { Kit.grid(122, 123, 14) })
 	h.badges = {}
 	for i, m in Hud.Menu do
 		local b = block(m[3], { Class = "TextButton", Text = "", AutoButtonColor = false, Name = m[1], LayoutOrder = i, Studs = 27, Look = if m[1] == "Shop" then "rainbow" else "tile", Radius = 12, Stroke = 5, Parent = menu }, {
@@ -42,12 +45,12 @@ function Hud.build(ctx: any): any
 		h[name] = text(value, size or 44, { FontFace = T.Round, Outline = 5, TextColor3 = col, Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 2, ZIndex = 3, Parent = p })
 		return p
 	end
-	money("gems", "Gem", L.fmt(s.gems), Color3.fromRGB(64, 206, 255), -86)
-	local coins = money("coins", "Coin", L.fmt(s.coins), Color3.fromRGB(255, 200, 36), -16)
+	money("gems", "Gem", L.fmt(s.gems), Color3.fromRGB(64, 206, 255), if touch then -low - step else -86)
+	local coins = money("coins", "Coin", L.fmt(s.coins), Color3.fromRGB(255, 200, 36), if touch then -low else -16)
 	local more = new("TextButton", { Name = "More", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = px(44, 44), LayoutOrder = 3, ZIndex = 3, Parent = coins }, { icon("Plus", { ZIndex = 3 }) })
 	if Kit.press then Kit.press(more); Kit.click(more, function() ctx.open("Shop", "Coins") end) end
 	-- speed from the treadmills, in the colour of its boot; it is switched on and off with the last button beside the pets
-	money("speed", "Boot", L.fmt(s.speed), Color3.fromRGB(62, 130, 250), -156, 78, 49)
+	money("speed", "Boot", L.fmt(s.speed), Color3.fromRGB(62, 130, 250), if touch then -low - step * 2 else -156, 78, 49)
 	-- zone name and progress to the next one; the globe says that a tap opens the travel window
 	local goal = block(T.Purple, { Class = "TextButton", Text = "", AutoButtonColor = false, Look = "plate", Name = "Goal", Studs = 25, Size = px(400, 84), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 22), Radius = 18, Stroke = 4, Parent = root })
 	h.zone = text(ctx.zoneName, 25, { Size = UDim2.new(1, -72, 0, 34), Position = px(58, 5), Parent = goal })
@@ -68,8 +71,8 @@ function Hud.build(ctx: any): any
 	end
 	h.repaint(s.settings.auto)
 	-- everything that works for a while stands in the corner below: the first at the bottom, the next above it, a full column goes on to the left. On a phone the jump button is there: it begins above it
-	local low = if game:GetService("UserInputService").TouchEnabled then 230 else 20
-	h.boosts = new("Frame", { Name = "Boosts", BackgroundTransparency = 1, Size = UDim2.new(0, 460, 0.5, -48 - low), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -low), Parent = root })
+	local under = if touch then low else 20
+	h.boosts = new("Frame", { Name = "Boosts", BackgroundTransparency = 1, Size = UDim2.new(0, 460, 0.5, -48 - under), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -under), Parent = root })
 	Hud.boosts(h, ctx)
 	return h
 end

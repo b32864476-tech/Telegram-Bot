@@ -283,7 +283,7 @@ end
 
 function W.Settings(ctx)
 	local s = ctx.s
-	local w = Kit.window("SETTINGS", "Gear", T.Grey, 640, 654)
+	local w = Kit.window("SETTINGS", "Gear", T.Grey, 640, 100 + #Config.Settings * 69 + 64) -- as high as its lines
 	local area = new("Frame", { BackgroundTransparency = 1, Size = sc(1, 1), Parent = w.body }, { Kit.list(9) })
 	do -- a code: type it and take the present
 		local r = block(T.Panel2, { Name = "Codes", Size = UDim2.new(1, -8, 0, 64), LayoutOrder = 100, Radius = 14, Parent = area })

@@ -249,7 +249,9 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 	local flash = Kit.new("Frame", { Name = "Flash", BackgroundColor3 = WHITE, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 32, Parent = gui })
 	local bars = {}
 	for i = 0, 1 do bars[i + 1] = Kit.new("Frame", { Name = "Bar", BackgroundColor3 = BLACK, Size = UDim2.fromScale(1, 0), AnchorPoint = Vector2.new(0, i), Position = UDim2.fromScale(0, i), ZIndex = 31, Parent = gui }) end
-	local function frame(k: number) for _, b in bars do b.Size = UDim2.fromScale(1, 0.09 * k) end end
+	local function frame(k: number) for i, b in bars do b.Size, b.Position = UDim2.fromScale(1, 0.09), UDim2.fromScale(0, if i == 1 then -0.18 * (1 - k) else 1 + 0.18 * (1 - k)) end end
+	for i, b in bars do Kit.edge(b, i - 1) end
+	frame(0)
 	local blur = keep(Instance.new("BlurEffect")) :: BlurEffect
 	blur.Name, blur.Size, blur.Parent = "Meteor", 0, Lighting
 	local air = Lighting:FindFirstChildOfClass("Atmosphere") :: any

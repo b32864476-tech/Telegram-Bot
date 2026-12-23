@@ -147,7 +147,8 @@ function M.death(b: any, mine: boolean, prize: any?)
 		cam.CameraType = Enum.CameraType.Scriptable
 		Fx.refreshMusic(0.3)
 		for i = 0, 1 do
-			local q = Kit.new("Frame", { BackgroundColor3 = Theme.Ink, Size = UDim2.new(1, 0, 0.11, 0), AnchorPoint = Vector2.new(0, i), Position = UDim2.fromScale(0, if i == 0 then -0.12 else 1.12), ZIndex = 20, Parent = gui })
+			local q = Kit.new("Frame", { BackgroundColor3 = Theme.Ink, Size = UDim2.new(1, 0, 0.11, 0), AnchorPoint = Vector2.new(0, i), Position = UDim2.fromScale(0, if i == 0 then -0.12 else 1.25), ZIndex = 20, Parent = gui })
+			Kit.edge(q, i)
 			Fx.tween(q, 0.5, { Position = UDim2.fromScale(0, i) }, Enum.EasingStyle.Quint)
 			bars[i + 1] = q
 		end
@@ -238,7 +239,7 @@ function M.death(b: any, mine: boolean, prize: any?)
 	-- 4. the pet climbs out of the crater
 	if prize and prize.pet then M.pet(foot, eye(a + 0.25, 1, 0) - foot, prize, fov0) end
 	from, fov = cam.CFrame, cam.FieldOfView
-	for i, q in bars do Fx.tween(q, 0.5, { Position = UDim2.fromScale(0, if i == 1 then -0.12 else 1.12) }, Enum.EasingStyle.Quint) end
+	for i, q in bars do Fx.tween(q, 0.5, { Position = UDim2.fromScale(0, if i == 1 then -0.12 else 1.25) }, Enum.EasingStyle.Quint) end
 	Fx.run(0.8, function(k)
 		film(from, back, smooth(k))
 		cam.FieldOfView = fov + (fov0 - fov) * smooth(k)

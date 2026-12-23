@@ -59,14 +59,15 @@ end
 local prompts: { [ProximityPrompt]: () -> () } = {}
 function M.prompt(q: ProximityPrompt)
 	if prompts[q] then return end
-	local W, H = 196, 52
+	local touchy = Kit.touch
+	local W, H, key_ = if touchy then 224 else 196, 52, if touchy then 64 else 36
+	local big = if Kit.phone then 1.45 else 1 -- a finger has to hit it
 	local card = Kit.block(T.Purple, { Name = "DuelPrompt", Look = "plate", Studs = 20, Size = px(W, H), AnchorPoint = Vector2.new(0.5, 0.5), Radius = 11, Stroke = 4, ZIndex = 9, Parent = M.gui })
 	local grow = new("UIScale", { Name = "Grow", Scale = 0.01, Parent = card })
-	local touchy = UIS.TouchEnabled and not UIS.KeyboardEnabled
-	local key = Kit.block(Color3.fromRGB(44, 24, 84), { Name = "Key", Look = "plate", Size = px(36, 36), Position = px(7, 7), Radius = 9, Stroke = 3, ZIndex = 3, Parent = card })
-	Kit.text(if touchy then "HOLD" else "F", if touchy then 11 else 22, { Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = key })
-	Kit.text(q.ActionText, Kit.fit(q.ActionText, 19, W - 56), { Size = px(W - 56, 22), Position = px(49, 5), ZIndex = 3, Parent = card })
-	local bar = Kit.bar(0, YELLOW, "", { Name = "Hold", Size = px(W - 60, 13), Position = px(51, 29), ZIndex = 3, Parent = card })
+	local key = Kit.block(Color3.fromRGB(44, 24, 84), { Name = "Key", Look = "plate", Size = px(key_, 36), Position = px(7, 7), Radius = 9, Stroke = 3, ZIndex = 3, Parent = card })
+	Kit.text(if touchy then "HOLD" else "F", if touchy then 19 else 22, { Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = key })
+	Kit.text(q.ActionText, Kit.fit(q.ActionText, 19, W - key_ - 20), { Size = px(W - key_ - 20, 22), Position = px(key_ + 13, 5), ZIndex = 3, Parent = card })
+	local bar = Kit.bar(0, YELLOW, "", { Name = "Hold", Size = px(W - key_ - 24, 13), Position = px(key_ + 15, 29), ZIndex = 3, Parent = card })
 	local touch = new("TextButton", { BackgroundTransparency = 1, Text = "", Size = UDim2.fromScale(1, 1), ZIndex = 12, Parent = card })
 	local function finger(i: InputObject): boolean return i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 end
 	touch.InputBegan:Connect(function(i) if finger(i) then q:InputHoldBegin() end end)
@@ -86,7 +87,7 @@ function M.prompt(q: ProximityPrompt)
 			size += speed * dt
 		end
 		if (going or gone) and size < 0.03 then a:Disconnect(); b:Disconnect(); c:Disconnect(); card:Destroy(); return end
-		grow.Scale = math.max(size, 0.01)
+		grow.Scale = math.max(size * big, 0.01)
 		if not at or gone or not cam then return end
 		local p = cam:WorldToViewportPoint(at.Position)
 		card.Visible = p.Z > 0
@@ -221,8 +222,9 @@ function M.keys(pets: { any }, side: number, use: (number) -> boolean): any
 		local line = new("UIStroke", { Thickness = 4, Color = YELLOW, Transparency = 1, Parent = rim })
 		local cap = Kit.block(Color3.fromRGB(44, 24, 84), { Name = "Cap", Look = "plate", Size = px(40, 40), Position = px(-10, -12), Radius = 10, Stroke = 4, ZIndex = 12, Parent = b })
 		Kit.text(tostring(n), 25, { Size = UDim2.fromScale(1, 1), ZIndex = 13, Parent = cap })
+		cap.Visible = not Kit.touch -- a finger needs no key
 		local words = if x.special then Power(x.id, x.rarity) else "LEGENDARY+"
-		Kit.text(words, Kit.fit(words, 14, S + GAP - 4), { Size = px(S + GAP, 24), Position = px(-GAP / 2, S + 7), TextColor3 = if x.special then YELLOW else T.Text, ZIndex = 9, Parent = b })
+		Kit.text(words, Kit.fit(words, if Kit.phone then 19 else 14, S + GAP - 4), { Size = px(S + GAP, 24), Position = px(-GAP / 2, S + 7), TextColor3 = if x.special then YELLOW else T.Text, ZIndex = 9, Parent = b })
 		if not x.special then Kit.icon("Lock", { Size = px(52, 52), Position = px(S / 2 - 26, S / 2 - 26), ZIndex = 9, Parent = b }) end
 		local q: any = { i = i, b = b, till = C.intro + C.first, from = C.intro - 1, special = x.special, asked = false, out = false, pop = 0, squeeze = 0, down = 0 }
 		q.press = function()
@@ -277,7 +279,7 @@ function M.keys(pets: { any }, side: number, use: (number) -> boolean): any
 			Fx.tween(root, 0.6, { Position = UDim2.new(0.5, 0, 1, -22) }, Enum.EasingStyle.Back)
 			local n = {}
 			for _, q in list do if q.special then table.insert(n, tostring(#n + 1)) end end
-			if #n > 0 then M.big("PRESS " .. table.concat(n, "  ") .. "  FOR SPECIAL ATTACKS", T.Text, 2.6, nil, 0.7, 34) end
+			if #n > 0 then M.big(if Kit.touch then "TAP YOUR PETS FOR SPECIAL ATTACKS" else "PRESS " .. table.concat(n, "  ") .. "  FOR SPECIAL ATTACKS", T.Text, 2.6, nil, 0.7, 34) end
 		end,
 		step = function(t: number) now = t; for _, q in list do q.draw() end end,
 		used = function(i: number, _t: number) local q = find(i); if q then q.asked = false end end,

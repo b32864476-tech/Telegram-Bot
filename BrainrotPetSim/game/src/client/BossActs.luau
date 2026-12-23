@@ -16,7 +16,7 @@ local RED = Color3.fromRGB(255, 52, 44)
 local function bodyOf(p: Player): BasePart? return p.Character and p.Character:FindFirstChild("HumanoidRootPart") :: BasePart? end
 local function feet(r: BasePart): number return r.Position.Y - 3 * (r.Parent :: Model):GetScale() end
 local function flat(a: Vector3, b: Vector3): number return V(a.X - b.X, 0, a.Z - b.Z).Magnitude end
-function M.loud(at: Vector3): number return clamp(1.25 - (workspace.CurrentCamera.CFrame.Position - at).Magnitude / 260, 0.3, 1) end
+function M.loud(at: Vector3): number return clamp(1.25 - (workspace.CurrentCamera.CFrame.Position - at).Magnitude / 260, 0.12, 1) end -- from the other end of the island only a murmur
 -- the closest player: the boss looks at them
 function M.eyes(b: any): Vector3?
 	local best, far = nil :: Vector3?, 120

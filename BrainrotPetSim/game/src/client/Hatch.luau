@@ -108,7 +108,8 @@ function H.play(eggId: string, got: { { id: string, new: boolean, mut: string?, 
 	-- film bars
 	local bars = {}
 	for i = 0, 1 do
-		local b = Kit.new("Frame", { BackgroundColor3 = Theme.Ink, Size = UDim2.new(1, 0, 0.11, 0), AnchorPoint = Vector2.new(0, i), Position = UDim2.fromScale(0, if i == 0 then -0.12 else 1.12), ZIndex = 20, Parent = gui })
+		local b = Kit.new("Frame", { BackgroundColor3 = Theme.Ink, Size = UDim2.new(1, 0, 0.11, 0), AnchorPoint = Vector2.new(0, i), Position = UDim2.fromScale(0, if i == 0 then -0.12 else 1.25), ZIndex = 20, Parent = gui })
+		Kit.edge(b, i)
 		Fx.tween(b, 0.5, { Position = UDim2.fromScale(0, i) }, Enum.EasingStyle.Quint)
 		bars[i + 1] = b
 	end
@@ -204,7 +205,7 @@ function H.play(eggId: string, got: { { id: string, new: boolean, mut: string?, 
 	end)
 	-- 3. pets jump into the team, the camera returns
 	for _, c in cards do Fx.tween(c, 0.25, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In) end
-	for i, b in bars do Fx.tween(b, 0.45, { Position = UDim2.fromScale(0, if i == 1 then -0.12 else 1.12) }, Enum.EasingStyle.Quint) end
+	for i, b in bars do Fx.tween(b, 0.45, { Position = UDim2.fromScale(0, if i == 1 then -0.12 else 1.25) }, Enum.EasingStyle.Quint) end
 	Fx.tween(dof, 0.45, { FarIntensity = 0 })
 	Fx.sound("whoosh", 1.7, 0.5)
 	local start, fov = cam.CFrame, cam.FieldOfView

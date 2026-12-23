@@ -45,13 +45,19 @@ local function screen(name: string, order: number): (ScreenGui, any)
 	return g, full
 end
 local hudGui, hudFull = screen("Hud", 1)
+Kit.touch = UIS.TouchEnabled and UIS.PreferredInput == Enum.PreferredInput.Touch
 local _, winFull = screen("Windows", 2)
-local _, topFull = screen("Top", 5)
+local topGui, topFull = screen("Top", 5)
+topGui.ClipToDeviceSafeArea = false -- the bars of the films reach the real edge of a phone
 local function fit()
 	local v = workspace.CurrentCamera.ViewportSize
 	local k = math.clamp(math.min(v.X / 1280, v.Y / 720), 0.36, 2)
 	Art.scale = k
-	for f, q in { [hudFull] = 0.68, [winFull] = 0.8, [topFull] = 0.8 } do
+	-- a phone is small and close: everything is bigger there
+	Kit.phone = Kit.touch and v.Y < 520
+	local hq = if Kit.phone then 0.7 else 0.68
+	Kit.low = if Kit.touch then (if Kit.phone then 136 else 215) / (k * hq) else 0 -- the stick and the jump button of Roblox are measured in dots
+	for f, q in { [hudFull] = hq, [winFull] = if Kit.phone then 1 else 0.8, [topFull] = if Kit.phone then 0.96 else 0.8 } do
 		f.UIScale.Scale, f.Size = k * q, UDim2.fromScale(1 / (k * q), 1 / (k * q))
 		for _, x in f:GetDescendants() do
 			if x:IsA("UIStroke") then x.Thickness = (x:GetAttribute("Base") or x.Thickness) * k * q end
@@ -302,6 +308,7 @@ end
 local function cinema(on: boolean, now_: boolean?)
 	film += 1
 	local mine, from = film, away
+	if Kit.touch then pcall(function() (game:GetService("GuiService") :: any).TouchControlsEnabled = not on end) end -- no stick over a film
 	if not on then hudGui.Enabled = true end
 	if now_ then
 		away = if on then 1 else 0
@@ -399,7 +406,10 @@ function build(name: string, animate: boolean)
 	end
 	local w = Windows[name](ctx)
 	Rail.add(w, name, ctx, function(page) ctx.open(page) end)
-	local scale = Kit.new("UIScale", { Scale = if animate then 0.55 else 1, Parent = w.root })
+	-- on a phone a window fills the height of the screen
+	local size = if Kit.phone then math.clamp((workspace.CurrentCamera.ViewportSize.Y - 22) / winFull.UIScale.Scale / (w.root.Size.Y.Offset + 24), 0.9, 1.2) else 1
+	if Kit.phone then w.root.Position = UDim2.new(0.5, 0, 0.5, 9) end
+	local scale = Kit.new("UIScale", { Scale = if animate then 0.55 * size else size, Parent = w.root })
 	w.root.Parent = winFull
 	Kit.click(w.close, close)
 	win = { name = name, root = w.root, scale = scale, w = w }
@@ -410,7 +420,7 @@ function build(name: string, animate: boolean)
 	if animate then
 		Fx.sound("open")
 		Fx.tween(dim, 0.25, { BackgroundTransparency = 0.55 })
-		Fx.tween(scale, 0.32, { Scale = 1 }, Enum.EasingStyle.Back)
+		Fx.tween(scale, 0.32, { Scale = size }, Enum.EasingStyle.Back)
 	end
 end
 -- the page of the shop glides to a section; a finger or the mouse wheel stops it
@@ -1163,7 +1173,7 @@ offer = function(at: any)
 	end
 	goPress = go
 	goButton = Kit.button(q[1], q[3], { Name = "Go", Size = px(330, 82), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -248), TextSize = 32, Icon = q[2], ZIndex = 8, Parent = hudFull }, go)
-	if UIS.KeyboardEnabled then -- the key that does the same
+	if UIS.KeyboardEnabled and not Kit.touch then -- the key that does the same
 		local key = Kit.block(Color3.fromRGB(240, 240, 250), { Name = "Key", Look = "plate", Size = px(50, 50), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0, 0), Radius = 10, Stroke = 4, ZIndex = 9, Parent = goButton })
 		Kit.text("E", 32, { Size = UDim2.fromScale(1, 1), ZIndex = 10, Parent = key })
 	end

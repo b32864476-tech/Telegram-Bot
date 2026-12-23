@@ -227,6 +227,7 @@ local function open(parent: Instance, x: any, s: any)
 	if panel then panel.root:Destroy() end
 	local look = x.look
 	local root = Kit.new("Frame", { Name = "Run", BackgroundTransparency = 1, Size = UDim2.fromOffset(620, 146), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -128), Parent = parent })
+	if Kit.phone then Kit.new("UIScale", { Scale = 1.3, Parent = root }) end
 	local plate = Kit.block(look.panel, { Look = "plate", Studs = 26, Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(0, 330), Radius = 18, Stroke = 5, Parent = root })
 	-- the boot stands out of the plate, like the globe of the zone
 	local boot = Kit.icon("Boot", { Size = UDim2.fromOffset(112, 112), Position = UDim2.fromOffset(-34, -20), ZIndex = 6, Parent = plate })
@@ -239,7 +240,9 @@ local function open(parent: Instance, x: any, s: any)
 	local fast = chip(nil, "0 / " .. Config.Speed.max, Color3.fromRGB(140, 176, 255), 352, 9, 142)
 	local way = chip(nil, "0 m", Theme.Yellow, 506, 9, 98)
 	-- a small belt that runs like the big one
-	local strip = Kit.new("Frame", { BackgroundColor3 = look.belt, ClipsDescendants = true, Size = UDim2.new(1, -102, 0, 30), Position = UDim2.fromOffset(86, 54), ZIndex = 3, Parent = plate }, { Kit.corner(9), Kit.stroke(3) })
+	local edge = Kit.new("Frame", { Name = "Belt", BackgroundColor3 = look.belt, Size = UDim2.new(1, -102, 0, 30), Position = UDim2.fromOffset(86, 54), ZIndex = 3, Parent = plate }, { Kit.corner(11), Kit.stroke(3) })
+	-- a Frame cuts only along a rectangle: the arrows would stick out of the round corners. A CanvasGroup cuts along its UICorner
+	local strip = Kit.new("CanvasGroup", { BackgroundColor3 = look.belt, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = edge }, { Kit.corner(11) })
 	local marks = {}
 	local img = arrows()
 	if img then
@@ -255,6 +258,9 @@ local function open(parent: Instance, x: any, s: any)
 	chip("Boot", if more > 0 then "+" .. more else "MAX", Color3.fromRGB(140, 176, 255), 146, 97, 94)
 	local bar = Kit.bar(0, Theme.Green, "", { Size = UDim2.fromOffset(208, 36), Position = UDim2.fromOffset(250, 97), ZIndex = 3, Parent = plate })
 	Kit.button("STEP OFF", Theme.Red, { Size = UDim2.fromOffset(136, 42), Position = UDim2.fromOffset(468, 93), TextSize = 18, ZIndex = 4, Parent = plate }, function() leave = true end)
+	if Kit.touch then -- a finger is wider than the button: around it counts too
+		Kit.click(Kit.new("TextButton", { Name = "Finger", Text = "", BackgroundTransparency = 1, Size = UDim2.fromOffset(180, 84), Position = UDim2.fromOffset(446, 72), ZIndex = 3, Parent = plate }), function() leave = true end)
+	end
 	Fx.tween(plate, 0.45, { Position = UDim2.new() }, Enum.EasingStyle.Back)
 	panel = { root = root, plate = plate, way = way, fast = fast, boot = boot, marks = marks, bar = bar, at = 0 }
 end
