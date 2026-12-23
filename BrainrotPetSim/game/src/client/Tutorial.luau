@@ -316,17 +316,19 @@ function T.finger(t: number)
 		hand = Kit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(90, 60), AnchorPoint = Vector2.new(0, 0.5), ZIndex = 50, Parent = gui }, { Kit.icon("WheelArrow", { Name = "Pic", Size = UDim2.fromOffset(62, 73), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Rotation = 90, ZIndex = 51 }) })
 	end
 	local k = (gui :: any).UIScale.Scale
-	local p, s = b.AbsolutePosition, b.AbsoluteSize
+	-- places are measured from below the top bar of Roblox, this layer begins at the very top of the screen
+	local p, s = b.AbsolutePosition - (gui :: any).AbsolutePosition, b.AbsoluteSize
 	hand.Position = UDim2.fromOffset((p.X + s.X) / k + 6 + 12 * math.abs(math.sin(t * 5)), (p.Y + s.Y / 2) / k)
 end
 
 -- ---------- steps ----------
 -- { text, goal(state) -> world point or nil, done(state) -> bool, button = hud button name }
--- the first egg, then the first enemy: after that the player knows everything that is needed
+-- the first egg, the first enemy, the first present: after that the player knows everything that is needed
 T.beat = false -- the first enemy is defeated, see On.Reward
 T.Steps = {
 	{ text = "Go to the spinning egg and open it!", goal = "egg", done = function(s: any) return #s.pets > 0 or (s.eggs or 0) > 0 end },
-	{ text = "Tap an enemy - your pet will attack it!", goal = "foe", done = function(_: any) return T.beat end },
-}
+	{ text = "Tap an enemy to attack it!", goal = "foe", done = function(_: any) return T.beat end },
+	{ text = "Open Rewards: daily present!", goal = "menu", soft = 45, done = function(s: any) return s.daily > 0 end },
+} :: { any }
 T.since = nil :: number?
 return T

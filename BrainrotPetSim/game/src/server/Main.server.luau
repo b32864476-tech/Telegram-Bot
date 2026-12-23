@@ -27,7 +27,7 @@ for w, world in Worlds do
 	pad.Parent = workspace
 end
 
-type P = { s: any, save: boolean, joined: number, target: { number }?, nextHit: number, toy: any, hatch: any, calls: number, callT: number, dirty: boolean, best: number, trip: number?, stun: number? }
+type P = { s: any, save: boolean, joined: number, target: { number }?, nextHit: number, toy: any, hatch: any, calls: number, callT: number, dirty: boolean, best: number, minute: number, trip: number?, stun: number? }
 local all: { [Player]: P } = {}
 local boards: { [string]: { any } } = {}
 local eventEnd = 0
@@ -82,6 +82,7 @@ local function sync(p: Player, d: P)
 		if d.s.coins < Config.StudioCoins / 1000 then d.s.coins = Config.StudioCoins end
 		if d.s.gems < Config.StudioGems / 1000 then d.s.gems = Config.StudioGems end
 	end
+	Core.today({ now = now() } :: any, d.s)
 	d.dirty = false
 	Push:FireClient(p, "State", d.s, now(), now() - d.joined)
 	look(p, d)
@@ -170,7 +171,7 @@ local function join(p: Player)
 	end
 	if not s then p:Kick(can) return end
 	s.gifts = {}
-	local d: P = { s = s, save = can, joined = now(), nextHit = 0, toy = {}, hatch = {}, calls = 0, callT = 0, dirty = true, best = 0 }
+	local d: P = { s = s, save = can, joined = now(), nextHit = 0, toy = {}, hatch = {}, calls = 0, callT = 0, dirty = true, best = 0, minute = now() }
 	if not s.unlocked[s.world .. "1"] then s.world = 1 end
 	local ls = Instance.new("Folder"); ls.Name = "leaderstats"
 	local a = Instance.new("StringValue"); a.Name = "Coins"; a.Parent = ls
@@ -295,6 +296,12 @@ local function reward(w: number, i: number, b: B)
 	local event = now() < eventEnd
 	for p, x in b.by do
 		local d = all[p]
+		if d and d.s.world == w then -- a boss counts for everybody who has hurt it
+			L.bump(d.s, "smash", 1)
+			local what = if b.kind == "PiggyBank" then "foe" elseif b.kind == "Boss" then "boss" elseif b.kind == "Chest" or b.kind == "ChestSecret" then "chest" else nil
+			if what then L.bump(d.s, what, 1) end
+			d.dirty = true
+		end
 		if top and top ~= p then -- the whole loot of a boss belongs to the best one
 			if d and d.s.world == w then Push:FireClient(p, "Note", top.DisplayName .. " did the most damage and gets the loot", false) end
 		elseif d and d.s.world == w then
@@ -318,6 +325,7 @@ local function reward(w: number, i: number, b: B)
 							pet, fresh = q.id, not d.s.index[q.id .. 1]
 							mut = Mut.roll(rng:NextNumber(), L.boost(d.s, "luck", w, b.zone, now()))
 							size = Mut.rollSize(rng:NextNumber())
+							if mut then L.bump(d.s, "mut", 1) end
 							L.give(d.s, q.id, string.sub(Http:GenerateGUID(false), 1, 13), 1, mut, size)
 						end
 					end
@@ -381,9 +389,11 @@ task.spawn(function()
 		end
 		for p, d in all do
 			if L.rescue(d.s) then d.dirty = true end
+			if Core.today({ now = t } :: any, d.s) then sync(p, d) end
+			if t - d.minute >= 60 then d.minute = t; L.bump(d.s, "play", 1); d.dirty = true end
 			if d.dirty then
 				d.dirty = false
-				Push:FireClient(p, "Money", d.s.coins, d.s.gems, d.s.total)
+				Push:FireClient(p, "Money", d.s.coins, d.s.gems, d.s.total, d.s.stats, d.s.quests)
 				look(p, d)
 			end
 		end

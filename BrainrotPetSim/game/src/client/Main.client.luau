@@ -88,6 +88,7 @@ local Chest = require(C.Chest)
 Gain.layer = topFull
 task.spawn(Art.load)
 Kit.drawIcon, Kit.drawStuds = Art.draw, Art.studs
+local RIM = 0.075 -- thickness, as a part of half the height
 Kit.drawPet = function(v: any, name: string)
 	task.spawn(function()
 		local folder = if string.sub(name, 1, 4) == "pet_" then "Pets" else "Eggs"
@@ -100,12 +101,23 @@ Kit.drawPet = function(v: any, name: string)
 		local cam = Instance.new("Camera")
 		cam.FieldOfView = 14
 		local body = Mesh.place(m, CFrame.Angles(0, Mesh.Yaw[folder], 0), Vector3.one, v)
+		-- eggs get a black outline like all pictures of the interface; pets do not
+		local rim = if folder == "Eggs" then Mesh.rim(folder, string.sub(name, 5), (m.span or 3) * RIM) else nil
+		if not v.Parent and late then return end
 		-- every picture fills its square the same way
 		local mid = m.view or m.center
-		local away = (m.span or 1) * 1.05 / math.tan(math.rad(7)) + (m.depth or 1)
+		local away = (m.span or 1) * (if rim then 1.05 + RIM else 1.05) / math.tan(math.rad(7)) + (m.depth or 1)
 		cam.CFrame = CFrame.lookAt(mid + CFrame.Angles(Mesh.Tilt, 0, 0) * Vector3.new(0, 0, -away), mid)
 		cam.Parent = v
 		v.CurrentCamera = cam
+		if rim then -- behind the whole egg but of the same size for the camera: only a clean line around it is seen
+			local p, eye = rim.part:Clone(), cam.CFrame.Position
+			local k = 1 + 3 * ((m.depth or 1) + 1) / away
+			local cf = CFrame.Angles(0, Mesh.Yaw[folder], 0) * CFrame.new(rim.offset)
+			p.Size *= k
+			p.CFrame = cf.Rotation + eye + (cf.Position - eye) * k
+			p.Parent = v
+		end
 		if v.ImageColor3 ~= Color3.new(1, 1, 1) then for _, p in body do p.Color = Color3.fromRGB(16, 18, 28); (p :: any).Material = Enum.Material.SmoothPlastic end end
 	end)
 end
@@ -118,6 +130,7 @@ Kit.press = function(b: GuiButton)
 	b.MouseButton1Up:Connect(function() Fx.tween(s, 0.25, { Scale = 1.03 }, Enum.EasingStyle.Back) end)
 end
 local Shop = require(C.ui.Shop)
+local Rail, Mut = require(C.ui.Rail), require(Shared.Mutations)
 local Hud, Windows = require(C.ui.Hud), require(C.ui.Windows) :: { [string]: (any) -> any }
 
 -- ---------- messages ----------
@@ -149,7 +162,7 @@ end
 
 -- a prize: card in the middle, the picture jumps, square confetti flies out of it
 local prizeCard: any = nil
-local function reward(title: string, icon: string, msg: string, color: Color3)
+local function reward(title: string, icon: string, msg: string, color: Color3, small: string?)
 	if prizeCard then prizeCard.root:Destroy() end
 	local r: any
 	local function shut()
@@ -160,7 +173,7 @@ local function reward(title: string, icon: string, msg: string, color: Color3)
 		Fx.tween(r.scale, 0.2, { Scale = 0.01 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
 		task.delay(0.22, function() r.root:Destroy() end)
 	end
-	r = require(C.ui.Reward).build(title, icon, msg, color)
+	r = require(C.ui.Reward).build(title, icon, msg, color, small)
 	prizeCard = r
 	r.scale = Kit.new("UIScale", { Scale = 0.1, Parent = r.card })
 	r.root.Parent = topFull
@@ -214,6 +227,7 @@ end
 local function refreshCtx()
 	ctx.s, ctx.now, ctx.session, ctx.boards = s, now(), os.clock() - joined, boards
 	ctx.zoneName, ctx.goal, ctx.goalText = goal()
+	ctx.waiting = L.waiting(s, ctx.now, ctx.session)
 	ctx.event, ctx.eventLeft = now() < eventEnd, L.clock(eventEnd - now())
 end
 -- films: the whole interface glides over the edge of the screen it is nearest to, and comes back when the film is over
@@ -253,6 +267,8 @@ local function cinema(on: boolean, now_: boolean?)
 end
 local shown = { coins = 0, gems = 0 } :: { [string]: number }
 local teamKey, boostKey = "", ""
+local before: { [string]: number }? = nil -- presents that were waiting a moment ago
+local NEWS = { Quests = "Quest done! Your prize is in Rewards", Goals = "Goal reached! Your prize is in Rewards", Index = "Pet index: a new prize is waiting!" } :: { [string]: string }
 local function refreshHud()
 	if not s or World.id == 0 then return end
 	refreshCtx()
@@ -275,9 +291,13 @@ local function refreshHud()
 	local bk = ""
 	for id, t in s.boosts do if t > now() then bk ..= id .. t end end
 	if bk ~= boostKey or bk ~= "" then boostKey = bk; Hud.boosts(hud, ctx) end
-	local ready = 0
-	for i, g in Config.Gifts do if not s.gifts[tostring(i)] and g.min * 60 <= ctx.session then ready += 1 end end
-	Hud.gifts(hud, ready, Fx.tween)
+	for _, g in { "Pets", "Rewards" } do Hud.badge(hud, g, Rail.count(g, ctx.waiting), Fx.tween) end
+	if not locked then -- after a film
+		if before and not (win and Rail.of(win.name) == "Rewards") then -- there the numbers on the tabs are enough
+			for k, words in NEWS do if ctx.waiting[k] > before[k] then note(words, true); Fx.sound("reveal", 1.2) end end
+		end
+		before = ctx.waiting
+	end
 	for z, g in World.gates do
 		local open = s.unlocked[World.id .. "" .. z] == true
 		g.wall.Transparency = if open then 1 else 0.35
@@ -314,7 +334,7 @@ local function close()
 end
 local build: (string, boolean) -> ()
 function build(name: string, animate: boolean)
-	if not animate and Kit.down then -- never exchange a button under the finger
+	if not animate and Kit.down and win and win.name == name then -- never exchange a button under the finger (another page comes at once)
 		Kit.later = function() if win and win.name == name then build(name, false) end end
 		return
 	end
@@ -327,6 +347,7 @@ function build(name: string, animate: boolean)
 		win.root:Destroy()
 	end
 	local w = Windows[name](ctx)
+	Rail.add(w, name, ctx, function(page) ctx.open(page) end)
 	local scale = Kit.new("UIScale", { Scale = if animate then 0.55 else 1, Parent = w.root })
 	w.root.Parent = winFull
 	Kit.click(w.close, close)
@@ -368,14 +389,20 @@ ctx.jump = jump
 local function open(name: string, section: string?)
 	if locked or not s or not Windows[name] then return end
 	if name == "Teleport" then ctx.ui.world = World.id end
-	ctx.ui.codeMsg = nil
-	local fresh = win == nil or win.name ~= name
+	-- pages of one group change without the jump of a new window
+	local fresh = win == nil or (win.name ~= name and (Rail.of(name) == nil or Rail.of(win.name) ~= Rail.of(name)))
 	build(name, fresh)
 	-- first the window is there, then its page moves
 	if section then task.delay(if fresh then 0.34 else 0, jump, section) end
 end
 Kit.click(dim, close)
 ctx.open = open
+-- the four buttons of the screen. Rewards opens where a present waits
+ctx.menu = function(name: string)
+	if locked or not s then return end
+	refreshCtx()
+	open(if name == "Pets" then "Inventory" elseif name == "Rewards" then Rail.first(name, ctx.waiting) else name)
+end
 ctx.redraw = function() if win then build(win.name, false) end end
 
 -- ---------- trips ----------
@@ -518,7 +545,7 @@ act = function(name: string, ...: any): (boolean, any)
 	if name == "Spin" then Gain.quiet = true end
 	local ok, msg, extra = Act:InvokeServer(name, ...)
 	if name == "Spin" and not ok then Gain.release() end
-	if name == "Code" then ctx.ui.codeMsg, ctx.ui.codeOk = msg, ok end
+	if name == "Code" and ok then ctx.ui.code = nil end
 	if name == "Hatch" then
 		if ok then
 			local auto = ctx.ui.auto
@@ -564,10 +591,15 @@ act = function(name: string, ...: any): (boolean, any)
 		ctx.redraw()
 		return ok, extra
 	end
-	if ok and (name == "Gift" or name == "Daily") then
+	local gift = name == "Gift" or name == "Daily" or name == "Quest" or name == "Goal" or name == "Book"
+	if ok and gift then
 		Gain.pressAt = os.clock() -- the coins fly out of the button that was pressed
 		Fx.sound("reveal")
-	elseif msg and name ~= "Code" then note(msg, ok) end
+		if name == "Daily" and extra.pet then -- the seventh day
+			local d = L.pet(extra.pet)
+			reward("NEW PET!", "pet_" .. Mut.key(extra.pet, extra.mut), d.name, Theme.Rarity[d.rarity])
+		elseif name == "Book" then note("+" .. math.floor(Config.Book.coins * 100 + 0.5) .. "% coins forever!", true) end
+	elseif msg then note(msg, ok) end
 	if ok then
 		if name == "Rebirth" then
 			local _, root = character()
@@ -579,7 +611,7 @@ act = function(name: string, ...: any): (boolean, any)
 			Fx.sound("rare")
 		elseif name == "Fuse" or name == "Unlock" then
 			Fx.sound("rare")
-		elseif name ~= "Gift" and name ~= "Daily" and name ~= "Setting" and name ~= "Equip" and name ~= "Lock" then
+		elseif not gift and name ~= "Setting" and name ~= "Equip" and name ~= "Lock" then
 			Fx.sound("buy")
 		end
 		if name == "Unlock" then
@@ -711,18 +743,22 @@ function On.State(st: any, t: number, session: number)
 		for _, d in hud.auto:GetDescendants() do if d:IsA("TextLabel") then d.Text = if on then "Auto: On" else "Auto Farm" end end
 	end
 	refreshHud()
-	if win and not spinning and not locked and win.name ~= "Codes" then build(win.name, false) end
+	if win and not spinning and not locked and win.name ~= "Settings" then build(win.name, false) end
 end
 Travel.tell = function(stage: string) task.spawn(function() Act:InvokeServer("Trip", stage) end) end
 function On.Trip(p: Player, stage: string, w: number)
 	if p ~= me and p.Character and World.id == w then Travel.watch(p.Character, stage, w) end
 end
-function On.Money(c: number, g: number, total: number)
+function On.Money(c: number, g: number, total: number, stats: any, quests: any)
 	if s then
+		local moved = false
+		for i, q in quests.n do if s.quests.n[i] ~= q then moved = true end end
+		s.stats, s.quests = stats, quests
 		Gain.change("coins", c - s.coins)
 		Gain.change("gems", g - s.gems)
 		s.coins, s.gems, s.total = c, g, total
 		refreshHud()
+		if moved and win and win.name == "Quests" and not locked then build("Quests", false) end
 	end
 end
 function On.Hit(i: number, hp: number, dmg: number, crit: boolean, who: Player, top: string?)
@@ -965,9 +1001,9 @@ local function walkUp(p: Vector3)
 	local old = inside
 	inside = at
 	if old and win and win.name == old.win and not locked then close() end
-	if at and at.kind == "Chest" and s and now() - s.daily < Config.Daily.wait then
+	if at and at.kind == "Chest" and s and not L.dailyReady(s, now()) then
 		offer(nil)
-		note("Daily chest opens in " .. L.clock(Config.Daily.wait - (now() - s.daily)))
+		note("Next daily present in " .. L.clock(L.tomorrow(now())))
 	else
 		offer(at)
 	end
@@ -1260,7 +1296,7 @@ local function tutorial(t: number, root: BasePart)
 		elseif def.goal == "auto" and hud then
 			Tutorial.point = hud.auto
 		elseif def.goal == "menu" and hud then
-			Tutorial.point = hud.root.Menu:FindFirstChild("Inventory")
+			Tutorial.point = hud.root.Menu:FindFirstChild("Rewards")
 		end
 	end
 	Tutorial.guide(t, root.Position - Vector3.new(0, FEET, 0), goalAt)
@@ -1268,7 +1304,12 @@ local function tutorial(t: number, root: BasePart)
 		Fx.sound("reveal", 1.3)
 		Tutorial.step += 1
 		task.spawn(function() Act:InvokeServer("Tutorial", step) end)
-		if not Tutorial.Steps[Tutorial.step] then note("You are ready! Beat enemies, get coins, open more eggs", true) end
+		if not Tutorial.Steps[Tutorial.step] then
+			task.spawn(function()
+				while win or prizeCard do task.wait(0.2) end
+				note("You are ready! Beat enemies, get coins, open more eggs", true)
+			end)
+		end
 	end
 end
 
@@ -1332,7 +1373,7 @@ task.spawn(function() -- clocks in the open window and on the HUD
 		if s and not locked then
 			refreshHud()
 			local w = win
-			if w and (w.name == "Gifts" or w.name == "Wheel") and not spinning then build(w.name, false) end
+			if w and (w.name == "Gifts" or w.name == "Wheel") and not spinning then build(w.name, false) elseif w and w.w.clock then w.w.clock(now()) end
 		end
 	end
 end)
@@ -1384,8 +1425,14 @@ local fresh = (s.tutorial or 0) == 0 and s.total == 0
 Tutorial.welcome(function()
 	refreshHud()
 	cinema(false)
-	note(if fresh then "Welcome, " .. me.DisplayName .. "!" else "Welcome back, " .. me.DisplayName .. "!", true)
-	if (info.offline or 0) > 0 then note("Your pets earned " .. L.fmt(info.offline) .. " coins", true) end
+	local away_ = info.offline or 0
+	if away_ <= 0 then note(if fresh then "Welcome, " .. me.DisplayName .. "!" else "Welcome back, " .. me.DisplayName .. "!", true) else -- the coins fly out of the card into the balance
+		shown.coins = math.max(s.coins - away_, 0)
+		hud.coins.Text = L.fmt(shown.coins)
+		Gain.quiet = true
+		Gain.change("coins", away_)
+		reward("WELCOME BACK!", "CoinBag", "You got " .. L.fmt(away_) .. " coins!", Theme.Orange, "Your pets worked while you were away")
+	end
 end)
 locked = false
 refreshHud()

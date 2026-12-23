@@ -11,6 +11,7 @@ export type State = {
 	gifts: { [string]: boolean }, codes: { [string]: boolean }, settings: { [string]: any }, passes: { [string]: boolean },
 	daily: number, spin: number, spins: number, unlocked: { [string]: boolean }, joined: number, last: number, playtime: number,
 	receipts: { [string]: boolean }, eggs: number, tutorial: number,
+	streak: number, stats: { [string]: number }, quests: any, goals: { [string]: number }, book: number,
 }
 local Data: any = nil
 local PET: { [string]: any } = {}
@@ -55,7 +56,7 @@ function L.clock(sec: number): string
 end
 
 function L.new(now: number): State
-	return { coins = 100, gems = 10, rebirths = 0, world = 1, zone = 1, total = 0, donated = 0, pets = {}, index = {}, up = {}, boosts = {}, gifts = {}, codes = {}, settings = { music = true, musicVol = 0.7, sfx = true, fast = false, others = true, auto = false, skip = false }, passes = {}, daily = 0, spin = 0, spins = 0, unlocked = { ["11"] = true }, joined = now, last = now, playtime = 0, receipts = {}, given = {}, promise = {}, eggs = 0, tutorial = 0 }
+	return { coins = 100, gems = 10, rebirths = 0, world = 1, zone = 1, total = 0, donated = 0, pets = {}, index = {}, up = {}, boosts = {}, gifts = {}, codes = {}, settings = { music = true, musicVol = 0.7, sfx = true, fast = false, others = true, auto = false, skip = false }, passes = {}, daily = 0, spin = 0, spins = 0, unlocked = { ["11"] = true }, joined = now, last = now, playtime = 0, receipts = {}, given = {}, promise = {}, eggs = 0, tutorial = 0, streak = 0, stats = {}, quests = { day = 0, n = {}, got = {} }, goals = {}, book = 0 }
 end
 -- fills fields that old saves do not have yet
 function L.repair(s: any, now: number): State
@@ -73,6 +74,7 @@ function L.repair(s: any, now: number): State
 			if not Mut.size(p.size) then p.size = nil end
 		end
 	end
+	if type(s.quests.day) ~= "number" or type(s.quests.n) ~= "table" or type(s.quests.got) ~= "table" then s.quests = { day = 0, n = {}, got = {} } end
 	L.rescue(s)
 	return s
 end
@@ -155,7 +157,7 @@ function L.boost(s: State, kind: string, w: number, z: number, now: number): num
 	if kind == "luck" then m *= (1 + L.level(s, "luck") * 0.06) * (if s.passes.Luck2 then 2 else 1) end
 	if kind == "walk" then m *= 1 + L.level(s, "speed") * 0.05 end
 	if kind == "magnet" then m *= 1 + L.level(s, "magnet") * 0.15 end
-	if kind == "coins" then m *= (1 + s.rebirths * Config.RebirthBonus) * (if s.passes.Coins2 then 2 else 1) end
+	if kind == "coins" then m *= (1 + s.rebirths * Config.RebirthBonus) * (1 + s.book * Config.Book.coins) * (if s.passes.Coins2 then 2 else 1) end
 	if kind == "gems" and s.passes.GemsX2 or kind == "dmg" and s.passes.Damage2 then m *= 2 end
 	if s.passes.VIP and (kind == "coins" or kind == "gems" or kind == "dmg") then m *= 1.25 end
 	-- faster than this nobody can play
@@ -315,6 +317,70 @@ function L.scale(s: State): number
 		if z then best = math.max(best, z.reward) end
 	end
 	return best
+end
+
+-- ---------- reasons to come back ----------
+function L.day(now: number): number return now // 86400 end
+function L.tomorrow(now: number): number return 86400 - now % 86400 end
+function L.dailyReady(s: State, now: number): boolean return L.day(now) > L.day(s.daily) end
+-- the box of the calendar that comes next (or that was opened today) and the present in box i of that week
+function L.calendar(s: State, i: number): any
+	local g = table.clone(Config.Calendar[i])
+	g.gems = math.floor(g.gems * (1 + 0.1 * math.min(s.streak // 7, 10)) + 0.5)
+	return g
+end
+-- the three quests of a day
+function L.quests(day: number): { any }
+	local out = {}
+	for i, row in Config.Quests do out[i] = row[(day + i * 5) % #row + 1] end
+	return out
+end
+-- something was done: counts for the goals and for the quests of today (they are made by Core.today)
+function L.bump(s: State, kind: string, n: number)
+	s.stats[kind] = (s.stats[kind] or 0) + n
+	for i, q in L.quests(s.quests.day) do
+		if q.kind == kind then
+			local k = tostring(i)
+			s.quests.n[k] = math.min((s.quests.n[k] or 0) + n, q.need)
+		end
+	end
+end
+function L.questDone(s: State, i: number): boolean
+	return (s.quests.n[tostring(i)] or 0) >= L.quests(s.quests.day)[i].need
+end
+function L.found(s: State): number
+	local n = 0
+	for _, d in Data.pets do
+		for t = 1, #Config.Tiers do if s.index[d.id .. t] then n += 1 break end end
+	end
+	return n
+end
+function L.bookReady(s: State): boolean
+	local goal = (s.book + 1) * Config.Book.every
+	return goal <= #Data.pets and L.found(s) >= goal
+end
+-- how far a long goal is
+function L.value(s: State, id: string): number
+	if id == "days" then return s.streak elseif id == "egg" then return s.eggs elseif id == "rebirth" then return s.rebirths elseif id == "zone" then
+		local n = 0
+		for _ in s.unlocked do n += 1 end
+		return n
+	end
+	return s.stats[id] or 0
+end
+function L.goalReady(s: State, g: any): boolean
+	local need = g.steps[(s.goals[g.id] or 0) + 1]
+	return need ~= nil and L.value(s, g.id) >= need
+end
+-- how many presents wait in every window
+function L.waiting(s: State, now: number, session: number): { [string]: number }
+	local r = { Daily = if L.dailyReady(s, now) then 1 else 0, Quests = 0, Gifts = 0, Wheel = if now - s.spin >= Config.WheelWait then 1 else 0, Goals = 0, Index = if L.bookReady(s) then 1 else 0 }
+	if s.quests.day == L.day(now) then
+		for i = 1, #Config.Quests do if L.questDone(s, i) and not s.quests.got[tostring(i)] then r.Quests += 1 end end
+	end
+	for i, g in Config.Gifts do if not s.gifts[tostring(i)] and g.min * 60 <= session then r.Gifts += 1 end end
+	for _, g in Config.Goals do if L.goalReady(s, g) then r.Goals += 1 end end
+	return r
 end
 function L.offline(s: State, now: number): number
 	local t = math.clamp(now - s.last, 0, 8 * 3600)

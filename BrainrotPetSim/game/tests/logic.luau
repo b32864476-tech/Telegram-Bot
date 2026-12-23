@@ -2,6 +2,7 @@
 local process = require("@lune/process")
 local E = require("./env")
 local L, Config, Core = E.load("src/shared/Logic"), E.load("src/shared/Config"), E.load("src/server/Core")
+local Mut = E.load("src/shared/Mutations")
 L.init(E.data)
 local fails, n = 0, 0
 local function ok(name: string, v: any)
@@ -24,7 +25,7 @@ for _, name in Core.names do
 			local c, g = s.coins, s.gems
 			local good, err = pcall(Core.act, env(), s, name, a, b)
 			ok("junk " .. name .. " " .. tostring(err), good)
-			if name ~= "Spin" and name ~= "Daily" and name ~= "Gift" and name ~= "Tutorial" then ok("junk pays " .. name, s.coins <= c and s.gems <= g) end
+			if name ~= "Spin" and name ~= "Daily" and name ~= "Quest" and name ~= "Gift" and name ~= "Tutorial" then ok("junk pays " .. name, s.coins <= c and s.gems <= g) end
 		end
 	end
 end
@@ -61,6 +62,62 @@ for _, b in Config.Boosts do ok("boost", (act("Boost", b.id)) and s.boosts[b.id]
 for _, c in { "RELEASE", " brainrot ", "lucky", "studs" } do ok("code " .. c, (act("Code", c)) and not (act("Code", c))) end
 for i, g in Config.Gifts do ok("gift early", not (act("Gift", i))); ok("gift", (Core.act(env(g.min * 60), s, "Gift", i))) end
 ok("daily", (act("Daily")) and not (act("Daily")))
+do -- a month of coming back: calendar, quests, goals, index
+	local s0, now0 = s, now
+	s = L.new(now)
+	ok("no quest yet", not (act("Quest", 1)) and not (act("Quest", 4)) and not (act("Goal", "foe")) and not (act("Book")))
+	local gems = 0
+	for d = 1, 30 do
+		local fine, _, x = act("Daily")
+		ok("day " .. d, fine and s.streak == d and x.day == (d - 1) % 7 + 1)
+		ok("pet on day seven " .. d, (x.pet ~= nil) == (d % 7 == 0) and (x.pet == nil or Mut.real(x.mut)))
+		ok("only once a day", not (act("Daily")) and L.waiting(s, now, 0).Daily == 0)
+		local g = L.calendar(s, 1).gems
+		ok("weeks grow", g >= gems); gems = g
+		for i, q in L.quests(L.day(now)) do
+			if q.kind == "mut" and d % 7 == 0 then continue end -- the pet of the seventh day has done it already
+			ok("quest early", not (act("Quest", i)))
+			L.bump(s, q.kind, q.need - 1)
+			ok("quest almost", L.questDone(s, i) == false)
+			L.bump(s, q.kind, 1)
+		end
+		ok("three wait", L.waiting(s, now, 0).Quests == 3)
+		if d % 3 > 0 then
+			local c = s.gems
+			for i = 1, 4 do ok("quest", (act("Quest", i)) and not (act("Quest", i))) end
+			ok("quest gems", s.gems > c and s.boosts.luck and s.boosts.luck > now)
+			now += 86400
+		else -- not taken: they are paid on the next day
+			local c = s.gems
+			now += 86400 * (if d % 2 == 0 then 1 else 5) -- some days are missed
+			act("Setting", "sfx", true)
+			ok("paid later", s.gems > c and s.quests.day == L.day(now) and next(s.quests.n) == nil)
+		end
+	end
+	ok("a missed day takes nothing", s.streak == 30)
+	for _, g in Config.Goals do
+		ok("gems for every step", #g.steps <= #Config.GoalGems)
+		for i = 2, #g.steps do ok("steps grow", g.steps[i] > g.steps[i - 1]) end
+	end
+	s.goals, s.stats.foe = {}, 260
+	ok("goal", (act("Goal", "foe")) and (act("Goal", "foe")) and not (act("Goal", "foe")) and s.goals.foe == 2)
+	s.stats.foe = 1e9
+	for _ = 1, 9 do act("Goal", "foe") end
+	ok("goal ends", s.goals.foe == 5 and not L.goalReady(s, Config.Goals[2]))
+	s.index = {}
+	for i, d in E.data.pets do s.index[d.id .. (i % 3 + 1)] = true end
+	ok("all found", L.found(s) == #E.data.pets)
+	local before = L.boost(s, "coins", 1, 1, now + 1e6)
+	local k = 0
+	while (act("Book")) do k += 1 end
+	ok("book", k == #E.data.pets // 10 and math.abs(L.boost(s, "coins", 1, 1, now + 1e6) / before - 1 - k * Config.Book.coins) < 1e-9)
+	local old = L.new(now); for _, x in { "streak", "stats", "quests", "goals", "book" } do (old :: any)[x] = nil end
+	old = L.repair(old, now)
+	ok("old save", old.streak == 0 and old.book == 0 and (Core.act(env(), old, "Daily")))
+	local sick = L.new(now); (sick :: any).quests = { day = "x" }
+	ok("sick save", (Core.act(env(), L.repair(sick, now), "Daily")))
+	s, now = s0, now0
+end
 ok("spin", (act("Spin", false)) and not (act("Spin", false)) and not (act("Spin", true)))
 for w = 1, 5 do
 	for z = 1, 4 do

@@ -368,6 +368,56 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 	for _, th in w do task.spawn(th, model) end
 	return model
 end
+-- a black shell around a model, for its pictures in the windows (never on the map): all faces pushed outwards and turned inside out
+type Rim = { part: BasePart, offset: Vector3 }
+local rims: { [string]: Rim | false } = {}
+local making: { [string]: boolean } = {}
+function M.rim(folder: string, name: string, thick: number): Rim?
+	local key = folder .. "/" .. name
+	while making[key] do task.wait() end
+	if rims[key] ~= nil then return rims[key] or nil end
+	rims[key] = false -- without mesh rights
+	local dir = Assets:FindFirstChild(folder)
+	local src = dir and dir:FindFirstChild(name)
+	if not src or M.broken then return nil end
+	local _, layers = Pack.read((src :: StringValue).Value, function(s) return Http:JSONDecode(s) end)
+	local at: { [string]: number }, P: { Vector3 }, N: { Vector3 }, tris = {}, {}, {}, {}
+	for _, L in layers do
+		if L.name == "Outline" or L.name == "Line" or L.name == "Glass" or L.name == "Water" then continue end
+		local own = {}
+		for i, v in L.verts do
+			local k = string.format("%.2f,%.2f,%.2f", v.X, v.Y, v.Z)
+			if not at[k] then
+				table.insert(P, v)
+				table.insert(N, Vector3.zero)
+				at[k] = #P
+			end
+			own[i] = at[k]
+		end
+		for t = 1, #L.tris, 3 do
+			local a, b, c = own[L.tris[t]], own[L.tris[t + 1]], own[L.tris[t + 2]]
+			if a == b or b == c or a == c then continue end
+			local n = (P[b] - P[a]):Cross(P[c] - P[a])
+			if n.Magnitude < 1e-9 then continue end
+			for _, q in { a, b, c } do N[q] += n.Unit end
+			table.insert(tris, a); table.insert(tris, c); table.insert(tris, b)
+		end
+	end
+	local lo, hi, pal = Vector3.one * 1e6, Vector3.one * -1e6, table.create(#tris // 3, 1)
+	for i, n in N do
+		if n.Magnitude > 1e-6 then P[i] += n.Unit * thick end
+		lo, hi = lo:Min(P[i]), hi:Max(P[i])
+	end
+	local shape = Pack.shape({ { name = "Outline", verts = P, tris = tris, pal = pal, colors = { Color3.new() }, lo = lo, size = hi - lo } :: any }, Pack.STUD)
+	making[key] = true
+	local ok, part = pcall(build, shape, Enum.CollisionFidelity.Box, function(c: Color3): Color3 return c end, true)
+	making[key] = nil
+	if not ok then return nil end
+	part.Name, part.Material, part.Color = "Rim", Enum.Material.SmoothPlastic, Color3.new(1, 1, 1)
+	dress(part, false)
+	rims[key] = { part = part, offset = shape.center }
+	return rims[key] or nil
+end
 -- the triangles of a layer around a point; asked again nearby, the same list is used
 local function close(L: any, p: Vector3): { number }
 	local q = L.close

@@ -360,7 +360,31 @@ def Plus(): # fat and soft like in a cartoon: round ends, round inner corners
     for k in range(4):
         c, d = round(math.cos(k * math.pi / 2)), round(math.sin(k * math.pi / 2)); P += [(x * c - y * d, x * d + y * c) for x, y in arc(1 - r, -w + r, r, -90, 0, 7) + arc(1 - r, w - r, r, 0, 90, 7) + arc(w + q, w + q, q, 270, 180, 4)]
     s.ext(P, -.2, .16, GREEN, flat=.56); s.ext(ell(-.14, .74, .14, .075, 12, 20), .16, .18, WHITE, flat=.8); return s
-N = "Heart Coin Rebirth Gem GemPile GemChest Chest Backpack Bolt Book Boot Cart Clock Clover Crown Gear Gift Globe Lock Magnet Paw PotionCoins PotionDamage PotionLuck PotionSpeed Sword Ticket Trophy Wheel CoinFew CoinStack CoinBag CoinChest CoinKing GemFew GemStack GemBag GemChestOpen GemKing StarterPack PassCoins PassGems PassLuck PassDamage PassSlots PassTriple PassFast PassVIP BoostLuck BoostCoins BoostPower BoostParty Robux Plus".split()
+# ---- windows of the presents
+def Calendar():
+    s = Icon(); s.ext(rrect(-.92, -.98, .92, .84, .14), -.26, .10, mix(BLUE, DARK, .3), .05); W = s.ext(rrect(-.84, -.90, .84, .5, .1), .08, .24, WHITE, .05); H = s.ext(rrect(-.92, .34, .92, .90, .14), -.24, .32, RED, .09)
+    for x in (-.46, .46): s.ext(rrect(x - .11, .68, x + .11, 1.16, .08), .1, .46, GOLD, .05)
+    for i in range(6):
+        x, y = (-.5, 0, .5)[i % 3], (.08, -.52)[i // 3]
+        if i == 4: continue
+        s.ext(rrect(x - .17, y - .17, x + .17, y + .17, .05), .24, .30, mix(BLUE, CYAN, .5), .03)
+    s.ext(starp(.36, .54, x=0, y=-.5), .24, .42, GOLD, .05, front=YEL); s.star(H, 2, UL, .4, (0, 1)); return s
+def Scroll():
+    s = Icon(-8); W = s.ext(rrect(-.70, -.86, .70, .86, .06), -.08, .10, PAPER, .03)
+    for y in (.86, -.86):
+        s.at((0, y, .02), ry(90)); R_ = s.ext(ell(0, 0, .24, .24, 10), -.86, .86, mix(ORANGE, PAPER, .45)); s.at()
+        for x in (-1, 1): s.at((x * .93, y, .02), ry(90)); s.ext(ell(0, 0, .17, .17, 8), -.09, .09, RED); s.at()
+    for i, y in enumerate((.42, .0, -.42)):
+        s.ext(rrect(-.54, y - .14, -.26, y + .14, .05), .10, .16, WHITE if i == 2 else GREEN, .03); s.ext(rrect(-.12, y - .07, .54, y + .07, .05), .10, .14, (150, 96, 54))
+        if i < 2: s.ext([(-.50, y + .02), (-.42, y - .09), (-.40, y - .09), (-.20, y + .15), (-.26, y + .2), (-.41, y + .02), (-.45, y + .07)], .16, .22, WHITE)
+    s.star(W, 2, UL, .3, (0, 1)); return s
+def Medal():
+    s = Icon()
+    for x, c in ((-1, BLUE), (1, RED)): s.at((x * .34, .62, -.06), rz(x * -24)); s.ext([(-.27, -.62), (.27, -.62), (.27, .62), (-.27, .62)], -.08, .08, c, .03); s.ext([(-.08, -.62), (.08, -.62), (.08, .62), (-.08, .62)], .08, .10, WHITE); s.at()
+    s.at((0, -.36, 0)); W = s.disc([(.80, -.16), (.80, .18), (.63, .18), (.60, .11)], 14, lambda k, i: ORANGE if k == 2 else GOLD, capcol=YEL); q = s.ext(starp(.44, .54), .11, .28, WHITE, .05); s.at(); s.arc(W, 1, 95, 205, .11); return s
+def Check():
+    s = Icon(); s.V = np.eye(3); W = s.ext([(-.36, -.78), (1.02, .56), (.66, .92), (-.36, -.08), (-.72, .28), (-1.06, -.08)], -.2, .16, GREEN, .07, front=(96, 232, 70)); s.star(W, 2, UL, .24, (0, 1)); return s
+N = "Heart Coin Rebirth Gem GemPile GemChest Chest Backpack Bolt Book Boot Cart Clock Clover Crown Gear Gift Globe Lock Magnet Paw PotionCoins PotionDamage PotionLuck PotionSpeed Sword Ticket Trophy Wheel CoinFew CoinStack CoinBag CoinChest CoinKing GemFew GemStack GemBag GemChestOpen GemKing StarterPack PassCoins PassGems PassLuck PassDamage PassSlots PassTriple PassFast PassVIP BoostLuck BoostCoins BoostPower BoostParty Robux Plus Calendar Scroll Medal Check".split()
 def one(n):
     im, b = globals()[n]().draw(); f = lambda q: im.convert('RGBa').resize((q, q), Image.LANCZOS, box=(max(b[0], 0), max(b[1], 0), min(b[2], im.width), min(b[3], im.height))).convert('RGBA'); f(256).save(f'out/icons/{n}.png'); return n, f(336), f(124), f(60)
 if __name__ == '__main__':

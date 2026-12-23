@@ -409,6 +409,7 @@ local function prepare(inst: any, path: string)
 		end
 		return loaded[m]
 	end
+	M.need = env.require
 	-- wrapped into a function, so that it runs on our own threads and may yield
 	local src = "return function() " .. fs.readFile(path):gsub("export type", "type") .. "\nend"
 	ready[inst] = (luau.load(src, { debugName = path, environment = env, injectGlobals = false, codegenEnabled = true } :: any)())

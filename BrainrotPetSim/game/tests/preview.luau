@@ -12,6 +12,11 @@ s.up = { slots = 1, power = 4, luck = 2 }
 s.boosts = { coins = now + 431, luck = now + 95 }
 s.gifts = { ["1"] = true, ["2"] = true }
 s.passes = { Triple = true }
+s.daily, s.streak = now - 86400, 9
+s.quests = { day = L.day(now), n = { ["1"] = 6, ["2"] = 40, ["3"] = 5 }, got = {} }
+s.quests.n["2"] = L.quests(s.quests.day)[2].need
+s.stats = { foe = 320, chest = 6, boss = 1, mut = 4, play = 40 }
+s.eggs, s.goals = 63, { egg = 1, foe = 1, boss = 1 }
 local n = 0
 local function add(id, k, tier) for _ = 1, k do n += 1; L.give(s, id, string.format("u%03d", n), tier) end end
 add("CapybarelloTosterino", 6); s.pets[1].mut, s.pets[1].size = "Ruby", "Large"; s.pets[2].mut = "Galaxy"; s.pets[3].mut, s.pets[3].size = "Magma", "Huge"; s.pets[4].size = "Big"; add("GattinoCactusini", 1); add("GattinoCactusini", 4); add("PinguinoGelatoni", 3); add("ScorpionoEspressono", 5); add("LupoMotorupo", 2); add("CapybarelloTosterino", 1, 2); add("GattinoCactusini", 1, 3); add("MurenaTrombonena", 1); add("RagnoLampadagno", 1); add("RinoceroTamburo", 1); add("MammutoAspirauto", 1); add("GorilloFrigorillo", 1); add("PipistrelloOmbrellello", 1)
@@ -41,20 +46,39 @@ local function dump(o)
 	for _, ch in o:GetChildren() do table.insert(r.k, dump(ch)) end
 	return r
 end
+ctx.waiting = L.waiting(s, now, 560)
 local out: any = { hud = dump(Hud.build(ctx).root) }
 for name in Windows do
 	if name ~= "petCard" then
 		for _, tab in if name == "Shop" then { "Top", "Coins", "Gems", "Passes", "Boosts" } else { "" } do
-			ctx.ui = { egg = "W1E1", code = if name == "Codes" then "RELEASE" else nil, world = 1, pet = "u018" }
+			ctx.ui = { egg = "W1E1", world = 1, pet = "u018" }
+			ctx.waiting = L.waiting(s, now, ctx.session)
 			local w = Windows[name](ctx)
+			E.load("src/client/ui/Rail").add(w, name, ctx, function() end)
 			if w.scroll then w.scroll.CanvasPosition = roblox.Vector2.new(0, math.min(w.sections[tab] or 0, w.scroll.CanvasSize.Y.Offset - 440)) end
 			out[name .. tab] = dump(w.root)
 		end
 	end
 end
+do -- presents taken, a long time in the game
+	local keep = table.clone(s)
+	local R, Rail = E.load("src/client/ui/Rewards"), E.load("src/client/ui/Rail")
+	local function add(name, page) ctx.waiting = L.waiting(s, now, 0); local w = R[page](ctx); Rail.add(w, page, ctx, function() end); out[name] = dump(w.root) return w end
+	s.daily, s.streak = now, 10; add("Daily2", "Daily")
+	s.streak = 14; add("Daily3", "Daily")
+	s.daily, s.streak = 0, 0; s.unlocked = { ["11"] = true }; add("Daily4", "Daily")
+	s.daily, s.streak = 0, 76; for w = 1, 5 do for z = 1, 4 do s.unlocked[w .. "" .. z] = true end end; add("Daily5", "Daily")
+	s.quests.got = { ["1"] = true, ["2"] = true, ["3"] = true }; for i, q in L.quests(s.quests.day) do s.quests.n[tostring(i)] = q.need end; add("Quests2", "Quests")
+	s.goals = { egg = 5, foe = 4, zone = 6, days = 5 }; s.streak = 76; s.eggs, s.rebirths = 5200, 2; add("Goals2", "Goals")
+	s.goals, s.stats, s.eggs, s.rebirths, s.streak, s.unlocked = {}, {}, 0, 0, 0, { ["11"] = true }
+	local w = add("Goals3", "Goals"); w.body:FindFirstChildOfClass("ScrollingFrame").CanvasPosition = roblox.Vector2.new(0, 160); out.Goals3 = dump(w.root)
+	for k in s do s[k] = nil end
+	for k, v in keep do s[k] = v end
+end
+out.Reward3 = dump(E.load("src/client/ui/Reward").build("WELCOME BACK!", "CoinBag", "You got 5.2K coins!", E.load("src/shared/Theme").Orange, "Your pets worked while you were away").root)
 for i, m in { "You got 2.4K coins!", "You got 250 gems!" } do
 	local w = E.load("src/shared/Config").Wheel[if i == 1 then 1 else 8]
-	out["Reward" .. i] = dump(E.load("src/client/ui/Reward").build("YOU WON!", w.icon, m, E.load("src/shared/Theme").Wheel[if i == 1 then 1 else 8], function() end).root)
+	out["Reward" .. i] = dump(E.load("src/client/ui/Reward").build("YOU WON!", w.icon, m, E.load("src/shared/Theme").Wheel[if i == 1 then 1 else 8]).root)
 end
 do -- signs of the map; in the game their letters fit by themselves, here the size is counted
 	local G, R = E.load("src/client/ui/Sign"), E.load("src/shared/Theme").Rarity

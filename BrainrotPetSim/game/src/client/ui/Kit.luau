@@ -190,16 +190,16 @@ function Kit.badge(n: number): any
 end
 
 -- rounded block. Look: "tile" / "rainbow" / "plate" (see Kit.finish), "flat" = only a colour; buttons are plates by themselves.
--- Studs = size of one stud. T.Panel2 and T.Cell are not colours but "a darker place in the window": see-through black without an outline
+-- Studs = size of one stud. T.Panel2 and T.Cell are not colours but "a darker place in the window": see-through black with a thinner outline
 function Kit.block(color: Color3, props: Props?, children: { any }?): any
 	local p: Props = { BackgroundColor3 = color, Size = UDim2.fromScale(1, 1) }
 	local r, s, class, tile, look = 12, 4, "Frame", nil :: number?, nil :: string?
 	local inset = color == T.Panel2 or color == T.Cell
 	if inset then
-		p.BackgroundColor3, p.BackgroundTransparency, s = Color3.fromRGB(24, 4, 44), if color == T.Cell then 0.74 else 0.6, 0
+		p.BackgroundColor3, p.BackgroundTransparency, s = Color3.fromRGB(24, 4, 44), if color == T.Cell then 0.74 else 0.6, 3
 	end
 	for k, v in props or {} do
-		if k == "Radius" then r = v elseif k == "Studs" then tile = v elseif k == "Look" then look = v elseif k == "Stroke" then s = if inset then 0 else v elseif k == "Class" then class = v else p[k] = v end
+		if k == "Radius" then r = v elseif k == "Studs" then tile = v elseif k == "Look" then look = v elseif k == "Stroke" then s = if inset and v > 0 then 3 else v elseif k == "Class" then class = v else p[k] = v end
 	end
 	r = math.min(r, if r > 40 then r else 13)
 	local f = new(class, p, { Kit.corner(r) })

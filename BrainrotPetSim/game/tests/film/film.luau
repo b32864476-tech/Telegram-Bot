@@ -203,6 +203,17 @@ local function fly(t, list, fov, stop)
 end
 -- ---------- start of the game ----------
 E.rec = R
+if process.env.AWAY then -- an old player comes back after so many seconds
+	local G = S("ServerScriptService").Game
+	local St, Lo = E.need(G.Server.Store), E.need(G.Shared.Logic)
+	local real = St.load
+	St.load = function(id, now)
+		local s, can = real(id, now)
+		s.coins, s.total, s.tutorial, s.streak, s.last = 5200, 90000, 3, 2, now - (tonumber(process.env.AWAY) :: number)
+		for i, p in { "CapybarelloTosterino", "GattinoCactusini", "PinguinoGelatoni" } do Lo.give(s, p, "old" .. i) end
+		return s, can
+	end
+end
 E.task.spawn(function() E.run(srv, "") end)
 E.go(2)
 if process.args[3] == "load" then R.start("load") end
@@ -418,6 +429,31 @@ if PART == 1 then
 		go(1.7)
 		body.face = nil
 	end)
+	scene("09_rewards", function() -- the reasons to come back: presents of the day, quests, goals
+		saved.daily, saved.streak, saved.tutorial = 0, 0, 2
+		saved.stats = { foe = 49 }
+		for i, q in L.quests(saved.quests.day) do saved.quests.n[tostring(i)] = if i == 3 then q.need - 1 else q.need end
+		give(1240, 60)
+		M.Tutorial.step = 3
+		go(2.5)
+		R.start("09_rewards")
+		go(1.4)
+		click(menu("Rewards"), 1)
+		click(find("Claim", window()), 1.8)
+		click(window():FindFirstChild("TabQuests"), 0.7)
+		click(find("Claim", window()), 1.4)
+		saved.stats.foe = 50
+		server("Setting", "sfx", true)
+		click(window():FindFirstChild("TabGoals"), 0.7)
+		click(find("Claim", window()), 1.4)
+		click(window():FindFirstChild("TabGifts"), 0.8)
+		saved.daily, saved.streak = 0, 6
+		server("Setting", "sfx", true)
+		click(window():FindFirstChild("TabDaily"), 0.8)
+		click(find("Claim", window()), 3.4)
+		closeWin()
+		go(1)
+	end)
 	M.Tutorial.step = 0
 	scene("04_egg", function()
 		saved.pets = {}; saved.index = {}
@@ -509,20 +545,26 @@ if PART == 1 then
 		R.start("08_shop")
 		local function see(name, big, small, f, t)
 			cap(big, small, true)
-			click(menu(name) or nil or find(name), 0.9)
+			-- a page inside a button: the button first, then its tab
+			local group = ({ Index = "Pets", Gifts = "Rewards", Quests = "Rewards", Goals = "Rewards", Wheel = "Rewards", Daily = "Rewards", Rebirth = "Goal", Leaderboards = "Goal" } :: any)[name]
+			click(menu(group or name) or gui.Hud:FindFirstChild(group or name, true), 0.6)
+			if group and window():FindFirstChild("Tab" .. name) then click(window():FindFirstChild("Tab" .. name), 0.5) end
 			if f then f() end
 			go(t or 0.7)
 			closeWin()
 		end
-		see("Inventory", "PETS", "Equip the best, more slots for coins", function() click(find("Equip Best", window()), 0.8) end)
+		see("Pets", "PETS", "Equip the best, more slots for coins", function() click(find("Equip Best", window()), 0.8) end)
 		see("Shop", "SHOP", "Boosts, passes and gems", function() click(find(tostring(80), window()) or find("Passes", window()), 0.7) end)
 		see("Index", "INDEX", "110 pets to collect", nil, 1)
 		see("Rebirth", "REBIRTH", "Start again with bigger rewards")
 		see("Gifts", "FREE GIFTS", "For every minute in the game")
-		see("Top", "LEADERBOARDS", "The richest and the strongest")
-		cap("LUCKY WHEEL", "One free spin every day", true)
+		see("Quests", "DAILY QUESTS", "Three new ones every day")
+		see("Goals", "GOALS", "Always something to reach")
+		see("Leaderboards", "LEADERBOARDS", "The richest and the strongest")
+		cap("LUCKY WHEEL", "One free spin every hour", true)
 		saved.spin = 0
-		click(find("Wheel"), 0.7)
+		click(menu("Rewards"), 0.6)
+		click(window():FindFirstChild("TabWheel"), 0.6)
 		click(find("Free Spin", window()), 5.4)
 		closeWin()
 		local place = function(x, y, z, dx, dz, big, small, f)
@@ -938,7 +980,7 @@ else
 		if process.env.FACE then body.yaw += math.pi end -- the player looks into the camera when it starts
 		if not process.env.CLEAN then cap("WORLD " .. w, "Opens for " .. L.fmt(Data.worlds[w].price) .. " coins", true) end
 		go(0.8)
-		click(menu("Teleport"), 0.5)
+		click(gui.Hud:FindFirstChild("Goal", true), 0.5)
 		click(find(Data.worlds[w].name, window()), 0.6)
 		click(find(L.fmt(Data.worlds[w].price), window()), 0.1)
 		F.cursor = nil; cap(nil)

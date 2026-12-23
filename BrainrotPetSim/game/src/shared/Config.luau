@@ -63,7 +63,33 @@ return {
 		{ min = 1, coins = 20, gems = 0 }, { min = 3, coins = 60, gems = 5 }, { min = 5, coins = 0, gems = 12 },
 		{ min = 10, coins = 200, gems = 15 }, { min = 15, boost = "coins", gems = 10 }, { min = 25, boost = "luck", gems = 40 },
 	} :: { { min: number, coins: number?, gems: number, boost: string? } },
-	Daily = { coins = 300, gems = 25, wait = 86400 },
+	-- one present a day, seven in a row, then a new week with 10% more gems (at most twice as many). A missed day takes nothing away: the calendar waits.
+	-- pet: comes from the best open egg and always has a mutation
+	Calendar = {
+		{ coins = 300, gems = 25, icon = "Coin" }, { gems = 40, icon = "Gem" }, { boost = "coins", gems = 20, icon = "PotionCoins" }, { coins = 1500, gems = 20, icon = "CoinBag" },
+		{ boost = "luck", gems = 40, icon = "PotionLuck" }, { gems = 100, icon = "GemPile" }, { pet = true, gems = 75, icon = "egg" },
+	} :: { { coins: number?, gems: number, boost: string?, pet: boolean?, icon: string } },
+	-- three quests a day, one from every row; the same for everybody. kind: what is counted (Logic.bump)
+	Quests = {
+		{ { kind = "play", need = 10, text = "Play for 10 minutes", icon = "Clock", coins = 100, gems = 10 }, { kind = "spin", need = 1, text = "Spin the Lucky Wheel", icon = "Wheel", coins = 100, gems = 10 }, { kind = "toy", need = 3, text = "Try 3 toys on the map", icon = "Boot", coins = 100, gems = 10 } },
+		{ { kind = "foe", need = 40, text = "Defeat 40 enemies", icon = "Sword", coins = 300, gems = 15 }, { kind = "chest", need = 5, text = "Break 5 treasure chests", icon = "Chest", coins = 300, gems = 15 }, { kind = "boss", need = 1, text = "Help to defeat a boss", icon = "Crown", coins = 300, gems = 15 }, { kind = "smash", need = 80, text = "Break 80 things", icon = "PassDamage", coins = 300, gems = 15 } },
+		{ { kind = "egg", need = 8, text = "Open 8 eggs", icon = "egg", coins = 400, gems = 20 }, { kind = "mut", need = 1, text = "Get a pet with a mutation", icon = "Paw", coins = 400, gems = 20 }, { kind = "egg", need = 15, text = "Open 15 eggs", icon = "egg", coins = 500, gems = 25 } },
+	} :: { { { kind: string, need: number, text: string, icon: string, coins: number, gems: number } } },
+	QuestBonus = { coins = 800, gems = 30, boost = "luck" }, -- for all three
+	-- long goals with steps. count: Logic.value
+	Goals = {
+		{ id = "days", name = "Daily Visitor", text = "Take %s daily presents", icon = "Calendar", steps = { 3, 7, 14, 30, 60, 100 } },
+		{ id = "foe", name = "Enemy Hunter", text = "Defeat %s enemies", icon = "Sword", steps = { 50, 250, 1000, 5000, 20000 } },
+		{ id = "egg", name = "Egg Opener", text = "Open %s eggs", icon = "egg", steps = { 10, 50, 250, 1000, 5000 } },
+		{ id = "boss", name = "Boss Slayer", text = "Defeat %s bosses", one = "Help to defeat a boss", icon = "Crown", steps = { 1, 5, 20, 60, 150 } },
+		{ id = "mut", name = "Mutant Finder", text = "Get %s mutated pets", one = "Get a mutated pet", icon = "Paw", steps = { 1, 10, 50, 200, 1000 } },
+		{ id = "chest", name = "Treasure Hunter", text = "Break %s chests", icon = "Chest", steps = { 5, 25, 100, 400, 1500 } },
+		{ id = "zone", name = "Explorer", text = "Open %s zones", icon = "Globe", steps = { 2, 4, 8, 12, 16, 20 } },
+		{ id = "rebirth", name = "Reborn", text = "Do %s rebirths", one = "Do your first rebirth", icon = "Rebirth", steps = { 1, 3, 5, 10, 20 } },
+	} :: { { id: string, name: string, text: string, one: string?, icon: string, steps: { number } } },
+	GoalGems = { 20, 40, 80, 150, 300, 500 },
+	-- every so many different pets in the index: gems and more coins forever
+	Book = { every = 10, gems = 40, coins = 0.05 },
 	-- lucky wheel: one free spin an hour, it cannot be bought
 	Wheel = {
 		{ text = "Coins", icon = "Coin", coins = 100, w = 30 }, { text = "10 Gems", icon = "Gem", gems = 10, w = 22 }, { text = "2x Coins", icon = "PotionCoins", boost = "coins", w = 14 }, { text = "Big Coins", icon = "Chest", coins = 500, w = 10 },

@@ -177,7 +177,74 @@ do -- second lesson: beat an enemy
 	local won = fight(best, 60)
 	say("first enemy beaten:", won, "seconds", math.floor((E.now - t0) * 10) / 10)
 	E.go(2.5); server("Hello")
-	if state.tutorial ~= 2 or q.Visible or state.gems < gems + 25 then E.errors["TEST: the tutorial does not end after the first enemy"] = 1 end
+	if state.tutorial ~= 2 or not q.Visible or state.gems < gems + 25 then E.errors["TEST: no lesson about the presents after the first enemy"] = 1 end
+end
+do -- third lesson and all pages of the Rewards button, only with buttons that are on the screen
+	local function bad(t) E.errors["TEST: " .. t] = 1 end
+	local function title() local x = win(); return if x then x.Name else "nothing" end
+	local function claim(where) return press(find("Claim", where or win()), "Claim in " .. title()) end
+	E.fire(E.sig(S("UserInputService"), "InputEnded"), { UserInputType = E.Enum.UserInputType.MouseButton1, Position = V(0, 0, 0) }, false); E.go(0.2) -- the finger of the fight is lifted
+	local n = 0
+	for _, x in gui.Hud:FindFirstChild("Menu", true):GetChildren() do if x:IsA("GuiButton") then n += 1 end end
+	if n ~= 4 then bad("there are " .. n .. " buttons on the left") end
+	local badge = gui.Hud:FindFirstChild("Menu", true).Rewards.Badge
+	if not badge.Visible then bad("no number on Rewards") end
+	press(find("Rewards", gui.Hud), "Rewards"); E.go(0.6)
+	if title() ~= "DAILY REWARDS" then bad("Rewards opens " .. title()) end
+	local coins, gems = state.coins, state.gems
+	claim(); E.go(1.5); server("Hello")
+	if state.streak ~= 1 or state.coins <= coins or state.gems < gems + 25 then bad("the daily present does not come") end
+	if find("Claim", win()) then bad("the daily present can be taken twice") end
+	if state.tutorial ~= 3 or gui.Hud:FindFirstChild("Quest", true).Visible then bad("the tutorial does not end after the present") end
+	local seen = {}
+	for _, x in { "Quests", "Gifts", "Wheel", "Goals", "Daily" } do
+		press(win():FindFirstChild("Tab" .. x), "tab " .. x); E.go(0.5)
+		table.insert(seen, title())
+	end
+	-- quests: the enemy above was counted; the rest is filled here
+	if (saved.stats.foe or 0) < 1 or saved.stats.smash < 2 or saved.eggs ~= 1 then bad("fights and eggs are not counted") end
+	for i, q in L.quests(saved.quests.day) do saved.quests.n[tostring(i)] = q.need end
+	server("Setting", "sfx", true)
+	press(win():FindFirstChild("TabQuests"), "tab Quests"); E.go(0.5)
+	gems = state.gems
+	for _ = 1, 4 do claim(); E.go(0.8) end
+	if find("Claim", win()) or state.gems < gems + 60 then bad("quests are not paid, gems " .. gems .. " -> " .. state.gems) end
+	saved.stats.foe = 60
+	server("Setting", "sfx", true)
+	press(win():FindFirstChild("TabGoals"), "tab Goals"); E.go(0.5)
+	claim(); E.go(0.8)
+	if state.goals.foe ~= 1 then bad("the goal is not paid") end
+	-- the seventh day: a pet with a mutation and its card
+	saved.streak, saved.daily = 6, 0
+	server("Setting", "sfx", true)
+	press(win():FindFirstChild("TabDaily"), "tab Daily"); E.go(0.5)
+	local had = #state.pets
+	claim(); E.go(0.7)
+	local card = gui.Top:FindFirstChild("Reward", true)
+	local pet = state.pets[#state.pets]
+	if not card or #state.pets ~= had + 1 or not pet.mut then bad("no pet on the seventh day") else say("seventh day:", card:FindFirstChild("What", true).Text, pet.mut) end
+	E.go(3.5)
+	saved.pets[#saved.pets] = nil -- the next tests want the first pet alone
+	server("Setting", "sfx", true)
+	E.ctxClose()
+	-- a code in the settings, the travel window behind the plate of the zone
+	press(find("Settings", gui.Hud), "Settings"); E.go(0.5)
+	saved.codes = {}
+	gems = state.gems
+	E.set(win():FindFirstChild("Box", true), "Text", "release")
+	press(find("Redeem", win()), "Redeem"); E.go(0.8)
+	if state.gems ~= gems + 25 or not state.codes.RELEASE then bad("a code in the settings") end
+	E.ctxClose()
+	press(gui.Hud:FindFirstChild("Goal", true), "Goal"); E.go(0.5)
+	table.insert(seen, title())
+	for _, x in { "Rebirth", "Leaderboards" } do press(win():FindFirstChild("Tab" .. x), "tab " .. x); E.go(0.5); table.insert(seen, title()) end
+	E.ctxClose()
+	press(find("Pets", gui.Hud), "Pets"); E.go(0.5)
+	press(win():FindFirstChild("TabIndex"), "tab Index"); E.go(0.5)
+	table.insert(seen, title())
+	E.ctxClose()
+	say("pages:", table.concat(seen, ", "))
+	if #seen ~= 9 or table.concat(seen, ","):find("nothing") then bad("a page does not open") end
 end
 assert(state.coins > 0, "no coins")
 -- 3. every window opens and draws

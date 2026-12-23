@@ -77,17 +77,69 @@ function A.Gift(env, s, i)
 	s.gifts[tostring(n)] = true
 	return true, prize(env, s, Config.Gifts[n])
 end
+-- the present of today: in the window or at the chest on the map
 function A.Daily(env, s)
-	if not env.near("Chest", s.world, 0) then return false, "Come closer to the chest" end
-	local left = Config.Daily.wait - (env.now - s.daily)
-	if left > 0 then return false, "Opens again in " .. L.clock(left) end
+	if not L.dailyReady(s, env.now) then return false, "Next present in " .. L.clock(L.tomorrow(env.now)) end
+	local i = s.streak % 7 + 1
+	local g = L.calendar(s, i)
 	s.daily = env.now
-	return true, prize(env, s, Config.Daily)
+	s.streak += 1
+	local msg = prize(env, s, g)
+	if not g.pet then return true, msg, { day = i } end
+	local w, z = 1, 1
+	for a = 1, 5 do for b = 1, 4 do if s.unlocked[a .. "" .. b] then w, z = a, b end end end
+	local pet = L.roll("W" .. w .. "E" .. z, L.boost(s, "luck", w, z, env.now), env.random())
+	local mut, size, fresh = Mut.sure(env.random()), Mut.rollSize(env.random()), not s.index[pet .. 1]
+	L.give(s, pet, env.uid(), 1, mut, size)
+	L.bump(s, "mut", 1)
+	return true, msg, { day = i, pet = pet, mut = mut, size = size, new = fresh }
+end
+-- new quests at midnight (UTC); a finished one that was not taken yesterday is paid now
+function Core.today(env: Env, s: any): boolean
+	local day, q = L.day(env.now), s.quests
+	if q.day == day then return false end
+	if q.day > 0 then
+		for i, d in L.quests(q.day) do
+			if L.questDone(s, i) and not q.got[tostring(i)] then prize(env, s, d) end
+		end
+	end
+	s.quests = { day = day, n = {}, got = {} }
+	return true
+end
+-- 1..3 = a quest, 4 = the present for all of them
+function A.Quest(env, s, i)
+	local n = int(i, 1, #Config.Quests + 1)
+	if not n then return false end
+	Core.today(env, s)
+	local got, k = s.quests.got, tostring(n)
+	if got[k] then return false, "Already claimed" end
+	if n > #Config.Quests then
+		for q = 1, #Config.Quests do if not L.questDone(s, q) then return false, "Finish all quests first" end end
+	elseif not L.questDone(s, n) then return false, "Not finished yet" end
+	got[k] = true
+	return true, prize(env, s, if n > #Config.Quests then Config.QuestBonus else L.quests(s.quests.day)[n])
+end
+function A.Goal(env, s, id)
+	for _, g in Config.Goals do
+		if g.id == id then
+			if not L.goalReady(s, g) then return false, "Not finished yet" end
+			local k = (s.goals[g.id] or 0) + 1
+			s.goals[g.id] = k
+			return true, prize(env, s, { gems = Config.GoalGems[k] })
+		end
+	end
+	return false
+end
+function A.Book(env, s)
+	if not L.bookReady(s) then return false, "Find more pets first" end
+	s.book += 1
+	return true, prize(env, s, { gems = Config.Book.gems })
 end
 function A.Spin(env, s)
 	if env.now - s.spin < Config.WheelWait then return false, "Next free spin in " .. L.clock(Config.WheelWait - (env.now - s.spin)) end
 	s.spin = env.now
 	s.spins += 1
+	L.bump(s, "spin", 1)
 	local i = L.wheelPick(env.random())
 	return true, prize(env, s, Config.Wheel[i]), i
 end
@@ -140,6 +192,8 @@ function A.Hatch(env, s, eggId, count)
 		local size = Mut.rollSize(env.random())
 		L.give(s, pet, env.uid(), 1, mut, size)
 		s.eggs += 1
+		L.bump(s, "egg", 1)
+		if mut then L.bump(s, "mut", 1) end
 		table.insert(out, { id = pet, new = fresh, mut = mut, size = size })
 	end
 	return true, nil, out
@@ -155,6 +209,7 @@ function A.Toy(env, s, kind, i)
 	if not env.near(k, s.world, n) then return false end
 	env.toy[key], env.toy.any = env.now, env.now
 	local coins = L.scale(s) * r * 2
+	L.bump(s, "toy", 1)
 	Core.coins(s, coins)
 	return true, "+" .. L.fmt(coins) .. " coins"
 end
@@ -191,6 +246,7 @@ end
 function Core.act(env: Env, s: any, name: any, ...: any): (boolean, string?, any)
 	local f = type(name) == "string" and A[name]
 	if not f then return false, "Unknown action" end
+	Core.today(env, s)
 	return f(env, s, ...)
 end
 -- the things inside a pack

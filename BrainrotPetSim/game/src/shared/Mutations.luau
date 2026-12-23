@@ -46,6 +46,16 @@ function M.roll(r: number, luck: number): string?
 	end
 	return nil
 end
+-- always one of them, the rare ones stay rare
+function M.sure(r: number): string
+	local sum, acc = 0, 0
+	for _, m in M.List do sum += m.chance end
+	for i = #M.List, 1, -1 do
+		acc += M.List[i].chance / sum
+		if r < acc then return M.List[i].id end
+	end
+	return M.List[1].id
+end
 -- what a pet looks like: its mutation, else the colours of its fusion
 function M.look(mut: string?, tier: number?): string?
 	return if mut and BY[mut] then mut elseif tier and M.Tier[tier] then M.Tier[tier].id else nil

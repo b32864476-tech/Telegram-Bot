@@ -44,7 +44,7 @@ local function LONG(name: string): string
 end
 function W.Inventory(ctx)
 	local s = ctx.s
-	local w = Kit.window("PETS", "Backpack", T.Orange, 900, 560)
+	local w = Kit.window("PETS", "Backpack", T.Orange, 920, 570)
 	local sel
 	for _, p in s.pets do
 		if p.uid == ctx.ui.pet then sel = p end
@@ -74,8 +74,8 @@ function W.Inventory(ctx)
 		if label then Kit.shine(text(label, Kit.fit(label, 24, 240), { Name = "Mutation", Position = px(8, 144), Size = UDim2.new(1, -16, 0, 30), ZIndex = 5, Parent = side }), Mut.look(sel.mut, sel.tier) :: string) end
 		Kit.rare(text(d.name, Kit.fit(d.name, 21, 250), { Position = px(8, 178), Size = UDim2.new(1, -16, 0, 26), Parent = side }), d.rarity)
 		Kit.rare(text(d.rarity .. (if sel.size then "  -  " .. string.upper(sel.size) else ""), 18, { Position = px(0, 203), Parent = side }), d.rarity)
-		block(T.Cell, { Size = UDim2.new(1, -24, 0, 34), Position = px(12, 232), Radius = 10, Stroke = 0, Parent = side }, { icon("Sword", { Size = px(28, 28), Position = px(6, 3), ZIndex = 2 }), text(L.fmt(L.petPower(sel)) .. " damage", 19, { Size = sc(1, 1), ZIndex = 2 }) })
-		block(Kit.shade(T.Teal, 0.6), { Size = UDim2.new(1, -24, 0, 54), Position = px(12, 272), Radius = 10, Stroke = 0, Parent = side }, { text(L.boostText(sel), 17, { Size = UDim2.new(1, -12, 1, 0), Position = px(6, 0), TextWrapped = true, TextColor3 = Color3.fromRGB(150, 255, 232), ZIndex = 2 }) })
+		block(T.Cell, { Size = UDim2.new(1, -24, 0, 34), Position = px(12, 232), Radius = 10, Stroke = 3, Parent = side }, { icon("Sword", { Size = px(28, 28), Position = px(6, 3), ZIndex = 2 }), text(L.fmt(L.petPower(sel)) .. " damage", 19, { Size = sc(1, 1), ZIndex = 2 }) })
+		block(Kit.shade(T.Teal, 0.6), { Size = UDim2.new(1, -24, 0, 54), Position = px(12, 272), Radius = 10, Stroke = 3, Parent = side }, { text(L.boostText(sel), 17, { Size = UDim2.new(1, -12, 1, 0), Position = px(6, 0), TextWrapped = true, TextColor3 = Color3.fromRGB(150, 255, 232), ZIndex = 2 }) })
 		button(if sel.eq then "Unequip" else "Equip", if sel.eq then T.Grey else T.Green, { Size = UDim2.new(1, -24, 0, 46), Position = px(12, 336), Parent = side }, function() ctx.act("Equip", sel.uid) end)
 		button(if sel.lock then "Unlock" else "Lock", T.Blue, { Size = UDim2.new(0.5, -17, 0, 40), Position = px(12, 390), TextSize = 19, Parent = side }, function() ctx.act("Lock", sel.uid) end)
 		button(if ctx.ui.sure == sel.uid then "Sure?" else "Delete", T.Red, { Size = UDim2.new(0.5, -17, 0, 40), Position = UDim2.new(0.5, 5, 0, 390), TextSize = 19, Parent = side }, function()
@@ -86,6 +86,8 @@ function W.Inventory(ctx)
 end
 
 W.Shop = require(script.Parent.Shop).build
+local Rewards = require(script.Parent.Rewards)
+W.Daily, W.Quests, W.Goals = Rewards.Daily, Rewards.Quests, Rewards.Goals
 
 function W.Upgrades(ctx)
 	local s = ctx.s
@@ -95,7 +97,7 @@ function W.Upgrades(ctx)
 		local lvl = L.level(s, u.id)
 		local max = lvl >= u.max
 		local c = block(T.Panel2, { LayoutOrder = i, Radius = 16, Parent = area })
-		block(T.Cell, { Size = px(104, 104), Position = px(14, 14), Radius = 14, Stroke = 0, Parent = c }, { icon(u.icon, { Size = px(74, 74), Position = px(15, 15), ZIndex = 2 }) })
+		block(T.Cell, { Size = px(104, 104), Position = px(14, 14), Radius = 14, Parent = c }, { icon(u.icon, { Size = px(74, 74), Position = px(15, 15), ZIndex = 2 }) })
 		text(u.name, 24, { Position = px(130, 10), Size = px(260, 28), TextXAlignment = LEFT, Parent = c })
 		text(u.text .. " per level", 17, { Position = px(130, 38), Size = px(260, 22), TextXAlignment = LEFT, TextColor3 = T.Dim, Parent = c })
 		Kit.bar(lvl / u.max, T.Blue, lvl .. "/" .. u.max, { Size = px(116, 34), Position = px(132, 78), Parent = c })
@@ -144,7 +146,7 @@ function W.Fusion(ctx)
 	for i, r in rows do
 		local d, ok = L.pet(r.id), r.n >= Config.FuseCount
 		local c = block(T.Panel2, { LayoutOrder = i, Radius = 16, Parent = area })
-		block(if r.tier == 2 then Kit.shade(T.Yellow, 0.7) else T.Cell, { Size = px(100, 100), Position = px(14, 14), Radius = 14, Stroke = 0, Parent = c }, { icon("pet_" .. Mut.key(r.id, nil, r.tier), { Size = px(92, 92), Position = px(4, 4), ZIndex = 2 }) })
+		block(if r.tier == 2 then Kit.shade(T.Yellow, 0.7) else T.Cell, { Size = px(100, 100), Position = px(14, 14), Radius = 14, Parent = c }, { icon("pet_" .. Mut.key(r.id, nil, r.tier), { Size = px(92, 92), Position = px(4, 4), ZIndex = 2 }) })
 		Kit.rare(text(d.name, Kit.fit(d.name, 21, 284), { Position = px(126, 10), Size = px(290, 28), TextXAlignment = LEFT, Parent = c }), d.rarity)
 		text("Makes " .. Config.Tiers[r.tier + 1].name, 17, { Position = px(126, 38), Size = px(280, 22), TextXAlignment = LEFT, TextColor3 = tierColor(r.tier + 1), Parent = c })
 		Kit.bar(r.n / Config.FuseCount, T.Teal, r.n .. "/" .. Config.FuseCount, { Size = px(126, 34), Position = px(128, 76), Parent = c })
@@ -161,7 +163,7 @@ function W.Index(ctx)
 	local names = {}
 	for _, x in ctx.data.worlds do table.insert(names, x.name) end
 	Kit.tabs(names, names[wid], T.Purple, function(n) ctx.ui.world = table.find(names, n); ctx.redraw() end).Parent = w.body
-	local area = Kit.scroll({ Size = UDim2.new(1, 0, 1, -100), Position = px(0, 56), Parent = w.body }, { Kit.grid(164, 168, 10) })
+	local area = Kit.scroll({ Size = UDim2.new(1, 0, 1, -110), Position = px(0, 56), Parent = w.body }, { Kit.grid(164, 168, 10) })
 	local got, all = 0, 0
 	for i, d in ctx.data.pets do
 		local has = s.index[d.id .. 1] or s.index[d.id .. 2] or s.index[d.id .. 3]
@@ -181,55 +183,51 @@ function W.Index(ctx)
 			new("Frame", { BackgroundColor3 = col, Size = UDim2.new(1, 0, 0, 24), Position = UDim2.new(0, 0, 1, -24), Parent = c }, { Kit.corner(12), text(d.rarity, 15, { Size = sc(1, 1) }) })
 		end
 	end
-	Kit.bar(got / all, T.Purple, got .. " / " .. all .. " pets found", { Size = UDim2.new(1, -8, 0, 32), Position = UDim2.new(0, 4, 1, -34), Parent = w.body })
-	return w
-end
-
-function W.Codes(ctx)
-	local w = Kit.window("CODES", "Ticket", T.Yellow, 560, 330)
-	text("Type a code and get a gift", 22, { TextColor3 = T.Dim, Position = px(0, 6), Parent = w.body })
-	-- a groove with a light rim, the same letters as everywhere
-	local hole = block(Color3.fromRGB(74, 40, 8), { Name = "Hole", Look = "plate", Size = UDim2.new(1, -30, 0, 66), Position = px(15, 48), Stroke = 4, Parent = w.body })
-	local box = new("TextBox", { Name = "Box", BackgroundTransparency = 1, Text = ctx.ui.code or "", PlaceholderText = "Enter code", PlaceholderColor3 = Color3.fromRGB(226, 190, 130), TextColor3 = T.Text, FontFace = T.Face, TextSize = 30, ClearTextOnFocus = false, Size = sc(1, 1), ZIndex = 3, Parent = hole }, { Kit.stroke(3, nil, true) })
-	if ctx.ui.codeMsg then text(ctx.ui.codeMsg, 19, { Position = px(0, 120), TextColor3 = if ctx.ui.codeOk then Color3.fromRGB(130, 255, 140) else Color3.fromRGB(255, 130, 130), Parent = w.body }) end
-	button("Redeem", T.Green, { Size = px(260, 62), Position = UDim2.new(0.5, -130, 0, 158), TextSize = 28, Parent = w.body }, function() ctx.ui.code = box.Text; ctx.act("Code", box.Text) end)
+	-- a present for every ten different pets, and more coins forever
+	local goal = math.min((s.book + 1) * Config.Book.every, all)
+	local ready, over = L.bookReady(s), s.book * Config.Book.every >= all
+	Kit.bar(if over then 1 else got / goal, if ready then T.Green else T.Purple, math.min(got, goal) .. " / " .. goal .. " pets", { Size = px(340, 40), Position = UDim2.new(0, 4, 1, -44), Parent = w.body })
+	text("+" .. math.floor((s.book + (if over then 0 else 1)) * Config.Book.coins * 100 + 0.5) .. "% coins", 20, { Size = px(150, 40), Position = UDim2.new(0, 356, 1, -44), TextXAlignment = LEFT, TextColor3 = Color3.fromRGB(255, 226, 90), Parent = w.body })
+	icon("Gem", { Size = px(38, 38), Position = UDim2.new(0, 520, 1, -43), Parent = w.body })
+	text(tostring(Config.Book.gems), 20, { Size = px(60, 40), Position = UDim2.new(0, 562, 1, -44), TextXAlignment = LEFT, Parent = w.body })
+	button(if ready then "Claim" elseif over then "All found" else "Find " .. goal - got .. " more", if ready then T.Green else T.Grey, { Name = "Book", Size = px(230, 46), Position = UDim2.new(1, -234, 1, -47), TextSize = 21, Parent = w.body }, function() if ready then ctx.act("Book") end end)
 	return w
 end
 
 function W.Rebirth(ctx)
 	local s = ctx.s
 	local cost = L.rebirthCost(s.rebirths)
-	local w = Kit.window("REBIRTH", "Rebirth", T.Pink, 640, 500)
+	local w = Kit.window("REBIRTH", "Rebirth", T.Pink, 940, 570)
 	local function side(x: number, title: string, n: number, col: Color3)
-		block(Kit.shade(col, 0.5), { Studs = 30, Size = px(236, 180), Position = px(x, 4), Radius = 16, Parent = w.body }, {
-			text(title, 21, { Position = px(0, 10), TextColor3 = T.Dim }), icon("Rebirth", { Size = px(66, 66), Position = px(85, 42) }),
-			text(plural(n, "rebirth"), 24, { Position = px(0, 112) }), text("+" .. n * 50 .. "% coins", 21, { Position = px(0, 142), TextColor3 = T.Yellow }),
+		block(Kit.shade(col, 0.5), { Studs = 30, Size = px(300, 214), Position = px(x, 10), Radius = 16, Parent = w.body }, {
+			text(title, 24, { Position = px(0, 12), TextColor3 = T.Dim }), icon("Rebirth", { Size = px(88, 88), Position = px(106, 42) }),
+			text(plural(n, "rebirth"), 28, { Position = px(0, 136) }), text("+" .. n * 50 .. "% coins", 24, { Position = px(0, 170), TextColor3 = T.Yellow }),
 		})
 	end
-	side(18, "Now", s.rebirths, T.Grey)
-	side(354, "After", s.rebirths + 1, T.Purple)
-	icon("WheelArrow", { Name = "Arrow", Size = px(60, 71), Position = px(274, 58), Rotation = -90, Parent = w.body })
-	text("Your coins reset. Pets, gems and zones stay with you.", 19, { Position = px(0, 198), TextColor3 = T.Dim, Parent = w.body })
-	Kit.bar(s.coins / cost, T.Yellow, L.fmt(s.coins) .. " / " .. L.fmt(cost) .. " coins", { Size = UDim2.new(1, -36, 0, 40), Position = px(18, 236), Parent = w.body })
-	button("Rebirth", if s.coins >= cost then T.Green else T.Grey, { Size = px(300, 68), Position = UDim2.new(0.5, -150, 0, 300), TextSize = 32, Parent = w.body }, function() ctx.act("Rebirth") end)
+	side(96, "Now", s.rebirths, T.Grey)
+	side(512, "After", s.rebirths + 1, T.Purple)
+	icon("WheelArrow", { Name = "Arrow", Size = px(60, 71), Position = px(424, 82), Rotation = -90, Parent = w.body })
+	text("Your coins reset. Pets, gems and zones stay with you.", 19, { Position = px(0, 246), TextColor3 = T.Dim, Parent = w.body })
+	Kit.bar(s.coins / cost, T.Yellow, L.fmt(s.coins) .. " / " .. L.fmt(cost) .. " coins", { Size = px(716, 46), Position = px(96, 292), Parent = w.body })
+	button("Rebirth", if s.coins >= cost then T.Green else T.Grey, { Size = px(340, 78), Position = UDim2.new(0.5, -170, 0, 366), TextSize = 32, Parent = w.body }, function() ctx.act("Rebirth") end)
 	return w
 end
 
 function W.Gifts(ctx)
 	local s = ctx.s
-	local w = Kit.window("FREE GIFTS", "Gift", T.Green, 800, 540)
-	local grid = new("Frame", { BackgroundTransparency = 1, Size = sc(1, 1), Parent = w.body }, { Kit.grid(246, 208, 14) })
+	local w = Kit.window("FREE GIFTS", "Gift", T.Green, Rewards.Size[1], Rewards.Size[2])
+	local grid = new("Frame", { BackgroundTransparency = 1, Size = sc(1, 1), Parent = w.body }, { Kit.grid(266, 226, 14) })
 	for i, g in Config.Gifts do
 		local done, left = s.gifts[tostring(i)], g.min * 60 - ctx.session
 		local ready = not done and left <= 0
 		local c = block(if ready then Kit.shade(T.Pink, 0.55) else T.Panel2, { Studs = 30, LayoutOrder = i, Radius = 16, Parent = grid })
-		icon("Gift", { Size = px(82, 82), Position = px(82, 16), Parent = c })
+		icon("Gift", { Size = px(96, 96), Position = px(85, 14), Parent = c })
 		local parts = {}
 		if g.coins and g.coins > 0 then table.insert(parts, L.fmt(g.coins * L.scale(s)) .. " coins") end
 		if g.boost then table.insert(parts, "2x " .. g.boost) end
 		if g.gems > 0 then table.insert(parts, g.gems .. " gems") end
-		text(table.concat(parts, " + "), 18, { Position = px(4, 108), Size = UDim2.new(1, -8, 0, 24), Parent = c })
-		button(if done then "Claimed" elseif ready then "Claim" else L.clock(left), if ready then T.Green else T.Grey, { Size = UDim2.new(1, -28, 0, 50), Position = px(14, 144), TextSize = 23, Parent = c }, function() ctx.act("Gift", i) end)
+		text(table.concat(parts, " + "), 18, { Position = px(4, 118), Size = UDim2.new(1, -8, 0, 24), Parent = c })
+		button(if done then "Claimed" elseif ready then "Claim" else L.clock(left), if ready then T.Green else T.Grey, { Size = UDim2.new(1, -28, 0, 50), Position = px(14, 158), TextSize = 23, Parent = c }, function() ctx.act("Gift", i) end)
 	end
 	return w
 end
@@ -259,8 +257,16 @@ end
 
 function W.Settings(ctx)
 	local s = ctx.s
-	local w = Kit.window("SETTINGS", "Gear", T.Grey, 600, 590)
+	local w = Kit.window("SETTINGS", "Gear", T.Grey, 640, 654)
 	local area = new("Frame", { BackgroundTransparency = 1, Size = sc(1, 1), Parent = w.body }, { Kit.list(9) })
+	do -- a code: type it and take the present
+		local r = block(T.Panel2, { Name = "Codes", Size = UDim2.new(1, -8, 0, 64), LayoutOrder = 100, Radius = 14, Parent = area })
+		icon("Ticket", { Size = px(50, 50), Position = px(12, 7), Parent = r })
+		local hole = block(Color3.fromRGB(36, 14, 58), { Name = "Hole", Size = px(360, 46), Position = px(74, 9), Radius = 10, Stroke = 3, Parent = r })
+		local box = new("TextBox", { Name = "Box", BackgroundTransparency = 1, Text = ctx.ui.code or "", PlaceholderText = "Enter code", PlaceholderColor3 = Color3.fromRGB(190, 176, 226), TextColor3 = T.Text, FontFace = T.Face, TextSize = 24, ClearTextOnFocus = false, Size = sc(1, 1), ZIndex = 3, Parent = hole }, { Kit.stroke(2.5, nil, true) })
+		if Kit.press then box:GetPropertyChangedSignal("Text"):Connect(function() ctx.ui.code = box.Text end) end
+		button("Redeem", T.Green, { Name = "Redeem", Size = px(136, 46), Position = UDim2.new(1, -148, 0, 9), TextSize = 21, Parent = r }, function() ctx.act("Code", box.Text) end)
+	end
 	for i, o in Config.Settings do
 		local on = s.settings[o.id]
 		local r = block(T.Panel2, { Size = UDim2.new(1, -8, 0, 60), LayoutOrder = i, Radius = 14, Parent = area })
@@ -283,29 +289,29 @@ end
 
 function W.Wheel(ctx)
 	local s = ctx.s
-	local w = Kit.window("LUCKY WHEEL", "Wheel", T.Purple, 720, 560)
+	local w = Kit.window("LUCKY WHEEL", "Wheel", T.Purple, Rewards.Size[1], Rewards.Size[2])
 	-- the disc turns, the golden ring, the star and the arrow stay
-	local disc = new("Frame", { Name = "Disc", BackgroundTransparency = 1, Size = px(436, 436), Position = px(4, 18), Rotation = ctx.ui.wheel or 0, Parent = w.body }, { icon("WheelDisc", { ZIndex = 1 }) })
+	local disc = new("Frame", { Name = "Disc", BackgroundTransparency = 1, Size = px(436, 436), Position = px(40, 22), Rotation = ctx.ui.wheel or 0, Parent = w.body }, { icon("WheelDisc", { ZIndex = 1 }) })
 	for i, p in Config.Wheel do
 		local a = math.rad((i - 1) * 45 - 90)
 		new("Frame", { BackgroundTransparency = 1, Size = px(110, 100), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(218 + math.cos(a) * 128, 218 + math.sin(a) * 128), ZIndex = 2, Rotation = (i - 1) * 45, Parent = disc }, { text(p.text, Kit.fit(p.text, 18, 108), { Position = px(-6, 3), Size = px(122, 22), ZIndex = 3 }), icon(p.icon, { Size = px(62, 62), Position = px(24, 28), ZIndex = 3 }) })
 	end
-	icon("WheelRing", { Size = px(436, 436), Position = px(4, 18), ZIndex = 4, Parent = w.body })
-	icon("Rebirth", { Size = px(66, 66), Position = px(189, 202), ZIndex = 5, Parent = w.body })
-	icon("WheelArrow", { Name = "Pointer", Size = px(80, 95), Position = px(182, -24), ZIndex = 6, Parent = w.body })
+	icon("WheelRing", { Size = px(436, 436), Position = px(40, 22), ZIndex = 4, Parent = w.body })
+	icon("Rebirth", { Size = px(66, 66), Position = px(225, 206), ZIndex = 5, Parent = w.body })
+	icon("WheelArrow", { Name = "Pointer", Size = px(80, 95), Position = px(218, -20), ZIndex = 6, Parent = w.body })
 	local free = ctx.now - s.spin >= Config.WheelWait
-	text("One free spin", 25, { Position = px(454, 118), Size = px(228, 30), Parent = w.body })
-	text("every hour", 25, { Position = px(454, 148), Size = px(228, 30), Parent = w.body })
-	text(if free then "Ready now!" else "Next free spin in", 20, { Position = px(454, 192), Size = px(228, 28), TextColor3 = if free then Color3.fromRGB(130, 255, 140) else T.Dim, Parent = w.body })
-	button(if free then "Free Spin" else L.clock(Config.WheelWait - (ctx.now - s.spin)), if free then T.Green else T.Grey, { Size = px(222, 76), Position = px(457, 230), TextSize = 28, Parent = w.body }, function() ctx.act("Spin") end)
+	text("One free spin", 25, { Position = px(516, 118), Size = px(290, 30), Parent = w.body })
+	text("every hour", 25, { Position = px(516, 148), Size = px(290, 30), Parent = w.body })
+	text(if free then "Ready now!" else "Next free spin in", 20, { Position = px(516, 192), Size = px(290, 28), TextColor3 = if free then Color3.fromRGB(130, 255, 140) else T.Dim, Parent = w.body })
+	button(if free then "Free Spin" else L.clock(Config.WheelWait - (ctx.now - s.spin)), if free then T.Green else T.Grey, { Size = px(274, 80), Position = px(524, 230), TextSize = 28, Parent = w.body }, function() ctx.act("Spin") end)
 	local sum = 0
 	for _, p in Config.Wheel do sum += p.w end
-	text("Best prize: 250 gems, " .. string.format("%.0f%%", 100 * Config.Wheel[8].w / sum), 17, { Position = px(454, 326), Size = px(228, 24), TextColor3 = T.Dim, Parent = w.body })
+	text("Best prize: 250 gems, " .. string.format("%.0f%%", 100 * Config.Wheel[8].w / sum), 17, { Position = px(516, 326), Size = px(290, 24), TextColor3 = T.Dim, Parent = w.body })
 	return w
 end
 
 function W.Leaderboards(ctx)
-	local w = Kit.window("LEADERBOARDS", "Trophy", T.Blue, 720, 570)
+	local w = Kit.window("LEADERBOARDS", "Trophy", T.Blue, 940, 570)
 	local names, short = {}, { "Coins", "Power", "Rebirths", "Supporters" }
 	for _, b in Config.Boards do table.insert(names, b.id) end
 	local tab = ctx.ui.board or 1
