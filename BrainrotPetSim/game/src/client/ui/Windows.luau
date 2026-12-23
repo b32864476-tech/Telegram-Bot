@@ -88,6 +88,7 @@ function W.Inventory(ctx)
 end
 
 W.Shop = require(script.Parent.Shop).build
+W.Starter = require(script.Parent.Shop).offer
 local Rewards = require(script.Parent.Rewards)
 W.Daily, W.Quests, W.Goals = Rewards.Daily, Rewards.Quests, Rewards.Goals
 

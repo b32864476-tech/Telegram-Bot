@@ -188,4 +188,48 @@ function M.build(ctx: any): any
 	area.CanvasSize = px(0, y)
 	return w
 end
+-- the starter pack alone, on a window of its own: slides in after two minutes of playing (client/Main, `offer`).
+-- w.pops: the things that pop up one after another when the window has arrived
+function M.offer(ctx: any): any
+	local s = ctx.s
+	table.clear(M.live)
+	local st: any = nil
+	for _, p in Config.Passes do if p.key == "Starter" then st = p end end
+	local w: any = Kit.window("STARTER PACK", "StarterPack", Color3.fromRGB(255, 60, 120), 800, 512)
+	w.pops = {}
+	local function pop(o: any): any
+		table.insert(w.pops, new("UIScale", { Name = "Pop", Parent = o }))
+		return o
+	end
+	-- left: the present in front of turning rays
+	local side, tall = 318, 408
+	local c = block(Color3.fromRGB(255, 150, 0), { Name = "Show", Look = "plate", Size = px(side, tall), Radius = 13, Stroke = 5, Parent = w.body })
+	local rays = icon("Rays", { Name = "Rays", Size = px(900, 900), AnchorPoint = Vector2.new(0.5, 0.5), Position = px(side / 2 - 5, 174), ImageTransparency = 0.18 })
+	new("CanvasGroup", { Name = "Shine", BackgroundTransparency = 1, ClipsDescendants = true, Size = UDim2.new(1, -10, 1, -10), Position = px(5, 5), Parent = c }, { Kit.corner(9), rays })
+	local at = px(side / 2, 184)
+	local pic = icon(st.icon, { Name = "Pic", Size = px(286, 286), AnchorPoint = Vector2.new(0.5, 0.5), Position = at, ZIndex = 3, Parent = c })
+	table.insert(M.live, { rays = rays, pic = pic, at = at })
+	pop(pic)
+	text("Only once per player!", 23, { Size = px(side - 20, 34), Position = px(10, tall - 46), ZIndex = 4, Parent = c })
+	tag(w.root, "Best Deal", 460, 21, 178)
+	-- right: what is inside
+	local x, wide, h = side + 18, 768 - side - 18, 90
+	local function line(i: number, col: Color3): any
+		return pop(block(col, { Name = "Line" .. i, Look = "plate", Studs = 24, Size = px(wide, h), AnchorPoint = Vector2.new(0.5, 0.5), Position = px(x + wide / 2, (i - 1) * (h + 12) + h / 2), Radius = 13, Stroke = 4, Parent = w.body }))
+	end
+	for i, o in { { "Gem", "+" .. L.comma(st.gems) .. " Gems", SKY }, { "Coin", "+" .. L.fmt(st.coins * L.scale(s)) .. " Coins", GOLD } } :: { any } do
+		local l = line(i, o[3])
+		icon(o[1], { Size = px(74, 74), Position = px(14, 8), ZIndex = 3, Parent = l })
+		text(o[2], fit(o[2], 38, wide - 116), { Size = px(wide - 116, h), Position = px(102, 0), TextXAlignment = LEFT, ZIndex = 4, Parent = l })
+	end
+	local l = line(3, T.Purple)
+	for i, n in { "PotionCoins", "PotionLuck", "PotionDamage", "PotionSpeed" } do icon(n, { Size = px(60, 60), Position = px(10 + (i - 1) * 54, 14), ZIndex = 3, Parent = l }) end
+	text("All boosts", 27, { Size = px(wide - 246, 34), Position = px(238, 12), TextXAlignment = LEFT, ZIndex = 4, Parent = l })
+	text("for 1 hour", 23, { Size = px(wide - 246, 30), Position = px(238, 46), TextXAlignment = LEFT, ZIndex = 4, Parent = l })
+	local buy = pop(new("Frame", { Name = "Deal", BackgroundTransparency = 1, Size = px(wide, 90), AnchorPoint = Vector2.new(0.5, 0.5), Position = px(x + wide / 2, tall - 45), Parent = w.body }))
+	price(buy, st.robux, s.passes.Starter == true, false, UDim2.fromScale(1, 1), px(0, 0), 46, function() if not s.passes.Starter and st.id ~= 0 then ctx.act("Pass", "Starter") end end)
+	local b: any = buy:FindFirstChild("Buy")
+	b.AnchorPoint, b.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5) -- it grows from its middle under the mouse
+	return w
+end
 return M

@@ -355,6 +355,15 @@ local function close()
 	ctx.ui.auto = false
 	Fx.sound("close")
 	Fx.tween(dim, 0.2, { BackgroundTransparency = 1 })
+	if w.name == "Starter" then -- it rides away the way it came
+		Fx.sound("whoosh", 1.2)
+		Fx.tween(w.root, 0.45, { Position = UDim2.new(0.5, 0, 1.75, 0) }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+		task.delay(0.46, function()
+			w.root:Destroy()
+			if not win then dim.Visible = false end
+		end)
+		return
+	end
 	Fx.tween(w.scale, 0.18, { Scale = 0.6 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
 	task.delay(0.17, function()
 		w.root:Destroy()
@@ -363,6 +372,10 @@ local function close()
 end
 local build: (string, boolean) -> ()
 function build(name: string, animate: boolean)
+	if name == "Starter" and not animate then -- nothing on it changes, except that it is bought
+		if s.passes.Starter then close() end
+		return
+	end
 	if not animate and Kit.down and win and win.name == name then -- never exchange a button under the finger (another page comes at once)
 		Kit.later = function() if win and win.name == name then build(name, false) end end
 		return
@@ -388,7 +401,22 @@ function build(name: string, animate: boolean)
 		if d:IsA("ScrollingFrame") and keep[tostring(#d:GetFullName())] then d.CanvasPosition = keep[tostring(#d:GetFullName())] end
 	end
 	dim.Visible = true
-	if animate then
+	if name == "Starter" then -- up from below with a spring, then the things pop up one after another
+		local rest = w.root.Position
+		scale.Scale = size
+		w.root.Position = UDim2.new(0.5, 0, 1.75, 0)
+		for _, p in (w :: any).pops do p.Scale = 0 end
+		Fx.sound("whoosh")
+		Fx.tween(dim, 0.35, { BackgroundTransparency = 0.55 })
+		Fx.tween(w.root, 0.65, { Position = rest }, Enum.EasingStyle.Back)
+		for i, p in (w :: any).pops do
+			task.delay(0.36 + i * 0.11, function()
+				if not p.Parent then return end
+				Fx.sound("open", 1 + i * 0.08, 0.5)
+				Fx.tween(p, 0.42, { Scale = 1 }, Enum.EasingStyle.Back)
+			end)
+		end
+	elseif animate then
 		Fx.sound("open")
 		Fx.tween(dim, 0.25, { BackgroundTransparency = 0.55 })
 		Fx.tween(scale, 0.32, { Scale = size }, Enum.EasingStyle.Back)
@@ -427,7 +455,8 @@ local function open(name: string, section: string?)
 	-- first the window is there, then its page moves
 	if section then task.delay(if fresh then 0.34 else 0, jump, section) end
 end
-Kit.click(dim, close)
+local offered = 0
+Kit.click(dim, function() if os.clock() - offered > 1.2 then close() end end) -- someone who is just tapping an enemy does not close the starter pack at once
 ctx.open = open
 -- the four buttons of the screen. Rewards opens where a present waits
 ctx.menu = function(name: string)
@@ -1570,6 +1599,13 @@ refreshHud()
 local old = s.tutorial == 1 and (s.total > 3000 or s.rebirths > 0) -- played before the second step existed
 if old then task.spawn(function() Act:InvokeServer("Tutorial", #Tutorial.Steps) end) end
 Tutorial.step = if old or (s.tutorial or 0) >= #Tutorial.Steps then 0 else (s.tutorial or 0) + 1
+-- the starter pack shows itself once, when the player has played a while and nothing else is going on
+if Config.StarterOffer > 0 then
+	task.delay(Config.StarterOffer, function()
+		while locked or win or prizeCard or Hatch.busy or Treadmill.running() do task.wait(1) end
+		if not s.passes.Starter then offered = os.clock(); open("Starter") end
+	end)
+end
 local seen = World.folder
 while true do -- new world: find the shops again
 	task.wait(0.5)

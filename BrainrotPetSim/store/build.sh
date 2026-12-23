@@ -12,4 +12,11 @@ p() { s "passes/$1.png" 512,512 "k=pass&i=$2&c=$3&b=$4"; }
 p StarterPack StarterPack ff7ab0-b3124e & p 2xCoins PassCoins 5cc8ff-1450c8 x2 & p 2xGems PassGems c58bff-5a1ec0 x2 & p 2xDamage PassDamage ff9a5c-c42a10 x2 & p 2xLuck PassLuck 9b7bff-3a1f9e x2 &
 wait
 p 3PetSlots PassSlots 5fe0d0-0c6a86 %2B3 & p TripleHatch PassTriple 6fdc62-157a3a x3 & p FastHatch PassFast ffd65a-e07a08 & p VIP PassVIP 5a63b8-171a4a &
+wait
+o() { s "products/$1.png" 512,512 "k=pass&i=$2&c=$3"; } # coins, gems and boosts
+o CoinPack1 CoinFew 5cc8ff-1450c8 & o CoinPack2 CoinStack 5cc8ff-1450c8 & o CoinPack3 CoinBag 5cc8ff-1450c8 & o CoinPack4 CoinChest 5cc8ff-1450c8 & o CoinPack5 CoinKing ff7ab0-b3124e &
+wait
+o GemPack1 GemFew c58bff-5a1ec0 & o GemPack2 GemStack c58bff-5a1ec0 & o GemPack3 GemBag c58bff-5a1ec0 & o GemPack4 GemChestOpen c58bff-5a1ec0 & o GemPack5 GemKing ffd65a-e07a08 &
+wait
+o BoostCoins BoostCoins 5cc8ff-1450c8 & o BoostLuck BoostLuck 9b7bff-3a1f9e & o BoostPower BoostPower ff9a5c-c42a10 & o BoostParty BoostParty 5a63b8-171a4a &
 wait; rm -rf "$T"

@@ -248,3 +248,10 @@ Python 3.13 и `pip install bpy numpy scipy scikit-image pillow` (bpy 5.3.1 тр
 - Egg window: exact odds with the player's luck, button "Odds Details" = mutations and sizes. Seen in Studio.
 - Checked in Studio with `StudioCoins = 0`, `StudioGems = 0`, `StudioReturn = ""` (= a new player of the real game): 100 coins, 10 gems, no pets, no meteor, tutorial starts. Values are back.
 - Still to do: publish the place, pictures, passes and products (put their ids into Config), check the purchase window, open for everybody.
+
+### Store and starter pack popup (23.12, later)
+- Created on the website with pictures, emojis and prices: 9 passes and 14 products, ids in `Config`. `store/products/*.png` come from `store/build.sh`.
+- Starter pack popup: seen in Studio (entry, price button, exit in 0.6 s, no errors, comes out at its time). Not seen on a phone yet.
+- The purchase window does not open in the local file (no universe). Check it in the published place. The owner of the experience owns every pass, so test with products or another account.
+- To do: File > Publish to Roblox As over the start place, content questionnaire, audience, screenshot of the page.
+- Audience rules (Roblox docs, 18.12): 16+ needs an age check and the first question of the questionnaire; all ages needs 2FA, Plus/Premium for 2 months or a refundable 1,000 Robux fee, the whole questionnaire and an evaluation. Friends under 16: File > Invite early testers (up to 10) or trusted friends.
