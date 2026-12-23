@@ -99,18 +99,43 @@ local function release(char: Model) -- the joints as they were
 		if not m.Parent then rest[m] = nil elseif m:IsDescendantOf(char) then m.C0 = c; rest[m] = nil end
 	end
 end
--- whole poses for scenes: how far each limb goes forward (and out), then the body.
--- 1-2 right arm out, forward; 3-4 left arm; 5-6 right leg; 7-8 left leg; 9 how much lower (studs), 10 nods forward, 11 rolls; 12-13 head nods, turns
+-- Whole poses for scenes. R6 has no knees: a crouching leg slides up into the body, a kneeling one lies on the ground behind it (so do the R6 animations of Roblox).
+-- high: the middle of the torso over the ground (3 = stands), nod: how far the torso leans forward, roll
+-- ra, la (arms), rl, ll (legs): the angle to the ground, 0 = hangs straight down, + = forward; ro, lo: arms away from the body
+-- rp, lp: where the top of a leg is (forward, height); nil = where it grows. drop: how far the left arm reaches down; head, turn: of the neck
+local function build(q: any): { number }
+	local a = q.nod or 0
+	local s, c = sin(a), math.cos(a)
+	local out = { q.ro or 0.05, (q.ra or 0) + a, q.lo or 0.05, (q.la or 0) + a, q.rx or 0.02, (q.rl or 0) + a, q.lx or 0.02, (q.ll or 0) + a, 3 - q.high, -0, q.roll or 0, q.head or 0, q.turn or 0, 0, 0, 0, 0, q.drop or 0 }
+	out[10] = a
+	for i, p in { q.rp or false, q.lp or false } do
+		if p then
+			local x, y = p[1] + s, p[2] - (q.high - c)
+			out[12 + 2 * i], out[13 + 2 * i] = x * c - y * s, x * s + y * c
+		end
+	end
+	return out
+end
+local N = 18
 M.POSE = {
-	stand = { 0.05, 0, 0.05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-	lie = { 0.9, -0.15, 1.1, -0.1, 0.22, 0.05, 0.16, 0.12, 2.45, -1.5, 0, 0.1, 0.25 }, -- on the back
-	head = { 0.8, -0.2, 1, -0.15, 0.2, 0.1, 0.16, 0.2, 2.42, -1.42, 0.03, 0.55, 0.1 }, -- lifts the head
-	elbows = { 0.5, -0.75, 0.45, -0.6, 0.18, 0.55, 0.14, 0.4, 2.3, -0.95, 0.05, 0.5, -0.1 },
-	sit = { 0.3, -0.7, 0.35, -0.45, 0.14, 1.3, 0.1, 1.05, 2, -0.28, -0.04, 0.2, 0 },
-	sit2 = { 0.15, 0.35, 0.3, -0.35, 0.14, 1.65, 0.1, 1.2, 1.95, 0.12, 0.05, 0.45, 0 }, -- the head hangs
-	kneel = { 0.1, 0.85, 0.2, 0.15, 0, 1.35, 0, -1.1, 1.3, 0.42, 0.04, 0.15, 0 },
-	kneel2 = { 0.08, 0.95, 0.2, 0.1, 0, 1.4, 0, -1, 1.2, 0.5, -0.03, 0.05, 0 },
-	bent = { 0.08, 0.35, 0.12, 0.2, 0.04, 0.55, 0.04, -0.45, 0.35, 0.38, 0.03, 0.1, 0 },
+	stand = build({ high = 3 }),
+	-- after the blow: on the back, lifts the head, elbows, sits, one knee, up
+	lie = build({ high = 0.55, nod = -1.5, ra = 1.25, la = 1.3, ro = 0.9, lo = 1.1, rl = 1.57, ll = 1.5, rx = 0.2, lx = 0.16, head = 0.1, turn = 0.25 }),
+	head = build({ high = 0.58, nod = -1.42, ra = 1.15, la = 1.2, ro = 0.8, lo = 1, rl = 1.57, ll = 1.52, rx = 0.2, lx = 0.16, roll = 0.03, head = 0.55, turn = 0.1 }),
+	elbows = build({ high = 0.85, nod = -0.95, ra = 0.15, la = 0.25, ro = 0.45, lo = 0.4, rl = 1.57, ll = 1.55, rx = 0.18, lx = 0.12, rp = { 0.8, 0.5 }, lp = { 0.8, 0.5 }, roll = 0.05, head = 0.5, turn = -0.1 }),
+	sit = build({ high = 1.35, nod = -0.3, ra = -0.45, la = -0.3, ro = 0.3, lo = 0.35, rl = 1.57, ll = 1.57, rx = 0.12, lx = 0.1, rp = { 0.2, 0.5 }, lp = { 0.15, 0.5 }, roll = -0.04, head = 0.2 }),
+	sit2 = build({ high = 1.38, nod = 0.15, ra = 0.35, la = -0.3, ro = 0.12, lo = 0.3, rl = 1.5, ll = 1.57, rx = 0.12, lx = 0.08, rp = { 0.1, 0.55 }, lp = { 0.05, 0.5 }, roll = 0.05, head = 0.45 }),
+	kneel = build({ high = 1.95, nod = 0.4, ra = 0.55, la = -0.1, ro = 0.08, lo = 0.2, rl = 0.05, ll = -1.5, rp = { 0.45, 2 }, lp = { -0.05, 0.55 }, roll = 0.04, head = 0.1 }),
+	kneel2 = build({ high = 2, nod = 0.5, ra = 0.6, la = -0.15, ro = 0.06, lo = 0.2, rl = 0, ll = -1.45, rp = { 0.4, 2 }, lp = { -0.1, 0.62 }, roll = -0.03, head = 0.05 }),
+	bent = build({ high = 2.65, nod = 0.38, ra = 0.05, la = -0.05, ro = 0.08, lo = 0.12, rl = 0.12, ll = -0.35, rp = { 0, 1.98 }, lp = { -0.35, 1.88 }, roll = 0.03, head = 0.1 }),
+	-- the trip: gathers strength, still lower, shoots up with one fist ahead, lands on one knee
+	gather = build({ high = 2.35, nod = 0.42, ra = -0.55, la = -0.6, ro = 0.32, lo = 0.32, rl = 0, ll = -0.55, rp = { 0.2, 2 }, lp = { -0.35, 1.72 }, head = -0.3 }),
+	load = build({ high = 1.98, nod = 0.68, ra = -1, la = -1.05, ro = 0.28, lo = 0.28, rl = 0, ll = -0.85, rp = { 0.35, 2 }, lp = { -0.45, 1.34 }, head = -0.05 }),
+	fly = build({ high = 3, nod = 0.04, ra = 3.08, la = -0.12, ro = -0.05, lo = 0.12, rl = 0.02, ll = -0.16, head = -0.5 }),
+	land = build({ high = 1.72, nod = 0.72, ra = -0.95, la = 0.1, ro = 0.5, lo = 0.05, rl = 0, ll = -1.5, rp = { 0.5, 2 }, lp = { -0.1, 0.55 }, drop = 0.55, head = 0.3 }),
+	landLow = build({ high = 1.55, nod = 0.85, ra = -1.15, la = 0.1, ro = 0.55, lo = 0.05, rl = 0, ll = -1.52, rp = { 0.55, 2 }, lp = { -0.1, 0.52 }, drop = 0.5, head = 0.4 }),
+	landLook = build({ high = 1.78, nod = 0.66, ra = -0.8, la = 0.1, ro = 0.42, lo = 0.05, rl = 0, ll = -1.5, rp = { 0.48, 2 }, lp = { -0.1, 0.55 }, drop = 0.5, head = -0.35 }),
+	rise = build({ high = 2.3, nod = 0.42, ra = -0.25, la = 0.1, ro = 0.2, lo = 0.12, rl = 0.02, ll = -0.75, rp = { 0.2, 2 }, lp = { -0.35, 1.5 }, head = -0.25 }),
 } :: { [string]: { number } }
 -- keys: { second, name }; softly from one pose to the next
 function M.track(keys: { any }, t: number): { number }
@@ -128,8 +153,8 @@ function M.track(keys: { any }, t: number): { number }
 	local long = keys[i + 1][1] - keys[i][1]
 	local x = math.clamp((t - keys[i][1]) / long, 0, 1)
 	local x2, x3 = x * x, x * x * x
-	local out = table.create(13, 0)
-	for j = 1, 13 do
+	local out = table.create(N, 0)
+	for j = 1, N do
 		out[j] = (2 * x3 - 3 * x2 + 1) * at(i, j) + (x3 - 2 * x2 + x) * long * slope(i, j) + (3 * x2 - 2 * x3) * at(i + 1, j) + (x3 - x2) * long * slope(i + 1, j)
 	end
 	return out
@@ -141,10 +166,11 @@ local function apply(char: Model, f: any)
 	local p = f.pose
 	if p then
 		joint(torso, "Right Shoulder", A(-p[1], 0, p[2]), k)
-		joint(torso, "Left Shoulder", A(-p[3], 0, -p[4]), k)
-		joint(torso, "Right Hip", A(-p[5], 0, p[6]), k)
-		joint(torso, "Left Hip", A(-p[7], 0, -p[8]), k)
-		joint(root, "RootJoint", CFrame.new(0, 0, -p[9] * char:GetScale()) * A(p[10], p[11], 0), k)
+		local z = char:GetScale()
+		joint(torso, "Left Shoulder", CFrame.new(-p[18] * sin(p[10]) * z, -p[18] * math.cos(p[10]) * z, 0) * A(-p[3], 0, -p[4]), k)
+		joint(torso, "Right Hip", CFrame.new(p[14] * z, p[15] * z, 0) * A(-p[5], 0, p[6]), k)
+		joint(torso, "Left Hip", CFrame.new(-p[16] * z, p[17] * z, 0) * A(-p[7], 0, -p[8]), k)
+		joint(root, "RootJoint", CFrame.new(0, 0, -p[9] * z) * A(p[10], p[11], 0), k)
 		joint(torso, "Neck", A(p[12], 0, p[13]), k)
 		return
 	end

@@ -271,11 +271,14 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 		local img = Mesh.waves()
 		if img then
 			pcall(function()
-				local tex = Instance.new("Texture") :: any
-				tex.Face, tex.StudsPerTileU, tex.StudsPerTileV, tex.Transparency = Enum.NormalId.Top, 64, 64, 0.35
-				tex.ColorMapContent = img
-				tex.Parent = sea
-				table.insert(waves, { tex = tex, u = q[1] % 64, v = q[2] % 64 }) -- the picture goes on from plate to plate
+				-- two layers of the same net glide across each other: it ripples everywhere, in the rivers and up to the horizon
+				for n, x in { { 64, 0.35 }, { 92, 0.62 } } do
+					local tex = Instance.new("Texture") :: any
+					tex.Face, tex.StudsPerTileU, tex.StudsPerTileV, tex.Transparency, tex.ZIndex = Enum.NormalId.Top, x[1], x[1], x[2], n
+					tex.ColorMapContent = img
+					tex.Parent = sea
+					table.insert(waves, { tex = tex, u = q[1] % x[1], v = q[2] % x[1], size = x[1], back = n == 2 }) -- the picture goes on from plate to plate
+				end
 			end)
 		end
 		if not style.lava then -- a real light floor under the water, players and pets walk on it
@@ -296,8 +299,12 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 		end
 	end
 	table.insert(W.move, function(_, t)
-		local u, v = t * 1.6, t * 0.9 + 3 * math.sin(t * 0.5)
-		for _, x in waves do x.tex.OffsetStudsU, x.tex.OffsetStudsV = (u + x.u) % 64, (v + x.v) % 64 end
+		local k = if style.lava then 0.45 else 1
+		local u, v = t * 5.2 * k + 1.6 * math.sin(t * 1.1), t * 3 * k + 2.2 * math.sin(t * 0.8)
+		local u2, v2 = -t * 3.4 * k + 1.8 * math.sin(t * 0.9 + 1), t * 5.6 * k + 1.5 * math.sin(t * 1.3)
+		for _, x in waves do
+			if x.back then x.tex.OffsetStudsU, x.tex.OffsetStudsV = (u2 + x.u) % x.size, (v2 + x.v) % x.size else x.tex.OffsetStudsU, x.tex.OffsetStudsV = (u + x.u) % x.size, (v + x.v) % x.size end
+		end
 	end)
 	for _, e in spots and spots.ends or {} do -- the river falls over the edge of the world
 		local m = Mesh.get("Props", style.fall)

@@ -59,11 +59,48 @@ function M.price(b: Box, x: number, y: number, w: number, h: number, words: stri
 	M.icon(p, w * 0.07, h * 0.08, h * 0.84, "Coin")
 	return p, M.text(p, w * 0.1 + h * 0.84, h * 0.13, w * 0.84 - h * 0.84, h * 0.74, words)
 end
+-- Water, the zone borders and smoke are see-through, and the engine paints them over a name that hangs in front of them.
+-- So a name that the camera really sees is drawn on top of everything; as soon as something solid stands before it, it hides behind it as usual.
+local boards: { BillboardGui } = {}
+local turn = 0
+game:GetService("RunService").Heartbeat:Connect(function()
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	local eye = cam.CFrame.Position
+	for _ = 1, math.min(#boards, 5) do -- a few in every frame
+		turn = turn % #boards + 1
+		local g = boards[turn]
+		if not g.Parent then
+			boards[turn] = boards[#boards]
+			boards[#boards] = nil
+			if #boards == 0 then return end
+			continue
+		end
+		local on = g.Adornee :: any
+		if not on or not g.Enabled then continue end
+		local way = (if on:IsA("Attachment") then on.WorldPosition else on.Position) + g.StudsOffsetWorldSpace - eye
+		local far = way.Magnitude
+		if far > g.MaxDistance + 30 or far < 1 then continue end
+		local free = true
+		local from, left = eye, way
+		for _ = 1, 3 do -- looks through glass and borders
+			local hit = workspace:Raycast(from, left)
+			if not hit then break end
+			if hit.Instance and hit.Instance.Transparency < 0.3 then free = false break end
+			from = hit.Position + way.Unit * 0.5
+			left = eye + way - from
+			if left:Dot(way) <= 0 then break end
+		end
+		if g.AlwaysOnTop ~= free then g.AlwaysOnTop = free end
+	end
+end)
 local function board(at: Instance, w: number, h: number, studs: number): (BillboardGui, Box)
 	local g = Instance.new("BillboardGui")
 	g.Size, g.LightInfluence, g.MaxDistance, g.ZIndexBehavior = UDim2.fromScale(w / studs, h / studs), 0, 520, Enum.ZIndexBehavior.Sibling
 	;(g :: any).DistanceLowerLimit = 34 -- a name right in front of the camera does not cover the screen
 	g.Adornee = at :: any
+	g.AlwaysOnTop = true
+	table.insert(boards, g)
 	return g, { f = g, w = w, h = h }
 end
 function M.egg(at: Instance, name: string, price: string, best: string, rarity: string): BillboardGui

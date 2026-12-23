@@ -155,3 +155,9 @@ Python 3.13 и `pip install bpy numpy scipy scikit-image pillow` (bpy 5.3.1 тр
 - **Посмотреть в Studio**: `Config.StudioReturn` = "secret" (метеорит при каждом запуске), "coins" (карточка с монетами) или "" (ничего). В опубликованной игре не действует.
 - **Проверка**: `PART=back lune run tests/play coins|short|secret|cut|bare|gone|leave`; ролик `AWAY=40000 WORLD=1..5 lune run tests/film/film <папка> 2 meteor`.
 - В настоящем Roblox Studio не запускалось.
+
+## Latest changes (effects, water, trip poses)
+- Active effects stand in the bottom right corner (`Hud.boosts`): from the bottom up, a full column goes on to the left.
+- Names (`ui/Sign.luau`) are drawn on top of the see-through water while a ray finds nothing solid between them and the camera. Pets and the own character never become half transparent (`Cam.luau` step `BPS_Solid`).
+- Rivers and seas move by two layers of their own picture (`World.luau`, "Sea"), in all five worlds and at any distance. The flat waves of `Water.luau` are gone, only the waterfalls stay there.
+- Trip between worlds: whole poses from `Body.POSE` (gather, load, fly, land, rise) played by `Body.track`, tables CHARGE and LANDING in `Travel.luau`.
