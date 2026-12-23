@@ -255,3 +255,12 @@ Python 3.13 и `pip install bpy numpy scipy scikit-image pillow` (bpy 5.3.1 тр
 - The purchase window does not open in the local file (no universe). Check it in the published place. The owner of the experience owns every pass, so test with products or another account.
 - To do: File > Publish to Roblox As over the start place, content questionnaire, audience, screenshot of the page.
 - Audience rules (Roblox docs, 18.12): 16+ needs an age check and the first question of the questionnaire; all ages needs 2FA, Plus/Premium for 2 months or a refundable 1,000 Robux fee, the whole questionnaire and an evaluation. Friends under 16: File > Invite early testers (up to 10) or trusted friends.
+
+## Published, 23.12 night (place versions 10 and 11)
+- The live game is the CLOUD place opened in Studio; edit there and in `game/src`, then File > Publish and look at the version history. Running servers keep the old version until everybody leaves.
+- v10: ink under the holes of digits (`Kit.plug`), Fast Hatch no longer free for the creator, shake and two pet attacks by clock, light 0.82 and no specular, egg window not rebuilt before the film, name tags on `rig:heart()`.
+- v11: ground corners closed. `world.cliff` moves each wall outwards along its own normal, so outer corners stayed open (1182 walls + 607 lips per world, up to 1.1 studs). `gen/seams.js` adds the pieces to `game/assets/Ground` (run it after `themes.py`). Independent check: open wall ends 3547 -> 0 in every world. Seen in Studio: corners in all 5 worlds.
+- v11: walking speed = 26 + 150 * (points / 1500) ^ 0.6 (was points / 10). Seen on a treadmill: 26, 28.8, 30.3, 31.5, 32.5. The maximum is still 176.
+- The ground inside the local `BrainrotPetSim.rbxl` is still the old one (`push.js` writes only scripts). The cloud place and the files are right.
+- White Roblox top bar in the live game: no setting for developers found, our code does not touch it. In Studio it is dark. Cause unknown.
+- Not checked: the published version on a real client, the purchase window, the starter pack popup on a phone.

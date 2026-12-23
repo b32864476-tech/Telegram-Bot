@@ -165,7 +165,7 @@ end
 -- how fast the player walks; what he has trained on the treadmills can be switched off (settings.speed)
 function L.walk(s: State, w: number, z: number, now: number): number
 	local own = math.min(Config.Speed.base * L.boost(s, "walk", w, z, now), 90)
-	return math.min(own + (if s.settings.speed then math.clamp(s.speed, 0, Config.Speed.max) / Config.Speed.per else 0), Config.Speed.top)
+	return math.min(own + (if s.settings.speed then Config.Speed.gain * (math.clamp(s.speed, 0, Config.Speed.max) / Config.Speed.max) ^ Config.Speed.bend else 0), Config.Speed.top)
 end
 -- one reward of a treadmill: coins, speed
 function L.run(s: State): (number, number)
