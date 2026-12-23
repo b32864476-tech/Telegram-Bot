@@ -46,7 +46,7 @@ local function loud(at: Vector3): number return clamp(1.25 - (workspace.CurrentC
 -- name and clock above the boss
 local function plate(b: any, at: Vector3)
 	local g = Instance.new("BillboardGui")
-	g.Name, g.Size, g.AlwaysOnTop, g.LightInfluence, g.MaxDistance, g.StudsOffsetWorldSpace = "BossName", UDim2.fromScale(34, 12), true, 0, 900, Vector3.zero
+	g.Name, g.Size, g.AlwaysOnTop, g.LightInfluence, g.MaxDistance, g.StudsOffsetWorldSpace = "BossName", UDim2.fromScale(34, 12), false, 0, 900, Vector3.zero
 	local a = Instance.new("Attachment")
 	a.Name = "BossName"
 	a.Parent = workspace.Terrain

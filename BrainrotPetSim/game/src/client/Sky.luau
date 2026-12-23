@@ -308,5 +308,38 @@ function M.set(w: number, fast: boolean?)
 		shown = w
 	end)
 end
+-- a small picture of a world for the cards of its pets: its sky, and in front its chequered ground with studs
+local GROUND: { any } = {
+	{ C(126, 226, 84), C(98, 202, 70), 1 }, { C(136, 116, 222), C(108, 88, 196), 1 }, { C(232, 246, 255), C(196, 226, 248), 2 }, { C(176, 62, 44), C(140, 44, 36), 3 }, { C(255, 238, 196), C(250, 216, 156), 1 },
+}
+local scenes: { any } = {}
+function M.scene(w: number): any
+	while scenes[w] == true do task.wait() end
+	if scenes[w] ~= nil then return scenes[w] end
+	scenes[w] = true
+	clock, budget = os.clock(), 0.005
+	local q = GROUND[w]
+	local n, b = M.paint(w, q[3], 256)
+	local s: Side = { n = n, b = b, f = q[3] }
+	local a, d = rgb(q[1]), rgb(q[2])
+	area(s, -1, -1, 1, 0.02, function(x, y)
+		local far = 0.34 / (0.1 - y) -- the ground runs away to the horizon
+		local u, v = x * far * 5, far * 5
+		local c = if (floor(u) + floor(v)) % 2 == 0 then a else d
+		local p, r = u % 1, v % 1
+		local stud = p > 0.3 and p < 0.7 and r > 0.3 and r < 0.7 and y < -0.1
+		local k = (if stud then 1.07 else 1) * (1 + 0.12 * y)
+		return { min(c[1] * k, 255), min(c[2] * k, 255), min(c[3] * k, 255) }, 1
+	end)
+	local ok, res = pcall(function()
+		local img = AssetService:CreateEditableImage({ Size = Vector2.new(n, n) })
+		img:WritePixelsBuffer(Vector2.zero, Vector2.new(n, n), b)
+		local c = Content.fromObject(img)
+		local ok2, r, light = pcall(function() return AssetService:CreateDataModelContentAsync(c) end)
+		return if ok2 and r == Enum.CreateContentResult.Success then light else c
+	end)
+	scenes[w] = if ok then res else false
+	return scenes[w]
+end
 function M.done(w: number): boolean return shown == w end
 return M

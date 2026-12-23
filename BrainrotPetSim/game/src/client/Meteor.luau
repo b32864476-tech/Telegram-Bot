@@ -127,6 +127,7 @@ function M.reset()
 	for _, stop in loops do pcall(stop, 0.3) end
 	table.clear(loops)
 	for _, o in stuff do o:Destroy() end
+	Lighting.ExposureCompensation = 0
 	table.clear(stuff)
 	if set then set.box:Destroy(); set = nil end
 	Fx.deaf(0)
@@ -489,9 +490,10 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 		cam.FieldOfView = f2 + 9 * exp(-t * 5)
 		flash.BackgroundTransparency = 0.25 + 0.75 * smooth(t / 0.35)
 		fog(0.64 + 0.36 * k)
-		lamp.Brightness = 2 * (1 - 0.6 * k)
+		lamp.Brightness = 1.2 * (1 - 0.6 * k)
 		if Body.fly then Body.fly.k = smooth(t / 0.18) end
 		rumble(1.2 - 0.9 * k, 0.8); burn(0.35 - 0.2 * k, 0.8)
+		Lighting.ExposureCompensation = -0.35 * k -- the light ground does not burn out next to the glowing stone
 	end)
 
 	-- ---------- 7: swing! The camera is thrown at the meteor and brakes softly in front of it
@@ -531,16 +533,17 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 		heat(q.rock, g * (0.9 + 0.1 * sin(t * 40)), white)
 		local sh = 0.05 + 0.75 * k ^ 3
 		local wide = BIG * (1.74 + 0.5 * smooth((k - 0.2) / 0.8) + 0.03 * k * sin(t * 47))
-		sun.Size, sun.CFrame, sun.Color = V(wide, wide, wide), CF(mid), look.glow:Lerp(WHITE, 0.75 * g)
+		sun.Size, sun.CFrame, sun.Color = V(wide, wide, wide), CF(mid), look.glow:Lerp(WHITE, 0.3 * g)
 		glare.Rate = 26 * smooth((k - 0.35) / 0.5)
-		if bloom then bloom.Intensity, bloom.Threshold = 0.22 + 1.1 * g, 2.1 - 1.1 * g end
+		if bloom then bloom.Intensity, bloom.Threshold = 0.22 + 0.1 * g, 2.1 end
+		Lighting.ExposureCompensation = -0.35 - 0.4 * k
 		put(q.rock, (lie * A(math.noise(t * 23, 1) * 0.16 * k * k, math.noise(t * 21, 4) * 0.16 * k * k, 0)) + grave + V(math.noise(t * 29, 2), math.noise(t * 31, 6), math.noise(t * 27, 8)) * sh)
 		local eye = n1:Lerp(mid + (n1 - mid).Unit * 19, smooth(k))
 		eye = mid + A(0, 0.35 * k, 0) * (eye - mid)
 		cam.CFrame = CFrame.lookAt(eye, mid) * jog(0.1 + 1.1 * k ^ 3)
 		cam.FieldOfView = 54 - 10 * smooth(k)
-		lamp.Brightness, lamp.Range = 0.8 + 6 * g, 40 + 10 * k
-		crater.set(1, 0.6 + 1.6 * g)
+		lamp.Brightness, lamp.Range = 0.4 + 0.5 * g, 34
+		crater.set(1, 0.35 + 0.25 * g)
 		glints.Rate, fumes.Rate = many(20) + many(130) * g, many(16) + many(30) * k
 		hum(0.25 + 0.9 * k, 0.8 + 1.7 * g); rumble(0.3 + 0.8 * g, 0.7 + 0.5 * k); burn(0.15 + 0.6 * g, 0.8 + 0.5 * k)
 		if t > (TICKS[ticks + 1] or 99) then
@@ -609,7 +612,7 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 	-- ---------- 10: the sight comes back; something dark comes out of the smoke
 	-- the player: thrown on the back, comes to and gets up slowly, not understanding what has happened. One movement through the next three stages
 	Body.fly = { k = 1, pose = Body.POSE.lie }
-	local GETUP: { any } = { { 0, "lie" }, { 1.3, "lie" }, { 2.1, "head" }, { 3.1, "elbows" }, { 4.1, "sit" }, { 5, "sit2" }, { 6, "kneel" }, { 6.7, "kneel2" }, { 7.7, "bent" }, { 8.6, "stand" }, { 9.2, "stand" } }
+	local GETUP: { any } = { { 0, "lie" }, { 1.3, "lie" }, { 2, "head" }, { 2.9, "elbows" }, { 3.8, "sit" }, { 4.7, "sit2" }, { 5.6, "hands" }, { 6.4, "hands2" }, { 7.2, "kneel" }, { 7.7, "kneel2" }, { 8.4, "bent" }, { 9, "stand" }, { 9.2, "stand" } }
 	local function getup(s: number)
 		local f = Body.fly
 		if not f then return end
@@ -634,8 +637,9 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 		cam.CFrame = CFrame.lookAt(eye, (foot + u * 3):Lerp((hit + V(0, 3, 0)):Lerp(p + V(0, tall * 0.35, 0), 0.35 + 0.5 * come), smooth((t - 1.9) / 1.7))) * A(0, 0, 0.06 * sin(t * 1.7) * (1 - see)) * jog(0.12)
 		cam.FieldOfView = 60 - 6 * smooth(k)
 		getup(t)
-		lamp.Brightness, lamp.Range = 1.2 * (1 - 0.6 * k), 32 -- more than this burns the picture out in the real engine
-		crater.set(1, 0.9 - 0.5 * k)
+		lamp.Brightness, lamp.Range = 0.35 * (1 - 0.6 * k), 32 -- more than this burns the picture out in the real engine
+		crater.set(1, 0.4 - 0.2 * k)
+		Lighting.ExposureCompensation = -0.6 + 0.1 * k
 		deep(0.5 * see, 1.3); rumble(0.15 + 0.15 * see, 0.6)
 		if t > 1.3 and not flown then flown = true; Fx.sound("ghost", 0.75, 1.6); Fx.sound(look.cry, look.pitch * 0.8, 0.6) end
 	end)
@@ -693,7 +697,8 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 		local gone = smooth((t - 0.35) / 2.3)
 		for i, x in rest do put(q.half, x[2] - V(0, BIG * 1.5 * gone * gone, 0), x[1]) end
 		for _, p in q.half.parts do p.Transparency = smooth((gone - 0.35) / 0.65) end
-		lamp.Brightness = 0.48 * (1 - gone)
+		lamp.Brightness = 0.14 * (1 - gone)
+		Lighting.ExposureCompensation = -0.5 + 0.2 * k
 	end)
 	fumes.Rate = 0
 	for _, p in q.half.parts do p.CFrame = FAR end
@@ -717,6 +722,7 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 		cam.CFrame = c2:Lerp(CFrame.lookAt(end_, focus), m)
 		cam.FieldOfView = v2 + (70 - v2) * m
 		dof.FarIntensity = 0.8 * (1 - smooth(t / 0.8))
+		Lighting.ExposureCompensation = -0.3 * (1 - m)
 		frame(1 - smooth(t / 0.9))
 		local f = math.clamp(t / 1.15, 0, 1)
 		if f < 1 then

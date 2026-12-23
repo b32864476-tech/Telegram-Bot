@@ -13,6 +13,12 @@ for i = 1, 5 do Worlds[i] = require(DataFolder:WaitForChild("World" .. i) :: Mod
 
 local Net = Instance.new("Folder")
 Net.Name = "Net"
+-- the models of the map are felt only by the eyes of the names (ui/Sign.luau), by nothing else
+local Groups = game:GetService("PhysicsService")
+Groups:RegisterCollisionGroup("Scene")
+Groups:RegisterCollisionGroup("Sight")
+Groups:CollisionGroupSetCollidable("Scene", "Default", false)
+Groups:CollisionGroupSetCollidable("Scene", "Scene", false)
 local Act = Instance.new("RemoteFunction"); Act.Name = "Act"; Act.Parent = Net
 local Push = Instance.new("RemoteEvent"); Push.Name = "Push"; Push.Parent = Net
 local Target = Instance.new("RemoteEvent"); Target.Name = "Target"; Target.Parent = Net
@@ -118,6 +124,10 @@ shown.Name, shown.Parent = "Leaders", game:GetService("ReplicatedStorage")
 local function body(name: string, user: number)
 	local ok, model = pcall(function()
 		local desc = if user > 0 then Players:GetHumanoidDescriptionFromUserIdAsync(user) else Instance.new("HumanoidDescription")
+		if user <= 0 then -- nobody leads yet: a golden statue keeps the place
+			local gold, dark = Color3.fromRGB(255, 200, 74), Color3.fromRGB(214, 150, 40)
+			desc.HeadColor, desc.TorsoColor, desc.LeftArmColor, desc.RightArmColor, desc.LeftLegColor, desc.RightLegColor = gold, dark, gold, gold, dark, dark
+		end
 		return Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R6)
 	end)
 	if not ok or not model then return end -- next time

@@ -136,6 +136,37 @@ function Kit.icon(name: string, props: Props?): any
 	return v
 end
 
+-- the home world of a pet, behind its picture: fills the block it is put into. r: corner of the block
+Kit.drawScene = nil :: ((ImageLabel, number) -> ())?
+function Kit.scene(w: number, r: number, props: Props?): any
+	local v = new("ImageLabel", { Name = "Scene", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Crop, ImageRectOffset = Vector2.new(34, 22), ImageRectSize = Vector2.new(188, 188), ZIndex = 1 }, { Kit.corner(r) })
+	for k, x in props or {} do v[k] = x end
+	v:SetAttribute("World", w)
+	if Kit.drawScene then Kit.drawScene(v, w) end
+	return v
+end
+-- plate with the rarity: its two colours from the left to the right, a bright rim, a light runs over the rare ones
+function Kit.rarity(rarity: string, size: number, props: Props?): any
+	local c = Mut.Names[rarity]
+	local p = Kit.block(c[1]:Lerp(c[2], 0.45), { Name = "Rarity", Look = "plate", Radius = 8, Stroke = 3 })
+	for k, x in props or {} do p[k] = x end
+	p.BackgroundColor3 = Color3.new(1, 1, 1)
+	local g = p:FindFirstChild("Body") :: any
+	g.Rotation, g.Color = 20, ColorSequence.new(c[1]:Lerp(c[2], 0.25), c[2])
+	local w = (p.Size :: UDim2).X.Offset
+	Kit.text(string.upper(rarity), if w > 0 then Kit.fit(string.upper(rarity), size, w - 14) else size, { Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = p })
+	return p
+end
+-- plate with the power: a sword and the number on deep red
+function Kit.power(words: string, size: number, props: Props?): any
+	local p = Kit.block(Color3.fromRGB(232, 52, 58), { Name = "Power", Look = "plate", Radius = 8, Stroke = 3 })
+	for k, x in props or {} do p[k] = x end
+	local h = (p.Size :: UDim2).Y.Offset
+	Kit.icon("Sword", { Size = UDim2.fromOffset(h + 2, h + 2), Position = UDim2.new(0, 2, 0.5, -h / 2 - 1), ZIndex = 4, Parent = p })
+	Kit.text(words, size, { Size = UDim2.new(1, -h - 6, 1, 0), Position = UDim2.fromOffset(h + 1, 0), ZIndex = 4, Parent = p })
+	return p
+end
+
 -- stud texture over a button or a plate: one tiled picture (light from the top right, shade on the left and lower edge).
 -- whole studs only, their number follows the size of the plate; they get weaker towards the bottom
 Kit.drawStuds = nil :: ((ImageLabel) -> ())?

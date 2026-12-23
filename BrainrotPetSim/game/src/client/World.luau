@@ -27,7 +27,7 @@ W.sea = nil :: number? -- height of the water or lava
 -- how the rivers of every world look. foam: colour of waves, jets and splashes; fall: model of its waterfalls
 W.RIVER = {
 	{ color = Color3.fromRGB(34, 172, 246), clear = 0.4, floor = Color3.fromRGB(150, 226, 236), fall = "Waterfall", drop = Color3.fromRGB(215, 240, 255) },
-	{ color = Color3.fromRGB(104, 66, 255), clear = 0.3, floor = Color3.fromRGB(96, 78, 214), fall = "VoidFall", foam = Color3.fromRGB(150, 240, 255), drop = Color3.fromRGB(150, 240, 255) },
+	{ color = Color3.fromRGB(104, 66, 255), clear = 0.3, floor = Color3.fromRGB(96, 78, 214), fall = "VoidFall", foam = Color3.fromRGB(206, 246, 255), drop = Color3.fromRGB(150, 240, 255) },
 	{ color = Color3.fromRGB(64, 196, 236), clear = 0.35, floor = Color3.fromRGB(176, 232, 246), fall = "Waterfall", drop = Color3.fromRGB(230, 250, 255) },
 	{ color = Color3.fromRGB(255, 90, 10), clear = 0, floor = Color3.fromRGB(80, 20, 10), fall = "LavaFall", foam = Color3.fromRGB(255, 206, 70), drop = Color3.fromRGB(255, 170, 40), lava = true },
 	{ color = Color3.fromRGB(255, 204, 92), clear = 0.3, floor = Color3.fromRGB(255, 234, 178), fall = "GoldFall", drop = Color3.fromRGB(255, 246, 214) },
@@ -298,6 +298,18 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 			end
 		end
 	end
+	-- the ponds on the high lands lie in the mesh of the ground: the same net runs over them
+	local net = Mesh.waves()
+	for _, p in if net then F:GetChildren() else {} do
+		if not p:IsA("BasePart") or p.Name ~= "Water" or p.Size.Y < 0.5 and p.Position.Y - top < 2 then continue end
+		pcall(function()
+			local tex = Instance.new("Texture") :: any
+			tex.Face, tex.StudsPerTileU, tex.StudsPerTileV, tex.Transparency = Enum.NormalId.Top, 32, 32, 0.35
+			tex.ColorMapContent = net
+			tex.Parent = p
+			table.insert(waves, { tex = tex, u = 0, v = 0, size = 32, back = false })
+		end)
+	end
 	table.insert(W.move, function(_, t)
 		local k = if style.lava then 0.45 else 1
 		local u, v = t * 5.2 * k + 1.6 * math.sin(t * 1.1), t * 3 * k + 2.2 * math.sin(t * 0.8)
@@ -361,7 +373,7 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 			if tone then for _, q in parts do if q.Name ~= "Neon" then q.Color = tone end end end
 			for _, q in parts do
 				if q.Name == "Neon" or q.Name == "Outline" then continue end
-				if exact then q.CanCollide, q.CanQuery = true, true end
+				if exact then q.CanCollide, q.CanQuery = true, true elseif q.Transparency < 0.3 then q.CanQuery, q.CollisionGroup = true, "Scene" end -- only the names of ui/Sign.luau look at this group
 			end
 			if not exact then
 				local tr = TRUNK[kind]
@@ -406,7 +418,7 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 				a.WorldPosition = (cf * CFrame.new(Vector3.new(0, glow[4], glow[5] or 0) * sc)).Position
 				a.Parent = workspace.Terrain
 				local l = Instance.new("PointLight")
-				l.Color, l.Brightness, l.Range, l.Shadows, l.Enabled = glow[1], glow[2] * (if data.id == 2 or data.id == 4 then 1.25 else 0.7), math.min(glow[3] * sc.X, 60), false, false
+				l.Color, l.Brightness, l.Range, l.Shadows, l.Enabled = glow[1], glow[2] * (if data.id == 2 or data.id == 4 then 0.8 else 0.55), math.min(glow[3] * sc.X, 60), false, false
 				l.Parent = a
 				table.insert(W.lights, { l = l, at = a.WorldPosition })
 			end
@@ -538,7 +550,7 @@ function W.fence(z: number)
 			end) end
 		end
 		local top = solid(Vector3.new(size, 0.9, 0.9), cf + Vector3.new(0, data.seaY - 6 + HIGH, 0))
-		top.CanCollide, top.Color, top.Material, top.Transparency = false, Color3.fromRGB(255, 110, 110), Enum.Material.Neon, 0.25
+		top.CanCollide, top.Color, top.Material, top.Transparency = false, Color3.fromRGB(255, 130, 130), Enum.Material.SmoothPlastic, 0.25
 		table.insert(f.parts, top)
 	end
 	W.fences[z] = f

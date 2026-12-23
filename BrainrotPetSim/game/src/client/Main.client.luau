@@ -8,7 +8,7 @@ local Data = require(RS:WaitForChild("Data"):WaitForChild("Data") :: ModuleScrip
 L.init(Data)
 local C = script.Parent
 local Mesh, Fx, World, Pets, Puppet, Hatch, Travel, Tutorial = require(C.Mesh), require(C.Fx), require(C.World), require(C.Pets), require(C.Puppet), require(C.Hatch), require(C.Travel), require(C.Tutorial)
-local Meteor = require(C.Meteor)
+local Meteor, Sky = require(C.Meteor), require(C.Sky)
 local Cam = require(C.Cam)
 require(C.Body)
 -- the server builds R6 characters itself, so the camera is told whom to follow
@@ -62,7 +62,15 @@ fit()
 local Boss = require(script.Parent.Boss)
 Hatch.gui, Travel.gui, Tutorial.gui, Boss.gui, Meteor.gui = topFull, topFull, topFull, topFull, topFull
 
--- loading picture
+-- loading picture; studs and icons can be drawn from the very first frame
+task.spawn(Art.load)
+Kit.drawIcon, Kit.drawStuds = Art.draw, Art.studs
+Kit.drawScene = function(v: any, w: number)
+	task.spawn(function()
+		local c = Sky.scene(w)
+		if c then v.ImageContent = c end
+	end)
+end
 local loading = require(C.ui.Loading).build()
 local load, loadBar = loading.root, loading.bar
 load.Parent = topFull
@@ -88,8 +96,6 @@ pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false
 local Gain, Mob, Air, Water = require(C.Gain), require(C.Mob), require(C.Air), require(C.Water)
 local Chest, Stars = require(C.Chest), require(C.Stars)
 Gain.layer = topFull
-task.spawn(Art.load)
-Kit.drawIcon, Kit.drawStuds = Art.draw, Art.studs
 local RIM = 0.075 -- thickness, as a part of half the height
 Kit.drawPet = function(v: any, name: string)
 	task.spawn(function()
@@ -453,13 +459,15 @@ local function enter(w: number): boolean -- builds a world and waits until its c
 	local ok, _, dead = Act:InvokeServer("World")
 	local ready = false
 	task.spawn(function()
-		World.build(w, if ok then dead else nil, function() ready = true end)
+		World.build(w, if ok then dead else nil, function()
+			ready = true
+			task.spawn(Stars.fill, Data) -- the stands of the spawn are taken before the player lands
+		end)
 		if World.id == w then
 			ambience()
 			Air.set(w)
 			Water.set(w)
 			Pets.fill(Data)
-			Stars.fill(Data)
 			refreshHud()
 			bossHere(w)
 		end
@@ -699,7 +707,7 @@ UIS.TouchTapInWorld:Connect(function(p, used) if not used then tap(p) end end)
 
 -- health bar above the current target
 local hpGui = Instance.new("BillboardGui")
-hpGui.Size, hpGui.StudsOffsetWorldSpace, hpGui.AlwaysOnTop, hpGui.LightInfluence, hpGui.Enabled = UDim2.fromScale(9, 1.5), Vector3.new(0, 0, 0), true, 0, false
+hpGui.Size, hpGui.StudsOffsetWorldSpace, hpGui.AlwaysOnTop, hpGui.LightInfluence, hpGui.Enabled = UDim2.fromScale(9, 1.5), Vector3.new(0, 0, 0), false, 0, false
 hpGui.Size = UDim2.fromScale(9, 2.9)
 local FOE = { Coins = "Coin Pile", Crate = "Wooden Crate", Chest = "Treasure Chest", ChestSecret = "Secret Chest" } :: { [string]: string }
 local hpName = Kit.new("TextLabel", { BackgroundTransparency = 1, FontFace = Theme.Face, TextScaled = true, Text = "", TextColor3 = Color3.new(1, 1, 1), Size = UDim2.fromScale(1, 0.42), Parent = hpGui }, { Kit.stroke(3, nil, true) })
@@ -1420,7 +1428,7 @@ Air.set(w0)
 Water.set(w0)
 findSpots()
 drawBoards()
-task.spawn(function() Pets.fill(Data); Stars.show(boards); Stars.fill(Data) end)
+task.spawn(function() Stars.show(boards); Stars.fill(Data); Pets.fill(Data) end)
 bossHere(w0)
 Fx.zoneMusic(w0, 0)
 -- the server has already decided what this return brings. The film with the meteor is ready before the loading screen goes away, or it is not shown at all

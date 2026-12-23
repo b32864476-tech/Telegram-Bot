@@ -22,12 +22,13 @@ function W.petCard(ctx: any, p: any, click: (() -> ())?, props: any?): any
 	local col = T.Rarity[d.rarity]
 	local c = block(if p.mut then (Mut.get(p.mut) :: any).low:Lerp(T.Ink, 0.45) elseif p.tier > 1 then tierColor(p.tier) else Kit.shade(col, 0.55), { Class = "TextButton", Text = "", AutoButtonColor = false, Radius = 10, Stroke = 4 })
 	for k, v in props or {} do c[k] = v end
-	new("Frame", { BackgroundColor3 = col, Size = UDim2.new(1, 0, 0, 30), Position = UDim2.new(0, 0, 1, -30), Parent = c }, { Kit.corner(14) })
-	icon("pet_" .. Mut.key(p.id, p.mut, p.tier), { Size = UDim2.new(1, -16, 1, -34), Position = px(8, 3), ZIndex = 2, Parent = c })
-	text(L.fmt(L.petPower(p)), 19, { Size = UDim2.new(1, 0, 0, 28), Position = UDim2.new(0, 0, 1, -30), ZIndex = 3, Parent = c })
+	Kit.scene(d.world, 13).Parent = c
+	Kit.rarity(d.rarity, 13, { Size = px(91, 21), Position = UDim2.new(0.5, -45, 1, -27), ZIndex = 5, Parent = c })
+	icon("pet_" .. Mut.key(p.id, p.mut, p.tier), { Size = UDim2.new(1, -8, 1, -46), Position = px(4, 6), ZIndex = 2, Parent = c })
+	Kit.power(L.fmt(L.petPower(p)), 16, { Size = px(80, 23), Position = UDim2.new(0.5, -40, 1, -51), ZIndex = 4, Parent = c })
 	local label = Mut.label(p.mut, p.tier)
 	if label then Kit.shine(text(label, Kit.fit(label, 14, 92), { Name = "Mutation", Size = UDim2.new(1, -8, 0, 18), Position = px(6, 3), TextXAlignment = LEFT, ZIndex = 3, Parent = c }), Mut.look(p.mut, p.tier) :: string) end
-	if p.size then text(string.upper(p.size), 13, { Name = "Size", Size = UDim2.new(1, -12, 0, 18), Position = UDim2.new(0, 6, 1, -48), TextXAlignment = RIGHT, ZIndex = 4, Parent = c }) end
+	if p.size then text(string.upper(p.size), 13, { Name = "Size", Size = UDim2.new(1, -12, 0, 18), Position = UDim2.new(0, 6, 1, -70), TextXAlignment = RIGHT, ZIndex = 4, Parent = c }) end
 	if p.eq then
 		new("Frame", { BackgroundColor3 = T.Green, Size = px(26, 26), Position = UDim2.new(1, -30, 0, 4), ZIndex = 4, Parent = c }, { Kit.corner(8), Kit.stroke(3), new("Frame", { BackgroundColor3 = T.Text, Size = px(12, 12), Position = px(7, 7), ZIndex = 5 }, { Kit.corner(4) }) })
 	end
@@ -61,7 +62,7 @@ function W.Inventory(ctx)
 	button("+", T.Yellow, { Size = px(42, 40), Position = px(166, 1), TextSize = 27, Parent = top }, function() ctx.open("Slots") end)
 	text(#s.pets .. "/" .. L.storage(s) .. " stored", 21, { Size = UDim2.new(0, 170, 1, 0), Position = px(228, 0), TextColor3 = T.Dim, TextXAlignment = LEFT, Parent = top })
 	button("Equip Best", T.Green, { Size = px(170, 42), Position = UDim2.new(1, -176, 0, 0), TextSize = 21, Parent = top }, function() ctx.act("Best") end)
-	local grid = Kit.scroll({ Size = UDim2.new(1, -290, 1, -54), Position = px(0, 54), Parent = w.body }, { Kit.grid(103, 118, 10) })
+	local grid = Kit.scroll({ Size = UDim2.new(1, -290, 1, -54), Position = px(0, 54), Parent = w.body }, { Kit.grid(103, 136, 10) })
 	for i, p in list do
 		W.petCard(ctx, p, function() ctx.ui.pet = p.uid; ctx.redraw() end, { LayoutOrder = i, Parent = grid })
 	end
@@ -69,12 +70,13 @@ function W.Inventory(ctx)
 	if sel then
 		local d = L.pet(sel.id)
 		local side = block(T.Panel2, { Size = UDim2.new(0, 274, 1, 0), Position = UDim2.new(1, -274, 0, 0), Radius = 16, Parent = w.body })
-		block(Kit.shade(T.Rarity[d.rarity], 0.5), { Size = UDim2.new(1, -24, 0, 160), Position = px(12, 12), Radius = 14, Parent = side }, { icon("pet_" .. Mut.key(sel.id, sel.mut, sel.tier), { Size = px(150, 150), Position = UDim2.new(0.5, -75, 0, 4), ZIndex = 2 }) })
+		block(Kit.shade(T.Rarity[d.rarity], 0.5), { Size = UDim2.new(1, -24, 0, 160), Position = px(12, 12), Radius = 14, Parent = side }, { Kit.scene(d.world, 13), icon("pet_" .. Mut.key(sel.id, sel.mut, sel.tier), { Size = px(150, 150), Position = UDim2.new(0.5, -75, 0, 4), ZIndex = 2 }) })
 		local label = Mut.label(sel.mut, sel.tier)
 		if label then Kit.shine(text(label, Kit.fit(label, 24, 240), { Name = "Mutation", Position = px(8, 144), Size = UDim2.new(1, -16, 0, 30), ZIndex = 5, Parent = side }), Mut.look(sel.mut, sel.tier) :: string) end
 		Kit.rare(text(d.name, Kit.fit(d.name, 21, 250), { Position = px(8, 178), Size = UDim2.new(1, -16, 0, 26), Parent = side }), d.rarity)
-		Kit.rare(text(d.rarity .. (if sel.size then "  -  " .. string.upper(sel.size) else ""), 18, { Position = px(0, 203), Parent = side }), d.rarity)
-		block(T.Cell, { Size = UDim2.new(1, -24, 0, 34), Position = px(12, 232), Radius = 10, Stroke = 3, Parent = side }, { icon("Sword", { Size = px(28, 28), Position = px(6, 3), ZIndex = 2 }), text(L.fmt(L.petPower(sel)) .. " damage", 19, { Size = sc(1, 1), ZIndex = 2 }) })
+		Kit.rarity(d.rarity, 18, { Size = px(120, 34), Position = px(12, 230), Parent = side })
+		Kit.power(L.fmt(L.petPower(sel)), 21, { Size = px(120, 34), Position = px(142, 230), Parent = side })
+		if sel.size then text(string.upper(sel.size), 20, { Name = "Size", Position = px(20, 18), Size = px(234, 24), TextXAlignment = RIGHT, ZIndex = 5, Parent = side }) end
 		block(Kit.shade(T.Teal, 0.6), { Size = UDim2.new(1, -24, 0, 54), Position = px(12, 272), Radius = 10, Stroke = 3, Parent = side }, { text(L.boostText(sel), 17, { Size = UDim2.new(1, -12, 1, 0), Position = px(6, 0), TextWrapped = true, TextColor3 = Color3.fromRGB(150, 255, 232), ZIndex = 2 }) })
 		button(if sel.eq then "Unequip" else "Equip", if sel.eq then T.Grey else T.Green, { Size = UDim2.new(1, -24, 0, 46), Position = px(12, 336), Parent = side }, function() ctx.act("Equip", sel.uid) end)
 		button(if sel.lock then "Unlock" else "Lock", T.Blue, { Size = UDim2.new(0.5, -17, 0, 40), Position = px(12, 390), TextSize = 19, Parent = side }, function() ctx.act("Lock", sel.uid) end)
@@ -146,7 +148,7 @@ function W.Fusion(ctx)
 	for i, r in rows do
 		local d, ok = L.pet(r.id), r.n >= Config.FuseCount
 		local c = block(T.Panel2, { LayoutOrder = i, Radius = 16, Parent = area })
-		block(if r.tier == 2 then Kit.shade(T.Yellow, 0.7) else T.Cell, { Size = px(100, 100), Position = px(14, 14), Radius = 14, Parent = c }, { icon("pet_" .. Mut.key(r.id, nil, r.tier), { Size = px(92, 92), Position = px(4, 4), ZIndex = 2 }) })
+		block(if r.tier == 2 then Kit.shade(T.Yellow, 0.7) else T.Cell, { Size = px(100, 100), Position = px(14, 14), Radius = 14, Parent = c }, { Kit.scene(d.world, 13), icon("pet_" .. Mut.key(r.id, nil, r.tier), { Size = px(92, 92), Position = px(4, 4), ZIndex = 2 }) })
 		Kit.rare(text(d.name, Kit.fit(d.name, 21, 284), { Position = px(126, 10), Size = px(290, 28), TextXAlignment = LEFT, Parent = c }), d.rarity)
 		text("Makes " .. Config.Tiers[r.tier + 1].name, 17, { Position = px(126, 38), Size = px(280, 22), TextXAlignment = LEFT, TextColor3 = tierColor(r.tier + 1), Parent = c })
 		Kit.bar(r.n / Config.FuseCount, T.Teal, r.n .. "/" .. Config.FuseCount, { Size = px(126, 34), Position = px(128, 76), Parent = c })
@@ -163,7 +165,7 @@ function W.Index(ctx)
 	local names = {}
 	for _, x in ctx.data.worlds do table.insert(names, x.name) end
 	Kit.tabs(names, names[wid], T.Purple, function(n) ctx.ui.world = table.find(names, n); ctx.redraw() end).Parent = w.body
-	local area = Kit.scroll({ Size = UDim2.new(1, 0, 1, -110), Position = px(0, 56), Parent = w.body }, { Kit.grid(164, 168, 10) })
+	local area = Kit.scroll({ Size = UDim2.new(1, 0, 1, -110), Position = px(0, 56), Parent = w.body }, { Kit.grid(164, 180, 10) })
 	local got, all = 0, 0
 	for i, d in ctx.data.pets do
 		local has = s.index[d.id .. 1] or s.index[d.id .. 2] or s.index[d.id .. 3]
@@ -173,14 +175,15 @@ function W.Index(ctx)
 			local col = T.Rarity[d.rarity]
 			local c = block(if has then Kit.shade(col, 0.5) else T.Panel2, { Studs = 30, LayoutOrder = i, Radius = 14, Parent = area })
 			if has then
-				icon("pet_" .. d.id, { Size = px(92, 92), Position = px(36, 1), Parent = c })
+				Kit.scene(d.world, 11, { Size = UDim2.new(1, -8, 0, 88), Position = px(4, 4), Parent = c })
+				icon("pet_" .. d.id, { Size = px(92, 86), Position = px(36, 4), ZIndex = 2, Parent = c })
 				Kit.rare(text((string.gsub(d.name, " ", "\n", 1)), Kit.fit(LONG(d.name), 17, 154), { Position = px(3, 90), Size = UDim2.new(1, -6, 0, 38), Parent = c }), d.rarity)
 				text(d.boost.title .. " +" .. d.boost.value .. "%", 14, { Position = px(2, 126), Size = UDim2.new(1, -4, 0, 18), TextColor3 = Color3.fromRGB(150, 255, 232), Parent = c })
 			else
 				text("?", 68, { Position = px(0, 18), TextColor3 = T.Grey, Parent = c })
 				text("Not found", 15, { Position = px(0, 110), TextColor3 = T.Dim, Parent = c })
 			end
-			new("Frame", { BackgroundColor3 = col, Size = UDim2.new(1, 0, 0, 24), Position = UDim2.new(0, 0, 1, -24), Parent = c }, { Kit.corner(12), text(d.rarity, 15, { Size = sc(1, 1) }) })
+			Kit.rarity(d.rarity, 15, { Size = px(124, 25), Position = UDim2.new(0.5, -62, 1, -31), ZIndex = 3, Parent = c })
 		end
 	end
 	-- a present for every ten different pets, and more coins forever
@@ -340,9 +343,10 @@ function W.Egg(ctx)
 		local col = T.Rarity[d.rarity]
 		local has = s.index[d.id .. 1]
 		block(Kit.shade(col, 0.5), { Studs = 30, Size = px(150, 272), LayoutOrder = i, Radius = 16, Parent = row }, {
-			icon("pet_" .. d.id, { Size = px(116, 112), Position = px(17, 5), ImageColor3 = if has then T.Text else Color3.fromRGB(20, 22, 34) }),
+			Kit.scene(d.world, 11, { Size = px(142, 112), Position = px(4, 4) }),
+			icon("pet_" .. d.id, { Size = px(116, 108), Position = px(17, 6), ZIndex = 2, ImageColor3 = if has then T.Text else Color3.fromRGB(20, 22, 34) }),
 			Kit.rare(text((string.gsub(d.name, " ", "\n", 1)), Kit.fit(LONG(d.name), 18, 140), { Position = px(4, 118), Size = UDim2.new(1, -8, 0, 42) }), d.rarity), text(d.boost.text, 14, { Position = px(6, 160), Size = UDim2.new(1, -12, 0, 50), TextWrapped = true, TextColor3 = Color3.fromRGB(150, 255, 232) }),
-			text(string.format(if c.chance < 0.01 then "%.2f%%" elseif c.chance < 0.1 then "%.1f%%" else "%.0f%%", c.chance * 100), 25, { Position = px(0, 208) }), new("Frame", { BackgroundColor3 = col, Size = UDim2.new(1, 0, 0, 30), Position = UDim2.new(0, 0, 1, -30) }, { Kit.corner(14), text(d.rarity, 18, { Size = sc(1, 1) }) }),
+			text(string.format(if c.chance < 0.01 then "%.2f%%" elseif c.chance < 0.1 then "%.1f%%" else "%.0f%%", c.chance * 100), 25, { Position = px(0, 208) }), Kit.rarity(d.rarity, 17, { Size = px(126, 28), Position = UDim2.new(0.5, -63, 1, -35), ZIndex = 3 }),
 		})
 	end
 	local can = s.coins >= e.price

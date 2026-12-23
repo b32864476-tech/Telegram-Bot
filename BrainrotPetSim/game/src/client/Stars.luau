@@ -22,7 +22,7 @@ function M.clear()
 	for _, s in stars do
 		wipe(s)
 		if s.rig then s.rig:destroy() end
-		if s.sound then s.sound:Destroy() end
+		if s.sound and s.sound.Parent then s.sound.Parent:Destroy() end -- the point in the air it hangs on
 	end
 	stars = {}
 	Fx.party = 1
@@ -61,7 +61,7 @@ local function dress(s: Star, rows: { any })
 	s.tag = tag
 	local name = if top then top.name else "NOBODY YET"
 	local v = if top then L.fmt(top.value) else "0"
-	Sign.star(tag, if s.kind == "Donated" then "TOP SUPPORTER" elseif s.kind == "Coins" then "MOST COINS" else "MOST REBIRTHS", name, if s.kind == "Donated" then ROBUX .. " " .. v else v .. " " .. string.upper(s.kind))
+	Sign.star(tag, "Stand" .. s.kind, if s.kind == "Donated" then "TOP SUPPORTER" elseif s.kind == "Coins" then "TOP COINS" else "TOP REBIRTHS", name, if s.kind == "Donated" then ROBUX .. " " .. v else v .. " " .. string.upper(s.kind))
 end
 local last: any = {}
 function M.show(boards: any)
@@ -86,7 +86,7 @@ function M.fill(data: any)
 					if folder ~= f then if rig then rig:destroy() end return end -- the next world came while it was built
 					if rig then
 						local tag = hang(p + Vector3.new(0, rig.height + 3.4, 0))
-						Sign.pet(tag, d.name, d.rarity, d.boost.text)
+						Sign.star(tag, "StandSecret", "SECRET PET", d.name, d.boost.text)
 						table.insert(stars, { kind = "Secret", at = CFrame.new(p), rig = rig, tag = tag, pose = nil, seed = i })
 					end
 					break
@@ -102,7 +102,6 @@ function M.fill(data: any)
 				m.RollOffMode, m.RollOffMinDistance, m.RollOffMaxDistance = Enum.RollOffMode.InverseTapered, 14, 75
 				m.Parent = a
 				s.sound = m
-				m.Destroying:Once(function() a:Destroy() end)
 			end
 			table.insert(stars, s)
 		end

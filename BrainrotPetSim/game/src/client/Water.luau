@@ -26,6 +26,7 @@ local function piece(name: string, tint: Color3?): Piece?
 		p.CastShadow, p.CanCollide, p.CanQuery = false, false, false
 		q.full[i], q.off[i] = m.items[i].part.Size, CF(m.items[i].offset)
 		if tint then p.Color = tint end
+		if tint and World.river.lava then p.Material = Enum.Material.Neon end -- lava shines by itself, in the shade it would be brown
 		end
 	return q
 end
@@ -120,17 +121,17 @@ local FAR = CF(0, -600, 0) -- not deeper: the engine deletes what falls too far
 function M.step(t: number, eye: Vector3, parts: { BasePart }, frames: { CFrame })
 	if not folder or World.id ~= world then return end
 	for n, f in falls do
-		local on = (f.cf.Position - eye).Magnitude < (if Fx.low then 130 else 380)
+		local on = (f.cf.Position - eye).Magnitude < (if Fx.low then 240 else 520)
 		if on and #f.jets == 0 then
 			local k = if Fx.low then 0.5 else 1
-			neon = World.river.foam
+			neon = if World.river.lava then Color3.fromRGB(236, 134, 34) else World.river.foam
 			f.jets = many(clamp(math.ceil(f.w / 3.2 * k), 3, 24) * 3, "WaterJet", neon)
 			f.puffs = if f.edge then {} else many(math.ceil(clamp(f.w / 5, 4, 16) * k), "WaterPuff", neon)
 			f.rings = if f.edge then {} else many(math.ceil(clamp(f.w / 12, 3, 7) * k), "WaterRing", neon)
 			for i, q in f.jets do
 				if (i - 1) // 3 % 2 == 1 then for _, p in q.p do p.Color = p.Color:Lerp(World.river.color, 0.42) end end -- every second stream is deeper
 			end
-			f.drops = many(math.ceil(clamp(f.w / 5, 6, 14) * k), "WaterDrop", neon)
+			f.drops = many(math.ceil(clamp(f.w / 5, 6, 14) * k), "WaterDrop", neon or World.river.drop)
 			neon = nil
 		end
 		if on then

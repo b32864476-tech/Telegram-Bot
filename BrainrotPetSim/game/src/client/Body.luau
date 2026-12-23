@@ -114,28 +114,35 @@ local function build(q: any): { number }
 			out[12 + 2 * i], out[13 + 2 * i] = x * c - y * s, x * s + y * c
 		end
 	end
+	out[19] = q.dropr or 0
 	return out
 end
-local N = 18
+local N = 19
 M.POSE = {
 	stand = build({ high = 3 }),
 	-- after the blow: on the back, lifts the head, elbows, sits, one knee, up
 	lie = build({ high = 0.55, nod = -1.5, ra = 1.25, la = 1.3, ro = 0.9, lo = 1.1, rl = 1.57, ll = 1.5, rx = 0.2, lx = 0.16, head = 0.1, turn = 0.25 }),
 	head = build({ high = 0.58, nod = -1.42, ra = 1.15, la = 1.2, ro = 0.8, lo = 1, rl = 1.57, ll = 1.52, rx = 0.2, lx = 0.16, roll = 0.03, head = 0.55, turn = 0.1 }),
-	elbows = build({ high = 0.85, nod = -0.95, ra = 0.15, la = 0.25, ro = 0.45, lo = 0.4, rl = 1.57, ll = 1.55, rx = 0.18, lx = 0.12, rp = { 0.8, 0.5 }, lp = { 0.8, 0.5 }, roll = 0.05, head = 0.5, turn = -0.1 }),
-	sit = build({ high = 1.35, nod = -0.3, ra = -0.45, la = -0.3, ro = 0.3, lo = 0.35, rl = 1.57, ll = 1.57, rx = 0.12, lx = 0.1, rp = { 0.2, 0.5 }, lp = { 0.15, 0.5 }, roll = -0.04, head = 0.2 }),
+	elbows = build({ high = 0.85, nod = -0.95, ra = 0.15, la = 0.25, ro = 0.45, lo = 0.4, rl = 1.57, ll = 1.55, rx = 0.18, lx = 0.12, rp = { 0.8, 0.5 }, lp = { 0.8, 0.5 }, roll = 0.05, drop = -0.5, dropr = -0.36, head = 0.5, turn = -0.1 }),
+	sit = build({ high = 1.12, nod = -0.3, ra = -0.42, la = -0.36, ro = 0.3, lo = 0.35, rl = 1.57, ll = 1.57, rx = 0.12, lx = 0.1, rp = { 0.2, 0.5 }, lp = { 0.15, 0.5 }, roll = -0.04, drop = 0.24, dropr = 0.12, head = 0.2 }),
 	sit2 = build({ high = 1.38, nod = 0.15, ra = 0.35, la = -0.3, ro = 0.12, lo = 0.3, rl = 1.5, ll = 1.57, rx = 0.12, lx = 0.08, rp = { 0.1, 0.55 }, lp = { 0.05, 0.5 }, roll = 0.05, head = 0.45 }),
-	kneel = build({ high = 1.95, nod = 0.4, ra = 0.55, la = -0.1, ro = 0.08, lo = 0.2, rl = 0.05, ll = -1.5, rp = { 0.45, 2 }, lp = { -0.05, 0.55 }, roll = 0.04, head = 0.1 }),
-	kneel2 = build({ high = 2, nod = 0.5, ra = 0.6, la = -0.15, ro = 0.06, lo = 0.2, rl = 0, ll = -1.45, rp = { 0.4, 2 }, lp = { -0.1, 0.62 }, roll = -0.03, head = 0.05 }),
-	bent = build({ high = 2.65, nod = 0.38, ra = 0.05, la = -0.05, ro = 0.08, lo = 0.12, rl = 0.12, ll = -0.35, rp = { 0, 1.98 }, lp = { -0.35, 1.88 }, roll = 0.03, head = 0.1 }),
-	-- the trip: gathers strength, still lower, shoots up with one fist ahead, lands on one knee
-	gather = build({ high = 2.35, nod = 0.42, ra = -0.55, la = -0.6, ro = 0.32, lo = 0.32, rl = 0, ll = -0.55, rp = { 0.2, 2 }, lp = { -0.35, 1.72 }, head = -0.3 }),
-	load = build({ high = 1.98, nod = 0.68, ra = -1, la = -1.05, ro = 0.28, lo = 0.28, rl = 0, ll = -0.85, rp = { 0.35, 2 }, lp = { -0.45, 1.34 }, head = -0.05 }),
-	fly = build({ high = 3, nod = 0.04, ra = 3.08, la = -0.12, ro = -0.05, lo = 0.12, rl = 0.02, ll = -0.16, head = -0.5 }),
-	land = build({ high = 1.72, nod = 0.72, ra = -0.95, la = 0.1, ro = 0.5, lo = 0.05, rl = 0, ll = -1.5, rp = { 0.5, 2 }, lp = { -0.1, 0.55 }, drop = 0.55, head = 0.3 }),
-	landLow = build({ high = 1.55, nod = 0.85, ra = -1.15, la = 0.1, ro = 0.55, lo = 0.05, rl = 0, ll = -1.52, rp = { 0.55, 2 }, lp = { -0.1, 0.52 }, drop = 0.5, head = 0.4 }),
-	landLook = build({ high = 1.78, nod = 0.66, ra = -0.8, la = 0.1, ro = 0.42, lo = 0.05, rl = 0, ll = -1.5, rp = { 0.48, 2 }, lp = { -0.1, 0.55 }, drop = 0.5, head = -0.35 }),
-	rise = build({ high = 2.3, nod = 0.42, ra = -0.25, la = 0.1, ro = 0.2, lo = 0.12, rl = 0.02, ll = -0.75, rp = { 0.2, 2 }, lp = { -0.35, 1.5 }, head = -0.25 }),
+	-- both hands on the ground push the body up on one knee, then a hand on the knee pushes it up to stand
+	hands = build({ high = 1.42, nod = 1.08, ra = 0.2, la = 0.12, ro = 0.3, lo = 0.12, rl = 0, ll = -1.5, rp = { 0.5, 2 }, lp = { -0.15, 0.6 }, roll = 0.03, drop = 0.14, dropr = 0.16, head = 0.15 }),
+	hands2 = build({ high = 1.52, nod = 1, ra = 0.14, la = 0.06, ro = 0.3, lo = 0.12, rl = 0, ll = -1.5, rp = { 0.5, 2 }, lp = { -0.15, 0.6 }, roll = -0.02, drop = 0.27, dropr = 0.29, head = -0.2 }),
+	kneel = build({ high = 1.92, nod = 0.42, ra = 1.05, la = 0.1, ro = -0.3, lo = 0.16, rl = 0.05, ll = -1.5, rp = { 0.45, 2 }, lp = { -0.05, 0.55 }, roll = 0.04, head = 0.1 }),
+	kneel2 = build({ high = 2.05, nod = 0.56, ra = 0.95, la = -0.1, ro = -0.32, lo = 0.18, rl = 0, ll = -1.45, rp = { 0.4, 2 }, lp = { -0.1, 0.62 }, roll = -0.03, head = 0.05 }),
+	bent = build({ high = 2.6, nod = 0.46, ra = 0.62, la = -0.05, ro = -0.18, lo = 0.12, rl = 0.12, ll = -0.35, rp = { 0, 1.98 }, lp = { -0.35, 1.88 }, roll = 0.03, head = 0.1 }),
+	-- the trip: gathers strength, still lower, shoots up straight with the arms at the body, lands on one knee
+	gather = build({ high = 2.45, nod = 0.36, ra = -0.4, la = -0.45, ro = 0.14, lo = 0.14, rl = 0, ll = -0.42, rp = { 0.15, 2 }, lp = { -0.3, 1.98 }, head = -0.25 }),
+	load = build({ high = 2.05, nod = 0.62, ra = -0.8, la = -0.85, ro = 0.14, lo = 0.14, rl = 0, ll = -0.8, rp = { 0.3, 2 }, lp = { -0.4, 1.76 }, head = -0.1 }),
+	breath = build({ high = 3, nod = -0.14, ra = -0.3, la = -0.34, ro = 0.16, lo = 0.16, head = -0.12 }),
+	surge = build({ high = 2.62, nod = 0.24, ra = -0.5, la = -0.55, ro = 0.2, lo = 0.2, rl = 0, ll = -0.34, rp = { 0.1, 2 }, lp = { -0.25, 1.98 }, head = -0.32 }),
+	push = build({ high = 1.98, nod = 0.52, ra = 0.5, la = -0.05, ro = 0.04, lo = 0.12, rl = 0, ll = -1.2, rp = { 0.42, 2 }, lp = { -0.25, 1.2 }, head = -0.3 }),
+	fly = build({ high = 3, nod = 0.03, ra = -0.16, la = -0.2, ro = 0.08, lo = 0.08, rl = -0.03, ll = -0.12, lp = { -0.02, 2.05 }, head = -0.42 }),
+	land = build({ high = 1.58, nod = 0.88, ra = -0.75, la = 0.12, ro = 0.3, lo = 0.05, rl = 0, ll = -1.5, rp = { 0.5, 2 }, lp = { -0.15, 0.62 }, roll = 0.1, drop = 0.24, head = 0 }),
+	landLow = build({ high = 1.46, nod = 0.98, ra = -0.85, la = 0.15, ro = 0.32, lo = 0.05, rl = 0, ll = -1.52, rp = { 0.55, 2 }, lp = { -0.15, 0.6 }, roll = 0.1, drop = 0.16, head = 0.12 }),
+	landLook = build({ high = 1.68, nod = 0.78, ra = -0.6, la = 0.12, ro = 0.24, lo = 0.05, rl = 0, ll = -1.5, rp = { 0.48, 2 }, lp = { -0.15, 0.62 }, roll = 0.08, drop = 0.28, head = -0.45 }),
+	rise = build({ high = 2.35, nod = 0.38, ra = -0.2, la = 0.05, ro = 0.12, lo = 0.1, rl = 0.02, ll = -0.6, rp = { 0.2, 2 }, lp = { -0.35, 1.9 }, head = -0.2 }),
 } :: { [string]: { number } }
 -- keys: { second, name }; softly from one pose to the next
 function M.track(keys: { any }, t: number): { number }
@@ -164,15 +171,19 @@ local function swap(q: any): any -- the same pose seen in a mirror
 	return { high = q.high, nod = q.nod, roll = -(q.roll or 0), ra = q.la, la = q.ra, ro = q.lo, lo = q.ro, rl = q.ll, ll = q.rl, rx = q.lx, lx = q.rx, rp = q.lp, lp = q.rp, head = q.head, turn = -(q.turn or 0), face = -(q.face or 0), side = -(q.side or 0) }
 end
 local FOOT = { 0, 2 } -- the leg keeps standing on the ground while the body sinks
-local step_ = { high = 2.84, nod = 0.06, roll = 0.09, ra = 1.75, la = -0.45, ro = 0.35, lo = 0.3, rl = 0, ll = 0.12, rx = 0.14, lx = 0.1, rp = FOOT, lp = FOOT, head = 0.08, turn = 0.3, face = 0.28, side = 0.3 }
-local dip = { high = 2.6, nod = 0.16, ra = 0.75, la = 0.75, ro = 0.45, lo = 0.45, rl = 0, ll = 0, rx = 0.2, lx = 0.2, rp = FOOT, lp = FOOT, head = 0.1 }
-local up = { high = 2.98, nod = -0.05, roll = 0.06, ra = 2.95, la = 2.6, ro = 0.3, lo = 0.45, rl = 0, ll = 0.35, rx = 0.08, lx = 0.06, lp = { 0.05, 2.25 }, rp = FOOT, head = -0.22, turn = 0.15, side = 0.12 }
-local wing = { high = 2.94, nod = 0, ra = 0.1, la = 0.1, ro = 1.45, lo = 1.45, rl = 0, ll = 0.3, rx = 0.05, lx = 0.05, lp = { 0.05, 2.2 }, rp = FOOT, head = -0.05 }
-local roll_ = { high = 2.8, nod = 0.1, roll = -0.05, ra = 1.35, la = 1.1, ro = -0.1, lo = -0.1, rl = 0.05, ll = -0.05, rx = 0.12, lx = 0.12, rp = FOOT, lp = FOOT, head = 0.12, turn = -0.2, face = -0.2, side = -0.15 }
+local step_ = { high = 2.86, nod = 0.06, roll = 0.06, ra = 1.75, la = -0.45, ro = 0.35, lo = 0.3, head = 0.08, turn = 0.3, face = 0.1, side = 0.2 }
+local dip = { high = 2.6, nod = 0.16, ra = 0.75, la = 0.75, ro = 0.45, lo = 0.45, head = 0.1 }
+local up = { high = 2.98, nod = -0.05, roll = 0.05, ra = 2.8, la = 0.9, ro = 0.3, lo = 0.3, head = -0.2, turn = 0.15, side = 0.12 }
+local wing = { high = 2.94, nod = 0, ra = 0.1, la = 0.1, ro = 1.25, lo = 0.75, roll = 0.05, side = 0.15, turn = 0.2, head = -0.05 }
+local roll_ = { high = 2.8, nod = 0.1, roll = -0.05, ra = 1.35, la = 1.1, ro = -0.1, lo = -0.1, head = 0.12, turn = -0.2, face = -0.08, side = -0.12 }
 local function with(q: any, x: any): any local o = table.clone(q) for k, v in x do o[k] = v end return o end
 local function ring(beat: number, list: { any }): any
 	local keys = {}
-	for i, q in list do
+	for i, q0 in list do
+		-- both soles stay where they are: the hips sink and sway over them, the legs only lean against it
+		local q = table.clone(q0)
+		local sway = ((q.side or 0) + 3 * (q.roll or 0)) / 2
+		q.rl, q.ll, q.rp, q.lp, q.rx, q.lx = 0, 0, FOOT, FOOT, 0.06 - sway, 0.06 + sway
 		local p = build(q)
 		p[N + 1], p[N + 2] = q.face or 0, q.side or 0
 		keys[i] = p
@@ -184,12 +195,25 @@ M.DANCE = ring(0.5, {
 	step_, swap(step_), step_, swap(step_), -- from side to side
 	roll_, swap(roll_), roll_, swap(roll_), -- the arms roll in front of the chest
 	dip, up, dip, swap(up), -- down and up to the sky
-	dip, with(wing, { face = T2 * 0.33 }), with(swap(wing), { face = T2 * 0.75 }), with(dip, { face = T2, high = 2.75 }), -- one turn on the spot
+	wing, swap(wing), wing, with(dip, { high = 2.75 }), -- the arms open, the hips sway
 })
 -- the others stand proudly, look around and greet
 local calm = { high = 3, nod = -0.02, ra = -0.2, la = -0.2, ro = 0.28, lo = 0.28, rx = 0.07, lx = 0.07 }
 local hello = with(calm, { ra = 2.75, ro = 0.25, roll = 0.03, head = -0.05, turn = 0.1 })
 M.GREET = ring(0.42, { calm, calm, with(calm, { turn = 0.35 }), with(calm, { turn = 0.35, high = 2.99 }), calm, with(calm, { turn = -0.35 }), with(calm, { turn = -0.35 }), calm, hello, with(hello, { ro = 0.75 }), hello, with(hello, { ro = 0.75 }), hello, with(hello, { ro = 0.75 }), hello, calm })
+-- the joints of an R6 body, to know where the soles are
+local ROOT = CFrame.new(0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0)
+local HIPS = {
+	{ CFrame.new(1, -1, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0), CFrame.new(0.5, 1, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0) },
+	{ CFrame.new(-1, -1, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0), CFrame.new(-0.5, 1, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0) },
+}
+-- both soles exactly on the ground: a leg slides a little into the body or out of it
+local function sole(p: { number })
+	local torso = ROOT * CFrame.new(0, 0, -p[9]) * CFrame.Angles(p[10], p[11], 0) * ROOT:Inverse()
+	local r = torso * HIPS[1][1] * CFrame.new(p[14], p[15], 0) * CFrame.Angles(-p[5], 0, p[6]) * HIPS[1][2]:Inverse() * Vector3.new(0, -1, 0)
+	local l = torso * HIPS[2][1] * CFrame.new(-p[16], p[17], 0) * CFrame.Angles(-p[7], 0, -p[8]) * HIPS[2][2]:Inverse() * Vector3.new(0, -1, 0)
+	p[15] -= r.Y + 3; p[17] -= l.Y + 3
+end
 -- the pose at a moment, how far the body is turned, how far it steps aside
 function M.ring(d: any, t: number): ({ number }, number, number)
 	local keys, n = d.keys, #d.keys
@@ -212,6 +236,7 @@ function M.ring(d: any, t: number): ({ number }, number, number)
 		local m2 = if d1 * d2 <= 0 then 0 else 2 * d1 * d2 / (d1 + d2)
 		out[j] = (2 * k3 - 3 * k2 + 1) * p1 + (k3 - 2 * k2 + k) * m1 + (3 * k2 - 2 * k3) * p2 + (k3 - k2) * m2
 	end
+	sole(out)
 	return out, out[N + 1], out[N + 2]
 end
 local posed: { [Model]: boolean } = {}
@@ -220,8 +245,8 @@ local function apply(char: Model, f: any)
 	local torso, root = char:FindFirstChild("Torso"), char:FindFirstChild("HumanoidRootPart")
 	local p = f.pose
 	if p then
-		joint(torso, "Right Shoulder", A(-p[1], 0, p[2]), k)
 		local z = char:GetScale()
+		joint(torso, "Right Shoulder", CFrame.new(p[19] * sin(p[10]) * z, -p[19] * math.cos(p[10]) * z, 0) * A(-p[1], 0, p[2]), k)
 		joint(torso, "Left Shoulder", CFrame.new(-p[18] * sin(p[10]) * z, -p[18] * math.cos(p[10]) * z, 0) * A(-p[3], 0, -p[4]), k)
 		joint(torso, "Right Hip", CFrame.new(p[14] * z, p[15] * z, 0) * A(-p[5], 0, p[6]), k)
 		joint(torso, "Left Hip", CFrame.new(-p[16] * z, p[17] * z, 0) * A(-p[7], 0, -p[8]), k)

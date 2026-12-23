@@ -168,5 +168,13 @@ Python 3.13 и `pip install bpy numpy scipy scikit-image pillow` (bpy 5.3.1 тр
 - `client/Stars.luau`: beside the tables the top supporter dances (`Body.DANCE`, a closed ring of poses, 8 seconds), the leaders of coins and rebirths greet (`Body.GREET`), on the last stand turns the secret pet of the world. Name and amount: `Sign.star`; the Robux sign is the Roblox letter U+E002.
 - Bodies come from the server (`ReplicatedStorage.Leaders`, `leaders()` in `Main.server.luau`). While nobody leads: a plain body and "NOBODY YET".
 - Music: `Config.DanceMusic`, `Config.DanceVolume`; the music of the world gets quieter nearby. The track was chosen by its description, nobody has listened to it.
-- Not seen in Studio yet: Stars, the dance, the Robux sign.
-- Not started: new plates for rarity and power on the pet cards (`ui/Windows.luau`, `ui/Hud.luau`), a picture of the home world behind every pet (icons are drawn by `Kit.icon` / `Art.luau`), weaker glow of Neon things.
+
+## State of 23.12 (branch studio-fixes, everything below was seen in the real Studio)
+- The place `BrainrotPetSim.rbxl` is the source now: edit in Studio with Play stopped, `save_place`, then `node ../gen/pull.js` (from `game/`) writes its scripts into `src`. `--check` only compares.
+- `AlwaysOnTop` billboards are not drawn at all by the engine here: never use them. A night `ClockTime` paints the drawn sky black: keep it by day.
+- Stands: dancer, leaders, secret pet and four coloured signs in all five worlds; they are filled before the landing (`World.build(..., ready)`). `Body.sole` keeps both soles on the ground.
+- Glow: Neon stays but calmer (`Mesh.soft`). Water, VoidFall and GoldFall are never Neon (`Mesh.sea`), LavaFall is.
+- Waterfalls: the living jets need the camera within 520 studs (240 on weak devices).
+- Pet cards: `Kit.scene` (home world of the pet, drawn by `Sky.scene`), `Kit.rarity`, `Kit.power`, used in Pets, Index, Egg, Fuse, team bar, hatch card, rewards.
+- Meteor: `Lighting.ExposureCompensation` goes down from the blast to the end of the film, `M.reset` puts it back to 0.
+- Getting up after the blast: `GETUP` in `Meteor.luau`, poses `hands`, `hands2`, `kneel`, `kneel2`, `bent` in `Body.POSE`.

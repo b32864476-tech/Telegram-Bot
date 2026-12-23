@@ -110,7 +110,7 @@ local function crack(foot: Vector3, color: Color3, seed: number, big: number?): 
 			q.p.CFrame = q.cf * CF(0, -0.5 * B + (0.32 * B + q.up) * k - 1.5 * B * g, 0) * A(-q.lean * k, 0, 0)
 			q.p.Transparency = if k > 0.01 then g else 1
 		end
-		glow.Brightness = 3 * light * open * (1 - g)
+		glow.Brightness = 1.1 * light * open * (1 - g) -- brighter lamps bleach the floor in the real engine
 	end
 	set(0, 0)
 	return { set = set, box = box, plan = plan }
@@ -169,10 +169,10 @@ local function heal(c: Crack, stones: { any }, foot: Vector3, color: Color3, wai
 		c.box:Destroy()
 	end)
 end
-local CHARGE: { any } = { { 0, "stand" }, { 0.5, "stand" }, { CROUCH + 0.6, "gather" }, { 2.6, "gather" }, { GO - 0.16, "load" }, { GO, "fly" } }
+local CHARGE: { any } = { { 0, "stand" }, { 0.3, "stand" }, { 0.95, "breath" }, { CROUCH + 0.55, "gather" }, { 2.15, "surge" }, { 2.5, "gather" }, { 2.8, "surge" }, { GO - 0.16, "load" }, { GO, "fly" } }
 local FLIGHT: { any } = { { 0, "fly" }, { UP, "fly" } }
 -- the blow presses the body down, it lifts the head, pushes itself up
-local LANDING: { any } = { { 0, "land" }, { 0.1, "landLow" }, { 0.45, "land" }, { 1.05, "land" }, { 1.5, "landLook" }, { 1.75, "landLook" }, { 2.25, "rise" }, { 2.8, "stand" }, { 3.3, "stand" } }
+local LANDING: { any } = { { 0, "land" }, { 0.1, "landLow" }, { 0.45, "land" }, { 1.1, "land" }, { 1.55, "landLook" }, { 1.9, "landLook" }, { 2.45, "push" }, { 2.95, "rise" }, { 3.55, "stand" }, { 3.9, "stand" } }
 local function power(char: Model, root: BasePart, at: CFrame, foot: Vector3, dye: Color3, mine: boolean): any
 	local first = root.CFrame
 	Body.stay[char] = at * CF(0, 0, 13) -- the pets step back and wait on the ground
@@ -338,9 +338,9 @@ function T.watch(char: Model, stage: string, w: number)
 		local pose: any = { k = 1, pose = Body.POSE.land }
 		Body.others[char] = pose
 		local c, stones = impact(root, foot, st.a, st.b, false)
-		Fx.run(3.2, function(k)
-			local t = k * 3.2
-			pose.pose, pose.k = Body.track(LANDING, t), 1 - smooth((t - 2.6) / 0.55)
+		Fx.run(3.8, function(k)
+			local t = k * 3.8
+			pose.pose, pose.k = Body.track(LANDING, t), 1 - smooth((t - 3.2) / 0.55)
 		end)
 		if Body.others[char] == pose then Body.others[char] = nil end
 		heal(c, stones, foot, st.b, 0.6)
@@ -489,25 +489,25 @@ function T.play(from: number, w: number, go: () -> CFrame?): boolean
 	local aim = (at.LookVector * cos(pitch) - V(0, sin(pitch), 0)).Unit
 	local focus = at.Position + V(0, 1.5, 0)
 	local final = CFrame.lookAt(focus - aim * zoom, focus)
-	local LAND = 3.3
+	local LAND = 3.9
 	Body.stay[char] = at * CF(0, 0, zoom + 14) -- they wait behind the camera and run past it to the player in the end
 	task.delay(1.35, function() if T.show then T.show() end end)
 	Fx.run(LAND, function(k)
 		local t = k * LAND
 		local f = Body.fly
-		if f then f.pose, f.k = Body.track(LANDING, t), 1 - smooth((t - 2.65) / 0.55) end
+		if f then f.pose, f.k = Body.track(LANDING, t), 1 - smooth((t - 3.25) / 0.55) end
 		root.CFrame = at
 		c2.set(1, 0.75 + 0.25 * cos(t * 9) * (1 - k))
 		-- low in front of the player, around the side and up behind
-		local a = 2.5 * (1 - smooth(t / 3))
-		local r = 11 + (zoom * cos(pitch) - 11) * smooth(t / 2.9)
-		local h = 1.6 + (zoom * sin(pitch) + 1.5 - 1.6) * smooth((t - 0.5) / 2.5)
+		local a = 2.5 * (1 - smooth(t / 3.6))
+		local r = 11 + (zoom * cos(pitch) - 11) * smooth(t / 3.5)
+		local h = 1.6 + (zoom * sin(pitch) + 1.5 - 1.6) * smooth((t - 0.5) / 3.1)
 		local e = at.Position + A(0, a, 0) * (-at.LookVector * r) + V(0, h - (1 - smooth(t / 1.5)) * 1.2, 0)
 		local shot = CFrame.lookAt(e, (at.Position - V(0, 0.8, 0)):Lerp(focus, smooth((t - 0.9) / 1.6)))
-		cam.CFrame = shot:Lerp(final, smooth((t - 2.3) / 1))
-		cam.FieldOfView = 62 + 8 * smooth((t - 0.8) / 2.2)
+		cam.CFrame = shot:Lerp(final, smooth((t - 2.9) / 1))
+		cam.FieldOfView = 62 + 8 * smooth((t - 0.8) / 2.8)
 		cover.BackgroundTransparency = smooth(t / 0.28)
-		frame(1 - smooth((t - 2.3) / 0.9))
+		frame(1 - smooth((t - 2.9) / 0.9))
 	end)
 	stop(0.5); still(0.5); hush(0.5)
 	T.quiet = nil

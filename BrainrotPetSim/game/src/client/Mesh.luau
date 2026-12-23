@@ -271,6 +271,19 @@ local function build(shape: any, collide: Enum.CollisionFidelity, paint: (Color3
 	if light then em:Destroy() end
 	return part
 end
+-- What glows in the models of the map keeps glowing, but with a calmer colour: Neon burns as bright as its colour is.
+-- Pets, eggs and the strokes of the scenes keep their full glow
+local function calm(folder: string, name: string): boolean
+	return folder == "Ground" or folder == "Props" and string.sub(name, 1, 4) ~= "Gust" and string.sub(name, 1, 5) ~= "Comet" and string.sub(name, 1, 4) ~= "Gear"
+end
+local function sea(c: Color3): Color3 -- a clear blue or violet instead of a pure one, which looks like a hole in the picture
+	local h, s, v = c:ToHSV()
+	return Color3.fromHSV(if h > 0.64 and h < 0.7 then 0.69 else h, s * 0.66, math.max(v, 0.95))
+end
+local function soft(c: Color3): Color3
+	local h, s, v = c:ToHSV()
+	return Color3.fromHSV(h, s * 0.8, v * 0.64)
+end
 local function dress(p: BasePart, neon: boolean)
 	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Massless = true, false, false, false, true
 	p.CastShadow = not neon
@@ -342,8 +355,10 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 		else
 			part.Color = Color3.new(1, 1, 1)
 		end
-		part.Material = if g.neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
-		if g.neon then part.Color = g.layers[1].colors[1] end
+		local still = g.neon and calm(folder, base or name)
+		local wet = still and (string.find(name, "^Water") or name == "VoidFall" or name == "GoldFall") -- water never burns, it is the same in all worlds
+		part.Material = if g.neon and not wet then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		if g.neon then part.Color = if wet then sea(g.layers[1].colors[1]) elseif still and name == "LavaFall" then Color3.fromRGB(228, 104, 18) elseif still then soft(g.layers[1].colors[1]) else g.layers[1].colors[1] end
 		if g.name == "Glass" then part.Transparency = 0.65 end
 		if g.name == "Water" then part.Transparency, part.Reflectance = 0.4, 0.05 end
 		part.Name = if g.neon then "Neon" else g.name
