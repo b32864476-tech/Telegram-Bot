@@ -283,10 +283,12 @@ function M.set(w: number, fast: boolean?)
 	if wanted == w then return end
 	wanted = w
 	task.spawn(function()
+		-- at the start a coarse sky first, it is there four times sooner
+		for _, size in if fast then { 320, M.Size } else { M.Size } do
 		local out = {}
 		for f = 1, 6 do
-			clock, budget = os.clock(), if fast then 0.014 else 0.006
-			local n, b = M.paint(w, f)
+			clock, budget = os.clock(), if fast and size < M.Size then 0.014 else 0.006
+			local n, b = M.paint(w, f, size)
 			if wanted ~= w then return end -- already on the way somewhere else
 			local ok, res = pcall(function()
 				local img = AssetService:CreateEditableImage({ Size = Vector2.new(n, n) })
@@ -306,6 +308,7 @@ function M.set(w: number, fast: boolean?)
 		end)
 		sky.Parent = Lighting
 		shown = w
+		end
 	end)
 end
 -- a small picture of a world for the cards of its pets: a real view of it, with its trees and its ground (made by gen/views.js)

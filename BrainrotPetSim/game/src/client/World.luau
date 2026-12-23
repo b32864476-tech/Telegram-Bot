@@ -109,9 +109,10 @@ local CROWN = { Oak = 0.6, Pine = 0.42, CubeTree = 0.72, SnowPine = 0.42, GoldTr
 local function starts(s: string, p: string): boolean return string.sub(s, 1, #p) == p end
 
 local step = 0
+W.tick = 0
 local function breathe(n: number)
 	step += n
-	if step > 60 then step = 0; task.wait() end
+	if step > 60 or os.clock() - W.tick > 0.012 then step = 0; task.wait(); W.tick = os.clock() end
 end
 
 -- things that really shine: { colour, brightness, distance, height of the light, z }
@@ -149,6 +150,7 @@ function W.breakable(i: number, alive: boolean, quick: boolean?)
 		b.hp = 1
 		local m = Mesh.get("Props", b.model or b.kind)
 		if not m or b.parts then return end
+		b.high = math.clamp(m.center.Y + m.size.Y / 2 + 2.4, 12.6, 19) -- where its name hangs: above a halo too, see Plates
 		if b.home then -- it comes back where it lives, not where it was beaten
 			b.cf, b.roam, b.hunt, b.mob = b.home, nil, nil, nil
 			if b.wall then b.wall.CFrame = b.cf * b.wallAt; Block.move(b, b.wall.Position.X, b.wall.Position.Z) end
@@ -208,7 +210,8 @@ function W.clear()
 	W.breaks, W.toys, W.sway, W.move, W.gates, W.boards, W.fences, W.falls = {}, {}, {}, {}, {}, {}, {}, {}
 end
 -- yields while it builds; done near the spawn first. progress goes 0..1
-function W.build(id: number, dead: any, ready: (() -> ())?)
+-- soon: call ready after so many props already
+function W.build(id: number, dead: any, ready: (() -> ())?, soon: number?)
 	W.clear()
 	local my = token
 	local data = require(RS:WaitForChild("Data"):WaitForChild("World" .. id) :: ModuleScript) :: any
@@ -245,7 +248,41 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 	for _, s in RS.Assets.Ground:GetChildren() do
 		if starts(s.Name, "W" .. id .. "_") then table.insert(ground, s.Name) end
 	end
-	table.sort(ground)
+	local sp = Vector3.new(data.spawn[1], 0, data.spawn[3])
+	-- a plate is called W1_m2_3: its place in steps of about 310 studs, m = minus. The nearest first
+	local function far(name: string): number
+		local x, z = string.match(name, "_(m?%d+)_(m?%d+)")
+		if not x then return 0 end
+		local function num(q: string): number return tonumber((string.gsub(q, "m", "-"))) or 0 end
+		return (Vector3.new((num(x) + 0.5) * 310, 0, (num(z :: string) + 0.5) * 310) - sp).Magnitude
+	end
+	table.sort(ground, function(a, b) return far(a) < far(b) end)
+	local order = {}
+	for i, p in data.props do table.insert(order, i) end
+	table.sort(order, function(a, b)
+		local p, q = data.props[a], data.props[b]
+		return (Vector3.new(p[2], 0, p[4]) - sp).Magnitude < (Vector3.new(q[2], 0, q[4]) - sp).Magnitude
+	end)
+	-- every model waits a few frames for the engine, so several are made at the same time, in the order they are needed
+	local queue: { any } = {}
+	for _, name in ground do table.insert(queue, { "Ground", name }) end
+	local asked: { [string]: boolean } = {}
+	for _, i in order do
+		local kind = data.kinds[data.props[i][1]]
+		if asked[kind] or kind == "Treadmill" or kind == "Waterfall" then continue end
+		asked[kind] = true
+		table.insert(queue, { "Props", kind, if EXACT[kind] or string.sub(kind, 1, 4) == "Cave" then Enum.CollisionFidelity.PreciseConvexDecomposition else nil })
+	end
+	local at = 0
+	for _ = 1, 5 do
+		task.spawn(function()
+			while at < #queue and live() do
+				at += 1
+				local q = queue[at]
+				pcall(Mesh.get, q[1], q[2], q[3])
+			end
+		end)
+	end
 	for n, name in ground do
 		local m = Mesh.get("Ground", name)
 		if not live() then return end
@@ -344,13 +381,6 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 		if b[1] == "PiggyBank" then W.breaks[i].model = Foes.of(id, b[6], i); W.breaks[i].foe = Foes.Kinds[W.breaks[i].model] end
 	end
 	-- props, from the spawn outwards
-	local order = {}
-	for i, p in data.props do table.insert(order, i) end
-	local sp = Vector3.new(data.spawn[1], 0, data.spawn[3])
-	table.sort(order, function(a, b)
-		local p, q = data.props[a], data.props[b]
-		return (Vector3.new(p[2], 0, p[4]) - sp).Magnitude < (Vector3.new(q[2], 0, q[4]) - sp).Magnitude
-	end)
 	local count: { [string]: number } = {}
 	local index: { [number]: number } = {}
 	for i, p in data.props do -- the same numbering as on the server
@@ -403,6 +433,11 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 					local s2 = Vector3.new(tr * sc.X, size.Y * 0.9, tr * sc.Z)
 					solid(s2, cf * CFrame.new(0, size.Y * 0.45, 0))
 					Block.add(cf * CFrame.new(0, size.Y * 0.45, 0), s2, cf.Position.Y)
+					if not starts(kind, "Lamp") then -- the leaves, two boxes one over the other
+						Block.wall(cf * CFrame.new(mid.X, size.Y * 0.56, mid.Z), Vector3.new(size.X * 0.84, size.Y * 0.36, size.Z * 0.84), false)
+						Block.wall(cf * CFrame.new(mid.X, size.Y * 0.85, mid.Z), Vector3.new(size.X * 0.6, size.Y * 0.28, size.Z * 0.6), false)
+					end
+					Block.wall(cf * CFrame.new(0, size.Y * 0.45, 0), s2, false)
 					local cr = CROWN[kind]
 					if cr then
 						local d = math.min(size.X, size.Z) * cr
@@ -414,9 +449,11 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 					local s2, at = Vector3.new(size.X * k, size.Y * 0.9, size.Z * k), cf * CFrame.new(mid.X, size.Y * 0.45, mid.Z)
 					solid(s2, at)
 					Block.add(at, s2, cf.Position.Y)
+					Block.wall(at, Vector3.new(size.X * 0.85, size.Y * 0.9, size.Z * 0.85), false)
 				elseif kind == "Windmill" then
 					solid(Vector3.new(size.X * 0.42, size.Y, size.Z * 0.42), cf * CFrame.new(mid))
 					Block.add(cf * CFrame.new(mid), Vector3.new(size.X * 0.42, size.Y, size.Z * 0.42), cf.Position.Y)
+					Block.wall(cf * CFrame.new(mid), Vector3.new(size.X * 0.42, size.Y, size.Z * 0.42), true)
 				elseif starts(kind, "ObbyPad") then
 					solid(Vector3.new(10, 2.6, 10) * sc, cf).CanQuery = true
 				else -- the same boxes and cylinders the model is made of (gen/solids.py)
@@ -428,6 +465,8 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 						if q[1] == "c" then (part :: any).Shape = Enum.PartType.Cylinder end
 						part.CanQuery = walk
 						Block.add(part.CFrame, part.Size, cf.Position.Y)
+						local s2 = part.Size
+						Block.wall(part.CFrame, s2, s2.X * s2.Y * s2.Z > 1200 and math.min(s2.X, s2.Y, s2.Z) > 5)
 					end
 					breathe(#list)
 				end
@@ -466,6 +505,7 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 				wall.Color = color
 				local name, cost = sign(kind, cf, sc)
 				name.Text = string.upper(zone.name)
+				cost.Text = "CLOSED"
 				-- no price here: E next to the border opens the window of the zone
 				W.gates[z] = { cf = cf, wall = wall, cost = cost, name = name, zone = z }
 			elseif kind == "Board" then
@@ -489,7 +529,7 @@ function W.build(id: number, dead: any, ready: (() -> ())?)
 			end
 		end
 		breathe(3)
-		if n == 260 and ready then
+		if n == (soon or 260) and ready then
 			ready()
 			ready = nil
 		end

@@ -197,7 +197,7 @@ function L.damage(s: State, w: number, z: number, now: number): number
 	return (L.teamPower(s) + Config.ClickDamage) * L.boost(s, "dmg", w, z, now)
 end
 function L.reward(s: State, kind: string, w: number, z: number, now: number, event: boolean): number
-	local base = L.zone(w, z).reward * Config.Breakables[kind].reward
+	local base = L.zone(w, z).reward * Config.Breakables[kind].reward * Config.Ease.coins
 	local m = L.boost(s, "coins", w, z, now) * (if event then Config.EventMult else 1)
 	if kind == "Chest" or kind == "ChestSecret" then m *= L.boost(s, "chest", w, z, now) end
 	return base * m
@@ -212,7 +212,7 @@ function L.arena(s: State, now: number): number
 	end
 	local q = L.zone(bw, bz)
 	local perSecond = L.damage(s, bw, bz, now) * L.boost(s, "speed", bw, bz, now) / Config.HitTime
-	return math.floor(math.clamp(perSecond * A.time / q.hp, A.least, A.most) * q.reward * L.boost(s, "coins", bw, bz, now))
+	return math.floor(math.clamp(perSecond * A.time / q.hp, A.least, A.most) * q.reward * Config.Ease.coins * L.boost(s, "coins", bw, bz, now))
 end
 
 -- luck moves weight from Common to the rest; the table always sums to 1
@@ -372,7 +372,10 @@ function L.remove(s: State, uid: string): (boolean, string?)
 	return false, "Pet not found"
 end
 function L.zonePrice(w: number, z: number): number
-	return if z == 1 then Data.worlds[w].price else L.zone(w, z).price
+	local p = if z == 1 then Config.Ease.world[w] else L.zone(w, z).price * Config.Ease.zone
+	if p <= 0 then return 0 end
+	local k = 10 ^ (math.floor(math.log10(p)) - 1) -- two digits are enough
+	return math.floor(p / k + 0.5) * k
 end
 function L.unlock(s: State, w: number, z: number): (boolean, string?)
 	local zone = L.zone(w, z)

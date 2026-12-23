@@ -3,6 +3,7 @@
 -- but for a moment the picture glides from the last cinematic frame to it.
 local RunS, Players = game:GetService("RunService"), game:GetService("Players")
 local World = require(script.Parent.World)
+local Block = require(script.Parent.Block)
 local M = {}
 M.TIME = 0.9
 type Glide = { from: CFrame, fov: number, to: number, at: number, real: CFrame, seen: boolean }
@@ -23,25 +24,28 @@ local function dry(cf: CFrame, focus: Vector3, dt: number): CFrame
 	if World.sea and focus.Y > World.sea + SEA and dir.Y < 0 then free = math.min(free, (focus.Y - World.sea - SEA) / -dir.Y) end
 	ray.FilterDescendantsInstances = { World.folder }
 	local from = 0
-	for _ = 1, 24 do -- trees, roofs and names are passed by, only the ground counts
+	for _ = 1, 24 do -- names and thin models are passed by: only the ground, stairs, bridges and caves count, the rest is known to Block
 		if from >= free + 3 then break end
 		local r = workspace:Raycast(focus + dir * from, dir * (free + 3 - from), ray)
 		if not r then break end
 		from += r.Distance + 0.05
-		if r.Instance.Name == "Floor" or r.Instance.Name == "Sand" then
+		local hit = r.Instance
+		if hit.Name == "Sand" or hit.CanCollide and hit.Name ~= "Treadmill" then
 			free = math.min(free, from - AIR / math.max(math.abs(dir:Dot(r.Normal)), 0.3))
 			break
 		end
 	end
-	free = math.max(free, 0.6)
-	-- at once closer, softly back
-	room = if free < room then free else room + (free - room) * (1 - math.exp(-dt * 9))
+	local ground = math.max(free, 0.6)
+	free = math.max(math.min(ground, Block.sight(focus, dir, ground)), 0.6)
+	-- never under the ground, quickly out of a tree or a house, softly back
+	room = math.min(room, ground, far)
+	room = if free < room then free + (room - free) * math.exp(-dt * 30) else room + (free - room) * (1 - math.exp(-dt * 9))
 	if free >= far and room > far - 0.05 then room = 1e4 end -- nothing in the way: zooming out is not held back
 	return if room < far then cf - way + dir * room else cf
 end
 
--- fov: the field of view of the game
-function M.back(fov: number?)
+-- fov: the field of view of the game; home: the frame the camera of Roblox had before the film, if the film has ended in it
+function M.back(fov: number?, home: CFrame?)
 	local cam = workspace.CurrentCamera
 	local to = fov or 70
 	if cam.CameraType == Enum.CameraType.Custom and not glide then cam.FieldOfView = to return end
@@ -56,7 +60,7 @@ function M.back(fov: number?)
 	local real = from
 	local char = Players.LocalPlayer.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if root then
+	if home then real = home elseif root then
 		local focus = root.Position + Vector3.new(0, 1.5, 0)
 		real = CFrame.lookAt(focus - dir * 12.5, focus)
 	end

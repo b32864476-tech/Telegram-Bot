@@ -86,7 +86,7 @@ function M.step(dt: number, t: number, eye: Vector3, hidden: boolean)
 		q.hp += (b.hp - q.hp) * (1 - math.exp(-dt * 14))
 		local x = q.k - 1
 		local pop = math.max(1 + 2.7 * x ^ 3 + 1.7 * x ^ 2, 0.01) -- springs open
-		local top = b.cf.Position + Vector3.new(0, 12.6 * b.s + 0.25 * math.sin(t * 1.9 + q.seed), 0)
+		local top = b.cf.Position + Vector3.new(0, (b.high or 12.6) * b.s + 0.25 * math.sin(t * 1.9 + q.seed), 0)
 		q.a.WorldPosition = top
 		pop *= math.clamp((top - eye).Magnitude / 34, 0.55, 1) -- right in front of the camera it does not fill the screen
 		q.g.Size = UDim2.fromScale(10.6 * q.size * pop, 10.6 * H / W * q.size * pop)

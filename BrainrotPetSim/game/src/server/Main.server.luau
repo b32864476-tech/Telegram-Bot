@@ -149,12 +149,15 @@ local function leaders()
 end
 task.spawn(leaders)
 
+local looks: { [Player]: any } = setmetatable({}, { __mode = "k" }) :: any -- how he looks, true while Roblox is asked
 local function character(p: Player)
 	local d = all[p]
 	if not d then return end
 	-- classic six-part bodies for everybody
 	local desc: HumanoidDescription? = nil
-	pcall(function() desc = Players:GetHumanoidDescriptionFromUserIdAsync(math.max(p.UserId, 1)) end)
+	local t = os.clock()
+	while looks[p] == true and os.clock() - t < 5 do task.wait() end -- asked for when he joined
+	if typeof(looks[p]) == "Instance" then desc = looks[p] looks[p] = nil else pcall(function() desc = Players:GetHumanoidDescriptionFromUserIdAsync(math.max(p.UserId, 1)) end) end
 	local ok, model = pcall(function()
 		return Players:CreateHumanoidModelFromDescriptionAsync(desc or Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
 	end)
@@ -199,9 +202,19 @@ local function character(p: Player)
 end
 
 local function passes(p: Player, d: P)
-	for _, g in Config.Passes do
+	local answers, open = {}, 0 -- all at once: nobody waits for nine answers one after another
+	for i, g in Config.Passes do
+		if g.id == 0 then continue end
+		open += 1
+		task.spawn(function()
+			answers[i] = table.pack(pcall(function() return Market:UserOwnsGamePassAsync(p.UserId, g.id) end))
+			open -= 1
+		end)
+	end
+	while open > 0 do task.wait() end
+	for i, g in Config.Passes do
 		if g.id ~= 0 then
-			local ok, own = pcall(function() return Market:UserOwnsGamePassAsync(p.UserId, g.id) end)
+			local ok, own = answers[i][1], answers[i][2]
 			-- Roblox says that the maker of the game owns every pass. Fast Hatch would show the maker the eggs twice as fast as everybody sees them
 			if g.key == "Fast" and game.CreatorType == Enum.CreatorType.User and p.UserId == game.CreatorId then own = false end
 			if ok and own then Core.own(d.s, g, now()) elseif ok then d.s.passes[g.key] = nil end
@@ -212,6 +225,11 @@ local function passes(p: Player, d: P)
 end
 local function join(p: Player)
 	if all[p] then return end
+	looks[p] = true
+	task.spawn(function()
+		local ok, desc = pcall(function() return Players:GetHumanoidDescriptionFromUserIdAsync(math.max(p.UserId, 1)) end)
+		looks[p] = if ok then desc else nil
+	end)
 	local s, can = Store.load(p.UserId, now())
 	if not p.Parent then
 		if s and can then Store.save(p.UserId, s, true) end
@@ -226,7 +244,7 @@ local function join(p: Player)
 	local b = Instance.new("IntValue"); b.Name = "Rebirths"; b.Parent = ls
 	ls.Parent = p
 	passes(p, d)
-	-- decided now, while the player still sees the loading screen: the client learns it with its first call and prepares the right welcome
+	-- decided now, before the client asks for the first time: it learns it with its first call and prepares the right welcome
 	local gift, secret, long = L.comeback(s, now(), rng:NextNumber())
 	if game:GetService("RunService"):IsStudio() and Config.StudioReturn ~= "" then
 		gift, secret, long = L.scale(s) * 60, nil, true
@@ -243,10 +261,10 @@ local function join(p: Player)
 		d.toy.comet = pet
 	end
 	s.last = now()
+	d.toy.offline, d.toy.long = gift, long
 	all[p] = d
 	character(p)
 	sync(p, d)
-	d.toy.offline, d.toy.long = gift, long
 end
 local function leave(p: Player)
 	local d = all[p]

@@ -38,6 +38,15 @@ local function around(at: Vector3, yaw: number, far: number, high: number): Pose
 end
 local function yawOf(v: Vector3): number return math.atan2(v.X, v.Z) end
 
+-- the first shot needs only the land: it can begin while the world is still growing
+local function overview(): Shot
+	local O = Places.Offset[World.id]
+	return { icon = "Globe", title = "4 ZONES", text = "Every new zone has stronger enemies, better eggs and more coins!", color = Theme.Purple, pose = function(t: number)
+		local y = 0.35 + 0.075 * t
+		return O + V(math.sin(y) * 560, 330 - 9 * math.min(t, 16), math.cos(y) * 560), O + V(0, 10, 0)
+	end }
+end
+local ALL = 8 -- how many shots there are
 local function shots(s: any): { Shot }
 	local d, w = World.data, World.id
 	local O = Places.Offset[w]
@@ -55,10 +64,6 @@ local function shots(s: any): { Shot }
 		table.insert(list, q)
 	end
 	local C = Theme
-	table.insert(list, { icon = "Globe", title = "4 ZONES", text = "Every new zone has stronger enemies, better eggs and more coins!", color = C.Purple, pose = function(t: number)
-		local y = 0.35 + 0.075 * t
-		return O + V(math.sin(y) * 560, 330 - 9 * t, math.cos(y) * 560), O + V(0, 10, 0)
-	end })
 	local g = World.gates[2]
 	if g then
 		local p = g.cf.Position
@@ -106,8 +111,9 @@ local function leave(box: any)
 	task.delay(0.5, function() box:Destroy() end)
 end
 
--- yields until the camera is behind the player again. The interface has to be away already
-function M.play(s: any)
+-- yields until the camera is behind the player again. The interface has to be away already.
+-- home_: where the film ends, if the camera is not the one of the player now (the first film, right after joining)
+function M.play(s: any, home_: CFrame?)
 	if M.on or not World.data then return end
 	M.on = true
 	local cam = workspace.CurrentCamera
@@ -118,10 +124,22 @@ function M.play(s: any)
 	local actor = 99991
 	local here = false
 	for _, q in World.breaks do if q.boss and q.alive then here = true end end
-	if not here and Foes.Spots[World.id][1] then M.boss = World.boss(actor, 1, 1, 0, 1, true) end
-	local fine, list = pcall(shots, s)
-	if not fine then warn(list); list = {} end
+	local list: { Shot } = { overview() }
+	local full, over = false, false -- all shots are known; it is on the way back to the player
+	task.spawn(function()
+		local t0, w = os.clock(), World.id
+		while World.progress < 1 and os.clock() - t0 < 30 do task.wait() end
+		if not over and World.id == w then
+			if not here and Foes.Spots[w][1] then M.boss = World.boss(actor, 1, 1, 0, 1, true) end
+			local fine, more = pcall(shots, s)
+			if fine then for _, q in more do table.insert(list, q) end else warn(more) end
+		end
+		full = true
+	end)
+	-- the film ends exactly where the camera of the player was: Roblox goes on from there and nothing moves twice
+	local home: CFrame? = if home_ then home_ elseif cam.CameraType == Enum.CameraType.Custom then cam.CFrame else nil
 	local behind: Pose = function()
+		if home then return home.Position, home.Position + home.LookVector * 14 end
 		local look = root.CFrame.LookVector
 		local focus = root.Position + V(0, 1.5, 0)
 		local dir = (V(look.X, 0, look.Z).Unit) * math.cos(math.rad(15)) - V(0, math.sin(math.rad(15)), 0)
@@ -145,9 +163,9 @@ function M.play(s: any)
 		while true do
 			local dt = math.min(RunS.RenderStepped:Wait(), 0.05)
 			t += dt
-			local last = i > #list
+			local last = over
 			local now: Pose = if last then behind else list[i].pose
-			local fly = if last then 2.6 elseif i == 1 then 2.6 else FLY
+			local fly = if last then 3.4 elseif i == 1 then 2.6 else FLY
 			local k = smooth(t / fly)
 			local a, la = prev(prevAt + t)
 			local b, lb = now(t)
@@ -155,15 +173,18 @@ function M.play(s: any)
 			local e, l = a:Lerp(b, k) + V(0, hump, 0), la:Lerp(lb, k)
 			if dt > 0 then speed, turn = (e - eye) / dt, (l - look) / dt end
 			eye, look = e, l
-			cam.CFrame = CFrame.lookAt(e, l)
+			if last or i == 1 then -- close to the player the point it looks at would swing around: here only the direction turns
+				cam.CFrame = CFrame.lookAt(a, la).Rotation:Lerp(CFrame.lookAt(b, lb).Rotation, k) + e
+				look = e + cam.CFrame.LookVector * (la - a).Magnitude
+			else cam.CFrame = CFrame.lookAt(e, l) end
 			cam.FieldOfView = if last then fov + (70 - fov) * k elseif i == 1 then fov + (62 - fov) * k else 62
 			if not last and not box and t > fly * 0.62 then
-				box = card(list[i], i, #list)
+				box = card(list[i], i, if full then #list else ALL)
 				Fx.sound("pop", 0.9 + i * 0.04, 1)
 			end
 			if last then
 				if t >= fly then break end
-			elseif skip or t >= (if i == 1 then STAY + 0.9 else STAY) then
+			elseif skip or full and t >= (if i == 1 then STAY + 0.9 else STAY) then
 				leave(box); box = nil
 				if skip then -- from here back to the player, with the speed it has now
 					local e1, l1, v, q, T = eye, look, speed, turn, 0
@@ -173,6 +194,7 @@ function M.play(s: any)
 					prev, prevAt, i = now, t, i + 1
 				end
 				if i > #list then
+					over = true
 					fov = cam.FieldOfView
 					Fx.tween(button, 0.4, { Position = UDim2.new(1, 200, 0, 24) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 				end
@@ -185,6 +207,8 @@ function M.play(s: any)
 	leave(box)
 	button:Destroy()
 	root.Anchored = anchored
+	over = true
+	while M.boss == nil and not full and World.progress >= 1 do task.wait() end
 	if M.boss then
 		local wall = M.boss.wall
 		World.breakable(actor, false)
@@ -192,7 +216,7 @@ function M.play(s: any)
 		World.breaks[actor] = nil
 		M.boss = nil
 	end
-	Cam.back()
+	Cam.back(nil, home)
 	M.on = false
 end
 M.boss = nil :: any

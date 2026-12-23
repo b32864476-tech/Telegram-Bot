@@ -344,7 +344,7 @@ local making = 0
 local function patient(...: any): (boolean, any)
 	local ok, res = false, nil :: any
 	for try = 1, 14 do
-		while making >= 3 do task.wait() end
+		while making >= 5 do task.wait() end
 		making += 1
 		ok, res = pcall(build, ...)
 		making -= 1
@@ -438,7 +438,8 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 		end
 		local still = g.neon and calm(folder, base or name)
 		local wet = still and (string.find(name, "^Water") or name == "VoidFall" or name == "GoldFall") -- water never burns, it is the same in all worlds
-		part.Material = if g.neon and not wet then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		-- the ground is cloth to the light: on smooth plastic the sun left a big white glare
+		part.Material = if g.neon and not wet then Enum.Material.Neon elseif folder == "Ground" and not g.neon and g.name ~= "Water" then Enum.Material.Fabric else Enum.Material.SmoothPlastic
 		if g.neon then part.Color = if wet then sea(g.layers[1].colors[1]) elseif still and name == "LavaFall" then (if part.Size.Y > part.Size.Z then Color3.fromRGB(255, 170, 48) else Color3.fromRGB(255, 140, 30)) elseif still then soft(g.layers[1].colors[1]) else g.layers[1].colors[1] end
 		if g.name == "Glass" then part.Transparency = 0.65 end
 		if g.name == "Water" then part.Transparency, part.Reflectance = 0, 0.05 end

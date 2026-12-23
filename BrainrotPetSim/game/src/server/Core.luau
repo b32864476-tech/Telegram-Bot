@@ -177,7 +177,7 @@ function A.Hatch(env, s, eggId, count)
 	local id, n = text(eggId), int(count, 1, 3)
 	local e = id and L.egg(id)
 	if not id or not e or n == 2 or not n then return false, "No such egg" end
-	if n == 3 and not s.passes.Triple then return false, "You need the Triple Hatch pass" end
+	if n == 3 and not s.passes.Triple then return false, "You need the 3X Hatch pass" end
 	if s.world ~= e.world or not env.near("Egg", e.world, e.zone) then return false, "Come closer to the egg" end
 	local ok, msg = L.canHatch(s, id, n)
 	if not ok then return false, msg end

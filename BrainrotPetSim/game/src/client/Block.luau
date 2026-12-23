@@ -6,11 +6,59 @@ local CELL = 14
 local grid: { [number]: { Item } } = {}
 M.count = 0
 local function key(x: number, z: number): number return (x // CELL) * 65536 + z // CELL end
+local moving: { [any]: { q: Item, cells: { number } } } = {} -- things with an owner that may walk away
+-- everything the camera must not look into: boxes in space, on a coarser map
+type Wall = { cf: CFrame, half: Vector3, big: boolean }
+local WIDE, SKIN = 28, 0.7 -- cell, studs between the camera and a wall
+local walls: { [number]: { Wall } } = {}
 function M.clear()
-	grid, moving = {}, {}
+	grid, moving, walls = {}, {}, {}
 	M.count = 0
 end
-local moving: { [any]: { q: Item, cells: { number } } } = {} -- things with an owner that may walk away
+-- big: hides the player when the camera stands behind it, so the camera stays in front of it (mountains, houses)
+function M.wall(cf: CFrame, size: Vector3, big: boolean)
+	local h = size / 2 + Vector3.one * SKIN
+	local ex = math.abs(cf.XVector.X) * h.X + math.abs(cf.YVector.X) * h.Y + math.abs(cf.ZVector.X) * h.Z
+	local ez = math.abs(cf.XVector.Z) * h.X + math.abs(cf.YVector.Z) * h.Y + math.abs(cf.ZVector.Z) * h.Z
+	local q = { cf = cf, half = h, big = big }
+	local p = cf.Position
+	for i = (p.X - ex) // WIDE, (p.X + ex) // WIDE do
+		for j = (p.Z - ez) // WIDE, (p.Z + ez) // WIDE do
+			local k = i * 65536 + j
+			local c = walls[k]
+			if not c then c = {}; walls[k] = c end
+			table.insert(c, q)
+		end
+	end
+end
+local function cross(o: number, d: number, h: number, a: number, b: number): (number, number)
+	if math.abs(d) < 1e-6 then return if math.abs(o) > h then math.huge else a, b end
+	local s, t = (-h - o) / d, (h - o) / d
+	return math.max(a, math.min(s, t)), math.min(b, math.max(s, t))
+end
+-- how far the camera can stand from `from` in the direction `dir`, at most `far`, without being inside something
+function M.sight(from: Vector3, dir: Vector3, far: number): number
+	local near: { [Wall]: boolean } = {}
+	local spans: { { number } } = {}
+	for i = 0, math.ceil(far / 9) do
+		local p = from + dir * math.min(i * 9, far)
+		for _, q in walls[(p.X // WIDE) * 65536 + p.Z // WIDE] or {} do
+			if near[q] then continue end
+			near[q] = true
+			local o, d = q.cf:PointToObjectSpace(from), q.cf:VectorToObjectSpace(dir)
+			local a, b = cross(o.X, d.X, q.half.X, -math.huge, math.huge)
+			a, b = cross(o.Y, d.Y, q.half.Y, a, b)
+			a, b = cross(o.Z, d.Z, q.half.Z, a, b)
+			if a < b and a > 0.2 and a < far then table.insert(spans, { a, if q.big then math.huge else b }) end
+		end
+	end
+	table.sort(spans, function(x, y) return x[1] > y[1] end)
+	for _, s in spans do -- from the far end: out of one thing the camera may come into the next one
+		if far > s[1] and far < s[2] then far = s[1] end
+	end
+	for _, s in spans do if far > s[1] and far < s[2] then far = s[1] end end
+	return far
+end
 local function put(q: Item)
 	M.count += 1
 	local cells = {}

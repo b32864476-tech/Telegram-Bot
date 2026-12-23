@@ -109,12 +109,6 @@ do
 	q.show(b, "Go to the spinning egg and open it!", "egg", 1, 1)
 	out.Quest = dump(b)
 end
-do
-	local x = E.load("src/client/ui/Loading").build()
-	E.load("src/client/ui/Kit").fill(x.bar, 0.64); x.bar.Label.Text = "64%"
-	x.view.Parent = x.root; x.view.Size = roblox.UDim2.fromScale(1 / 1.2, 1 / 1.2); x.view.Position = roblox.UDim2.fromScale(0.1 / 1.2, 0.1 / 1.2)
-	out.Loading = dump(x.root)
-end
 -- the wheel pictures as raw dots for tests/shot.js
 local Disc = E.load("src/shared/Disc")
 for name in Disc.Size do fs.writeFile(process.args[1] .. "." .. name, Disc.draw(name, E.load("src/shared/Theme").Wheel)) end

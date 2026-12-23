@@ -151,7 +151,7 @@ end
 ok("spin", (act("Spin", false)) and not (act("Spin", false)) and not (act("Spin", true)))
 for w = 1, 5 do
 	for z = 1, 4 do
-		if w > 1 and z == 1 then s.coins = E.data.worlds[w].price * 0.999; ok("world needs all coins", not (act("Unlock", w, z))) end
+		if w > 1 and z == 1 then s.coins = L.zonePrice(w, 1) * 0.999; ok("world needs all coins", not (act("Unlock", w, z))) end
 		if w + z > 2 then s.coins = 1e40; ok("unlock " .. w .. z, (act("Unlock", w, z))) end
 		ok("travel " .. w .. z, (act("Travel", w, z)) and s.world == w)
 		for _, e in E.data.eggs do if e.world == w and e.zone == z then

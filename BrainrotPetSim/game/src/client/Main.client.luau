@@ -81,14 +81,6 @@ Kit.drawScene = function(v: any, w: number)
 		if c then v.ImageContent = c end
 	end)
 end
-local loading = require(C.ui.Loading).build()
-local load, loadBar = loading.root, loading.bar
-load.Parent = topFull
-loading.view.Parent = topFull
-do
-	local boot = me.PlayerGui:FindFirstChild("Boot")
-	if boot then boot:Destroy() end
-end
 task.spawn(Fx.preload)
 task.spawn(function()
 	require(script.Parent.Mesh).get("Props", "Cube1")
@@ -253,7 +245,7 @@ local function goal(): (string, number, string)
 	end
 	local nxt = Data.worlds[w + 1]
 	if nxt and not s.unlocked[(w + 1) .. "1"] then
-		return string.upper(name), math.min(s.coins / nxt.price, 1), L.fmt(s.coins) .. " / " .. L.fmt(nxt.price) .. "   " .. nxt.name
+		return string.upper(name), math.min(s.coins / L.zonePrice(w + 1, 1), 1), L.fmt(s.coins) .. " / " .. L.fmt(L.zonePrice(w + 1, 1)) .. "   " .. nxt.name
 	end
 	local c = L.rebirthCost(s.rebirths)
 	return string.upper(name), math.min(s.coins / c, 1), L.fmt(s.coins) .. " / " .. L.fmt(c) .. "   Rebirth"
@@ -509,7 +501,7 @@ local function ambience()
 end
 local bossHere: (any) -> ()
 local late = false -- a boss has landed while this world was still being built: the chat tells it as soon as the player is there
-local function enter(w: number): boolean -- builds a world and waits until its centre is ready
+local function enter(w: number, soon: number?): boolean -- builds a world and waits until its centre is ready
 	World.id, late = 0, false
 	Pets.clearStands()
 	Stars.clear()
@@ -519,8 +511,9 @@ local function enter(w: number): boolean -- builds a world and waits until its c
 		World.build(w, if ok then dead else nil, function()
 			ready = true
 			task.spawn(Stars.fill, Data) -- the stands of the spawn are taken before the player lands
-		end)
+		end, soon)
 		if World.id == w then
+			refreshHud() -- which gates are open
 			ambience()
 			Air.set(w)
 			Water.set(w)
@@ -1532,13 +1525,6 @@ local function tutorial(t: number, root: BasePart)
 		Fx.sound("reveal", 1.3)
 		Tutorial.step += 1
 		task.spawn(function() Act:InvokeServer("Tutorial", step) end)
-		if def.tour then
-			task.spawn(function()
-				task.wait(1.2) -- the coins fly in first
-				while win or prizeCard or locked or Hatch.busy or Treadmill.running() do task.wait(0.3) end
-				tour()
-			end)
-		end
 		if not Tutorial.Steps[Tutorial.step] then
 			task.spawn(function()
 				while win or prizeCard do task.wait(0.2) end
@@ -1609,7 +1595,10 @@ RunS.RenderStepped:Connect(function(dt: number)
 	if slow > 0.25 then
 		slow = 0
 		walkUp(root.Position)
-		if s.settings.auto and not locked and (not b or not b.alive) then setTarget(nearest(Config.HitRange)) end
+		if s.settings.auto and not locked and (not b or not b.alive) then
+			local def = Tutorial.Steps[Tutorial.step] -- the lesson about enemies: an enemy first
+			setTarget(def and def.goal == "foe" and nearest(Config.HitRange * 2, true) or nearest(Config.HitRange))
+		end
 		if b and b.alive and (b.cf.Position - root.Position).Magnitude > Config.HitRange * 1.3 then setTarget(nil) end
 	end
 end)
@@ -1629,48 +1618,31 @@ local info: any
 repeat
 	local ok, _, extra = Act:InvokeServer("Hello")
 	info = extra
-	if not ok then task.wait(0.5) end
+	if not ok then task.wait(0.12) end
 until ok and s
 boards, eventEnd = info.boards or {}, info.event or 0
 local w0 = s.world
 Fx.mood(w0, 0.1)
-local tipAt, tipN = os.clock(), math.random(6)
-task.spawn(function()
-	while load.Parent do
-		Kit.fill(loadBar, World.progress)
-		loadBar.Label.Text = math.floor(World.progress * 100) .. "%"
-		Fx.tween(loading.paw, 0.2, { Position = UDim2.fromScale(math.clamp(World.progress, 0.03, 0.97), 0.5 - 0.16 * math.abs(math.sin(os.clock() * 7))), Rotation = 12 * math.sin(os.clock() * 7) }, Enum.EasingStyle.Sine)
-		for _, q in require(C.ui.Loading).Steps do if World.progress >= q[1] and World.progress < 1 then loading.title.Text = q[2] end end
-		if os.clock() - tipAt > 4 then
-			tipAt = os.clock()
-			local tips = require(C.ui.Loading).Tips
-			tipN = tipN % #tips + 1
-			loading.tip.Text = tips[tipN]
-		end
-		task.wait(0.05)
-	end
-end)
-cinema(true, true) -- nothing of the game is seen before PLAY
+cinema(true, true) -- the interface slides in when the camera is behind the player
 locked = true
-World.build(w0, (select(3, Act:InvokeServer("World"))) :: any, nil)
-ambience()
-Air.set(w0)
-Water.set(w0)
-findSpots()
-drawBoards()
-task.spawn(function() Stars.show(boards); Stars.fill(Data); Pets.fill(Data) end)
-bossHere(w0)
-Fx.zoneMusic(w0, 0)
--- the server has already decided what this return brings. The film with the meteor is ready before the loading screen goes away, or it is not shown at all
+-- no loading screen and no menu: the world grows around the player, the nearest things first, while the camera comes down from the sky
+local grown = false
+task.spawn(function()
+	enter(w0, 70)
+	grown = true
+	Fx.zoneMusic(w0, 0)
+	Stars.show(boards)
+	while World.id == w0 and World.progress < 1 do task.wait(0.1) end
+	if World.id == w0 then findSpots(); drawBoards() end
+end)
+-- the server has already decided what this return brings. The film with the meteor is prepared meanwhile, or it is not shown at all
 local comet = info.meteor :: Meteor.Gift?
-local film_ = comet ~= nil and Meteor.prepare(comet, w0)
-Fx.sound("reveal", 1.1, 0.7)
-loading.title.Text = "READY!"
-task.wait(0.4) -- then the whole picture slides up like a curtain
-Fx.tween(load, 0.7, { Position = UDim2.fromScale(0.5, -0.8) }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
-Fx.tween(loading.view, 0.7, { Position = UDim2.fromScale(0, -1.3) }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
-task.delay(0.75, function() load:Destroy(); loading.view:Destroy() end)
-local fresh = (s.tutorial or 0) == 0 and s.total == 0
+local film_ = nil :: boolean?
+if comet then task.spawn(function()
+	while World.id == 0 do task.wait() end
+	film_ = Meteor.prepare(comet, w0)
+end) end
+local fresh = (s.tutorial or 0) == 0 and (s.eggs or 0) == 0 and not info.long -- not the coins: a pass bought on the page of the game gives some at once
 local back = false -- the interface is on the screen again
 local function arrive()
 	if back then return end
@@ -1695,7 +1667,20 @@ Meteor.landed = function()
 end
 Fuse.show, Fuse.bag, Fuse.landed = function() cinema(false) end, Meteor.bag, Meteor.landed
 local shownSecret = false
-Tutorial.welcome(function()
+-- a new player sees the guide first, a lucky one the meteor; everybody else comes straight down to his player
+Tutorial.enter(function() return Sky.done(w0) end, function()
+	return grown and (not comet or film_ == false or film_ == true and World.progress >= 0.8)
+end, function(home: CFrame): boolean
+	if comet then
+		if film_ then shownSecret = Meteor.play(workspace.CurrentCamera.CFrame, Vector3.zero) end
+		return shownSecret
+	end
+	if not fresh then return false end
+	local ok, err = pcall(Tour.play, s, home)
+	if not ok then warn(err) end
+	return ok
+end)
+do
 	local away_ = info.offline or 0
 	if comet then
 		if not shownSecret then -- no film on this device, or it was cut off: the pet is shown on the card
@@ -1714,17 +1699,12 @@ Tutorial.welcome(function()
 			arrive()
 			note("Welcome back, " .. me.DisplayName .. "!", true)
 			task.delay(0.6, Gain.release)
-			return
-		end
-		reward("WELCOME BACK!", "CoinBag", "You got " .. L.fmt(away_) .. " coins!", Theme.Orange, "Your pets worked while you were away", arrive)
+		else reward("WELCOME BACK!", "CoinBag", "You got " .. L.fmt(away_) .. " coins!", Theme.Orange, "Your pets worked while you were away", arrive) end
 	else
 		arrive()
 		note(if fresh then "Welcome, " .. me.DisplayName .. "!" else "Welcome back, " .. me.DisplayName .. "!", true)
 	end
-end, if film_ then function(from: CFrame, speed: Vector3): boolean
-	shownSecret = Meteor.play(from, speed)
-	return shownSecret
-end else nil)
+end
 while prizeCard do task.wait(0.1) end
 arrive()
 locked = false
