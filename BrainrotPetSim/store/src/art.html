@@ -1,0 +1,28 @@
+<!doctype html><meta charset=utf8><style>
+@font-face{font-family:M;src:url(../../gen/fonts/Montserrat-ExtraBold.woff2)}
+*{box-sizing:border-box;margin:0}body{width:100vw;overflow:hidden;position:relative;font-family:M;background:#0b0d3e}
+.shot{position:absolute;left:0;top:0;background-size:cover}
+.logo{position:absolute}.logo img{position:absolute;top:0}
+.studs{position:absolute;inset:0;background-size:64px 64px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Crect x='7' y='17' width='40' height='40' fill='%23000' opacity='.13'/%3E%3Crect x='12' y='12' width='40' height='40' fill='%23fff' opacity='.10'/%3E%3Cpath d='M12 12h40v40h-4V16H12z' fill='%23fff' opacity='.22'/%3E%3C/svg%3E")}
+</style><body><script>
+const q=new URLSearchParams(location.search),B=document.body,add=(h)=>B.insertAdjacentHTML('beforeend',h)
+const W={B:.769,R:.74,A:.786,I:.339,N:.806,O:.846,T:.635}
+function logo(cx,top,em){let x=0,h='',tot=0;for(const c of 'BRAINROT')tot+=W[c]+.05;for(const r of 'BF'){x=0;[...'BRAINROT'].forEach((c,i)=>{h+=`<img src="../../out/icons/Logo${r}${i+1}.png" style="left:${x*em}px;width:${(W[c]+.05+.3)*em}px;height:${1.3*em}px">`;x+=W[c]+.05})}
+add(`<div class=logo style="left:${cx-(tot/2+.15)*em}px;top:${top}px;filter:drop-shadow(0 ${em*.03}px ${em*.06}px #0006)">${h}</div>`)}
+let N=0
+function text(s,top,size,stroke,left=0,right=0,c=['#fff6b8','#ffd23a','#ff9a12']){N++;const w=innerWidth-left-right,L=s.split('|'),row=(x,i,a)=>`<text x=${left+w/2} y=${top+size*.86+i*size} text-anchor=middle font-size=${size} ${a}>${x}</text>`
+add(`<svg style="position:absolute;inset:0;font-family:M;filter:drop-shadow(0 6px 6px #0005)" width=${innerWidth} height=${innerWidth==512?512:1080}><defs>${L.map((_,i)=>`<linearGradient id=g${N}_${i} gradientUnits=userSpaceOnUse x1=0 x2=0 y1=${top+i*size+size*.14} y2=${top+i*size+size*.88}><stop offset=0 stop-color="${c[0]}"/><stop offset=.45 stop-color="${c[1]}"/><stop offset=1 stop-color="${c[2]}"/></linearGradient>`).join('')}</defs>${L.map((x,i)=>row(x,i,`fill="#10082e" stroke="#10082e" stroke-width=${stroke} stroke-linejoin=round`)).join('')}${L.map((x,i)=>row(x,i,`fill="url(#g${N}_${i})"`)).join('')}</svg>`)}
+const shot=(f,w,x,y)=>add(`<img class=shot src="shots/${f}.jpg" style="width:${w}px;left:${x}px;top:${y}px;filter:saturate(1.12) contrast(1.05)">`)
+const k=q.get('k'),TALL=innerWidth==512?512:1080;B.style.height=TALL+'px'
+if(k=='main'){shot('main',1920,0,-62);logo(960,6,212);text('PET SIMULATOR',246,92,22)}
+if(k=='duel'){shot('duel',1920,0,-62);text('PET DUELS',40,190,34);text('VS',500,200,38,0,110,['#ffd0c0','#ff4a3a','#c40a2a'])}
+if(k=='worlds'){const n=['STUD ISLAND','METEOR STATION','FROST FACTORY','INFERNO','PARADISO'];for(let i=0;i<5;i++){const a=i*384,s=60,l=i?a+s:0,r=i<4?a+384+s:1920,l2=i?a-s:0,r2=i<4?a+384-s:1920
+add(`<div style="position:absolute;inset:0;clip-path:polygon(${l}px 0,${r}px 0,${r2}px 1080px,${l2}px 1080px)"><img src="../../gen/view/worlds/${i+1}.jpg" style="position:absolute;height:1130px;top:0;left:${a+192-(i?885:934)}px;filter:saturate(1.15)"></div>`)}
+add('<svg style="position:absolute;inset:0" width=1920 height=1080>'+[1,2,3,4].map(i=>`<path d="M${i*384+60} -10L${i*384-60} 1090" stroke="#10082e" stroke-width=22 /><path d="M${i*384+60} -10L${i*384-60} 1090" stroke="#fff" stroke-width=8 />`).join('')+'</svg>')
+n.forEach((x,i)=>text(x.replace(' ','|'),x.includes(' ')?890:930,50,16,i*384-40,1920-i*384-344,['#fff','#fff','#cfe6ff']));text('5 WORLDS&#160; 110 PETS',50,140,30)}
+if(k=='icon'){const s=innerWidth/512;shot('icon',876*s,-182*s,-9*s);logo(256*s,-5*s,76*s);text('PET SIMULATOR',79*s,49*s,13*s)}
+if(k=='pass'){const c=q.get('c').split('-').map(x=>'#'+x),badge=q.get('b'),rays=[...Array(12)].map((_,i)=>`<path d="M256 256L${256+500*Math.cos(i*.5236-.13)} ${256+500*Math.sin(i*.5236-.13)}L${256+500*Math.cos(i*.5236+.13)} ${256+500*Math.sin(i*.5236+.13)}z" fill="#fff" opacity=".16"/>`).join('')
+add(`<div style="position:absolute;inset:0;background:radial-gradient(circle,${c[0]},${c[1]} 72%)"></div><div class=studs></div><svg style="position:absolute;inset:0" viewBox="0 0 512 512">${rays}<circle cx=256 cy=256 r=236 fill=none stroke="#0b0d3e" stroke-width=26 /><circle cx=256 cy=256 r=233 fill=none stroke="#fff" stroke-width=9 /></svg>
+<img src="../../out/icons/${q.get('i')}.png" style="position:absolute;left:${badge?96:91}px;top:${badge?66:86}px;width:${badge?320:330}px;filter:drop-shadow(0 10px 8px #0006)">`)
+if(badge)text(badge,346,118,24)}
+</script>

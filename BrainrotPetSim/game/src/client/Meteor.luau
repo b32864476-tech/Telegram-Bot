@@ -474,14 +474,14 @@ local function film(root: BasePart, eye0: CFrame, drift: Vector3, mine: number)
 		cam.CFrame = CFrame.lookAt(eye, eye + d1:Lerp(d2, low)) * jog(0.24 + 0.8 * smooth((k - 0.85) / 0.15))
 		cam.FieldOfView = 72 - 28 * smooth((k - 0.5) / 0.5)
 		fog(0.25 + 0.39 * smooth(k))
-		burn(1.3 - 0.4 * rest + 0.6 * k ^ 3, 1.3 - 0.2 * rest); tear(1.2 - 0.6 * rest + 0.6 * k ^ 4, 1.4 - 0.4 * k); wind(0.9, 1.6 - 0.6 * rest); rumble(0.8 + 0.6 * k ^ 3, 1.1 - 0.1 * k)
-		if t > T3 - 1.25 and not cried then cried = true; Fx.sound("firepass", 1.35, 1.3) end
+		burn(1.3 - 0.4 * rest + 0.3 * k ^ 3, 1.3 - 0.2 * rest); tear(1.2 - 0.6 * rest + 0.3 * k ^ 4, 1.4 - 0.4 * k); wind(0.9, 1.6 - 0.6 * rest); rumble(0.8 + 0.3 * k ^ 3, 1.1 - 0.1 * k)
+		if t > T3 - 1.25 and not cried then cried = true; Fx.sound("firepass", 1.35, 1) end
 	end)
 
 	-- ---------- 6: the blow
-	Fx.sound("quake", 1, 1.5); Fx.sound("boom", 0.6, 1.8); Fx.sound("thunder", 0.8, 1.3); Fx.sound("stones", 0.8, 1.4); Fx.sound("crack", 0.45, 1.2)
+	Fx.sound("quake", 1, 0.65); Fx.sound("boom", 0.6, 0.8); Fx.sound("thunder", 0.8, 0.65); Fx.sound("stones", 0.8, 0.8); Fx.sound("crack", 0.45, 0.7) -- together just under the limit: louder only crackles
 	cold()
-	burn(0.25, 0.8); tear(0, 1); wind(0.15, 0.8); rumble(1.2, 0.8)
+	burn(0.25, 0.8); tear(0, 1); wind(0.15, 0.8); rumble(0.45, 0.8)
 	local crater = Travel.broken(hit, look.glow, 5, 2.3)
 	keep(crater.box)
 	borders(true) -- behind the flash of the blow

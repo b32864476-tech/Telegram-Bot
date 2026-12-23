@@ -279,7 +279,7 @@ function M.keys(pets: { any }, side: number, use: (number) -> boolean): any
 			Fx.tween(root, 0.6, { Position = UDim2.new(0.5, 0, 1, -22) }, Enum.EasingStyle.Back)
 			local n = {}
 			for _, q in list do if q.special then table.insert(n, tostring(#n + 1)) end end
-			if #n > 0 then M.big(if Kit.touch then "TAP YOUR PETS FOR SPECIAL ATTACKS" else "PRESS " .. table.concat(n, "  ") .. "  FOR SPECIAL ATTACKS", T.Text, 2.6, nil, 0.7, 34) end
+			if #n > 0 then M.big(if Kit.touch then "TAP YOUR PETS FOR SPECIAL ATTACKS" else "PRESS " .. table.concat(n, " ") .. " FOR SPECIAL ATTACKS", T.Text, 2.6, nil, 0.7, 34) end
 		end,
 		step = function(t: number) now = t; for _, q in list do q.draw() end end,
 		used = function(i: number, _t: number) local q = find(i); if q then q.asked = false end end,
