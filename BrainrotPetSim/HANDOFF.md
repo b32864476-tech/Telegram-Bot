@@ -235,3 +235,10 @@ Python 3.13 и `pip install bpy numpy scipy scikit-image pillow` (bpy 5.3.1 тр
 ### Обложки с королями и 2D-значки (23.12)
 Новые кадры `store/src/shots` (короли на чёрном и зелёном фоне вырезаются в `art.html`, функция `king`). Плоские 2D-значки геймпассов отменены владельцем, в `store/passes` снова первые. В самой игре значки не менялись. На сайт ничего не загружено.
 - **Sharp covers (23.12):** main and duel shots are stitched from 6 zoomed captures each (2620x1584, `store/src/stitch.html`); kings on the worlds cover come from FOV 42 shots `kings1..3`. The world backgrounds there are still `gen/view/worlds` (1018 px high, shown at 1130).
+
+## Release (23.12, in progress)
+- Texts, emojis and prices: `store/STORE.md`. The place was never published (PlaceId 0), nothing exists on the website yet.
+- The first publish has to be done in the Studio window (File > Publish to Roblox); passes then through `open_cloud_invoke` (`POST /game-passes/v1/universes/<id>/game-passes`, scope game-pass:write), ids into `Config.Passes`.
+- **Blocks the public release, Roblox rules:** (1) a duel takes a pet from the loser and has random parts = wagering of items of value, not allowed; also a transfer of paid items (`IsPaidItemTradingAllowed`). Owner decides what the winner gets instead. (2) Eggs cost coins and the Starter Pack sells coins = paid random items: exact odds before buying (now rounded to 0-2 digits, chances of mutations and sizes are not shown), `PolicyService` `ArePaidRandomItemsRestricted` is not used anywhere yet.
+- Products (coins, gems, boosts) still have id 0: their buttons do nothing.
+- Audience: under 16 only after ID or face check, 2FA, a fee or Plus/Premium, and 100 plays of engaged 16+ players. Until then only age-checked 16+.
