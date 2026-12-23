@@ -56,7 +56,7 @@ function L.clock(sec: number): string
 end
 
 function L.new(now: number): State
-	return { coins = 100, gems = 10, speed = 0, rebirths = 0, world = 1, zone = 1, total = 0, donated = 0, pets = {}, index = {}, up = {}, boosts = {}, gifts = {}, codes = {}, settings = { music = true, musicVol = 0.7, sfx = true, fast = false, others = true, auto = false, skip = false, speed = true, duel = true }, passes = {}, daily = 0, spin = 0, spins = 0, unlocked = { ["11"] = true }, joined = now, last = now, playtime = 0, receipts = {}, given = {}, promise = {}, eggs = 0, tutorial = 0, streak = 0, stats = {}, quests = { day = 0, n = {}, got = {} }, goals = {}, book = 0 }
+	return { coins = 100, gems = 10, speed = 0, rebirths = 0, world = 1, zone = 1, total = 0, donated = 0, pets = {}, index = {}, up = {}, boosts = {}, gifts = {}, codes = {}, settings = { music = true, musicVol = 0.7, sfx = true, fast = false, others = true, auto = false, skip = false, speed = true }, passes = {}, daily = 0, spin = 0, spins = 0, unlocked = { ["11"] = true }, joined = now, last = now, playtime = 0, receipts = {}, given = {}, promise = {}, eggs = 0, tutorial = 0, streak = 0, stats = {}, quests = { day = 0, n = {}, got = {} }, goals = {}, book = 0 }
 end
 -- fills fields that old saves do not have yet
 function L.repair(s: any, now: number): State

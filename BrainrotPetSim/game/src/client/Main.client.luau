@@ -148,35 +148,6 @@ Kit.drawPet = function(v: any, name: string)
 		if v.ImageColor3 ~= Color3.new(1, 1, 1) then for _, p in body do p.Color = Color3.fromRGB(16, 18, 28); (p :: any).Material = Enum.Material.SmoothPlastic end end
 	end)
 end
--- the same pet turning around, with a black outline: the prize of a duel. It stops when the picture is gone
-Kit.turnPet = function(v: any, name: string, id: string?) -- id = with an outline
-	task.spawn(function()
-		local m = Mesh.get("Pets", name)
-		local rim = id and Mesh.rim("Pets", id, (m and m.span or 3) * 0.045)
-		if not m or not v.Parent then return end
-		local cam = Instance.new("Camera")
-		cam.FieldOfView, cam.Parent, v.CurrentCamera = 14, v, cam
-		Mesh.place(m, CFrame.Angles(0, Mesh.Yaw.Pets, 0), Vector3.one, v)
-		local mid = m.view or m.center
-		local wide = math.max(m.span or 1, m.depth or 1)
-		local away = wide * 1.12 / math.tan(math.rad(7)) + wide
-		local p = rim and rim.part:Clone()
-		local k = 1 + 3 * (wide + 1) / away
-		if p then p.Size *= k; p.Parent = v end
-		local start = os.clock()
-		local link: RBXScriptConnection
-		link = RunS.RenderStepped:Connect(function()
-			if not v:IsDescendantOf(game) then link:Disconnect() return end
-			local eye = mid + CFrame.Angles(0, (os.clock() - start) * -1.9, 0) * CFrame.Angles(Mesh.Tilt, 0, 0) * Vector3.new(0, 0, -away)
-			cam.CFrame = CFrame.lookAt(eye, mid)
-			v.LightDirection = cam.CFrame:VectorToWorldSpace(Vector3.new(0.45, -0.7, -1)) -- the light always comes over the shoulder of the viewer
-			if p and rim then
-				local cf = CFrame.Angles(0, Mesh.Yaw.Pets, 0) * CFrame.new(rim.offset)
-				p.CFrame = cf.Rotation + eye + (cf.Position - eye) * k
-			end
-		end)
-	end)
-end
 Kit.press = function(b: GuiButton)
 	local s = Instance.new("UIScale")
 	s.Parent = b
@@ -742,17 +713,12 @@ local function tap(at: Vector2)
 	setTarget(best)
 end
 local press = {} :: { go: (() -> ())? }
-local Duel, DuelUI = require(C.Duel), require(C.ui.Duel)
-DuelUI.gui = topFull
-local askNear = 0 -- invitations to a duel on the screen: there F belongs to them
-Prox.PromptShown:Connect(function(q) if q.Name == "AskDuel" then askNear += 1; DuelUI.prompt(q) end end)
-Prox.PromptHidden:Connect(function(q) if q.Name == "AskDuel" then askNear = math.max(askNear - 1, 0); DuelUI.unprompt(q) end end)
 UIS.InputBegan:Connect(function(i, used)
 	if used then return end
 	if i.UserInputType == Enum.UserInputType.MouseButton1 then
 		local p = UIS:GetMouseLocation()
 		tap(p)
-	elseif (i.KeyCode == Enum.KeyCode.F or i.KeyCode == Enum.KeyCode.ButtonX) and askNear == 0 then
+	elseif i.KeyCode == Enum.KeyCode.F or i.KeyCode == Enum.KeyCode.ButtonX then
 		setTarget(nearest(Config.HitRange))
 	elseif i.KeyCode == Enum.KeyCode.E then -- only while the button is on the screen
 		if press.go then press.go() end
@@ -921,77 +887,6 @@ function On.BossAct(i: number, kind: string, who: Player?, seed: number)
 	if b and b.boss and not b.prize then Acts.play(b, kind, who, seed) end
 end
 function On.Stunned(p: Player, full: boolean) if p ~= me then Acts.stun(p, full) end end
--- ---------- duels ----------
--- next to another player: hold F to invite him. Not on somebody who is much too weak, who is fighting or who has an invitation already (mine or of another player)
-local function fair(who: Instance): boolean
-	local mine, his = me:GetAttribute("DuelPower") :: number? or 0, who:GetAttribute("DuelPower") :: number? or 0
-	if mine <= 0 or his <= 0 or his < mine * Config.Duel.fair or who:GetAttribute("DuelAsked") or me:GetAttribute("DuelAsked") or who:GetAttribute("Duel") then return false end
-	return not who:IsA("Player") or who:GetAttribute("World") == World.id
-end
-local function askButton(char: Model, who: Player?)
-	local r = char:FindFirstChild("HumanoidRootPart")
-	if not r then return end
-	local q = r:FindFirstChild("AskDuel") :: ProximityPrompt?
-	if not q then
-		local n = Instance.new("ProximityPrompt")
-		n.Style = Enum.ProximityPromptStyle.Custom
-		n.Name, n.ActionText, n.ObjectText = "AskDuel", "Invite to duel", if who then who.DisplayName else "Rivalino"
-		n.KeyboardKeyCode, n.GamepadKeyCode, n.HoldDuration, n.MaxActivationDistance, n.RequiresLineOfSight = Enum.KeyCode.F, Enum.KeyCode.ButtonX, 0.8, 13, false
-		n.Triggered:Connect(function()
-			if locked or win then return end
-			local ok, msg = Act:InvokeServer("Duel", "ask", if who then who.UserId else "rival")
-			if not ok and msg then note(msg, false); Fx.sound("error") end
-		end)
-		n.Parent = r
-		q = n
-	end
-	(q :: ProximityPrompt).Enabled = not locked and win == nil and not Treadmill.running() and Pets.spar == nil and not me:GetAttribute("Duel") and fair(if who then who else char)
-end
-task.spawn(function()
-	while true do
-		task.wait(0.3)
-		if not s then continue end
-		for _, p in Players:GetPlayers() do if p ~= me and p.Character then askButton(p.Character, p) end end
-		for _, m in workspace:GetChildren() do if m:GetAttribute("Rival") then askButton(m :: Model, nil) end end
-	end
-end)
-function On.DuelAsk(name: string, id: number, theirs: any, mine: any, wait: number)
-	if locked or Treadmill.running() or Hatch.busy then Act:InvokeServer("Duel", "busy") return end
-	if win then close() end
-	DuelUI.ask(name, id, theirs, mine, wait - 0.5, function(what: string)
-		local ok, msg = Act:InvokeServer("Duel", what)
-		if what == "yes" and not ok and msg then note(msg, false); Fx.sound("error") end
-	end)
-end
-function On.DuelSent(name: string, id: number, mine: any, theirs: any)
-	DuelUI.word("INVITATION SENT", "At stake: your " .. L.pet(mine.id).name, id, Theme.Blue, 3.5)
-	Fx.sound("reveal", 1.2, 0.7)
-end
-function On.DuelNo(name: string, id: number, why: string)
-	local words = if why == "no" then name .. " does not want to fight now" elseif why == "busy" then name .. " is busy right now" elseif why == "late" then name .. " did not answer" elseif why == "gone" then name .. " has left" else why
-	DuelUI.word(if why == "no" then "DUEL DECLINED" else "NO DUEL", words, id, Theme.Red, 4)
-	Fx.sound("error", 0.9, 0.8)
-end
-function On.DuelOff() DuelUI.close() end
-function On.DuelStep(at: Vector3, e: any) Duel.step(at, e) end
-function On.Duel(info: any)
-	local mine: number? = nil
-	for i, q in info.sides do if q.who == me then mine = i end end
-	if not mine then
-		if World.progress == 1 and not locked then task.spawn(Duel.play, info, nil) end
-		return
-	end
-	DuelUI.close()
-	setTarget(nil)
-	close()
-	locked = true
-	cinema(true)
-	local fine, err = pcall(Duel.play, info, mine)
-	if not fine then warn(err); Cam.back() end
-	cinema(false)
-	locked = false
-	refreshHud()
-end
 -- the message in the chat: who has landed, in which world and zone. The server tells it only to the players of that world
 local function herald(b: any, z: number)
 	task.spawn(function()
@@ -1167,7 +1062,7 @@ offer = function(at: any)
 			end
 			return
 		end
-		if at.egg then ctx.ui.egg = at.egg end
+		if at.egg then ctx.ui.egg, ctx.ui.odds = at.egg, nil end
 		if at.zone then ctx.ui.gate = { World.id, at.zone } end
 		open(at.win)
 	end

@@ -1,12 +1,12 @@
 # Страница игры и геймпассы
 
 Картинки собирает `sh store/build.sh` (кадры из игры в `store/src/shots`). Тексты ниже копировать как есть.
-Геймпассы ещё не созданы: после создания вписать их номера вместо `id = 0` в `game/src/shared/Config.luau` (`Passes`).
+Дуэлей в игре больше нет (правила Roblox о ставках). Геймпассы ещё не созданы: после создания вписать их номера вместо `id = 0` в `game/src/shared/Config.luau` (`Passes`).
 
 ## Игра
 **Название:** 🧠 Brainrot Pet Simulator 🐾
 
-**Заставки (1920x1080):** `thumbnail_1_main.png`, `thumbnail_2_duels.png`, `thumbnail_3_worlds.png`
+**Заставки (1920x1080):** `thumbnail_1_main.png`, `thumbnail_3_worlds.png`
 **Квадратная обложка 1:1, она же иконка (1024x1024):** `icon.png`
 
 **Описание:**
@@ -16,7 +16,7 @@
 🥚 110 PETS to find, from Common to SECRET
 🌍 5 WORLDS: Stud Island, Meteor Station, Frost Factory, Inferno and Paradiso
 👹 HUGE BOSSES: team up with other players and beat them together
-⚔️ PET DUELS: challenge other players and unleash special attacks
+⚔️ SPECIAL ATTACKS: Legendary and Secret pets have their own epic moves
 ✨ RARE MUTATIONS and golden pets from the Fusion Lab
 🏃 TREADMILLS: run, earn coins and get faster
 🔄 REBIRTH for permanent bonuses

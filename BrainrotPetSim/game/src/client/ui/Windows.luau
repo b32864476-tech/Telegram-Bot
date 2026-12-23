@@ -355,13 +355,36 @@ function W.Leaderboards(ctx)
 	return w
 end
 
+-- exact odds: five digits from the first one that is not 0 (rule of Roblox for paid random items)
+local function odds(c: number): string
+	local p = c * 100
+	local s = string.format("%." .. math.clamp(4 - math.floor(math.log10(math.max(p, 1e-9))), 0, 12) .. "f", p)
+	if string.find(s, ".", 1, true) then s = string.gsub(string.gsub(s, "0+$", ""), "%.$", "") end
+	return s .. "%"
+end
 -- opens when the player stands at an egg pedestal
 function W.Egg(ctx)
 	local s = ctx.s
 	local e = L.egg(ctx.ui.egg or "W1E1")
 	local w = Kit.window(string.upper(e.name), "egg_" .. e.id, Color3.fromHex(e.color), 850, 480)
+	local luck = L.boost(s, "luck", e.world, e.zone, ctx.now)
+	button(if ctx.ui.odds then "Pets" else "Odds Details", T.Blue, { Size = px(200, 48), Position = UDim2.new(1, -262, 0, 12), TextSize = 21, ZIndex = 4, Parent = w.root }, function() ctx.ui.odds = not ctx.ui.odds; ctx.redraw() end)
+	if ctx.ui.odds then
+		local function list(title: string, rows: any, x: number, wide: number)
+			local box = block(T.Panel2, { Size = px(wide, 334), Position = px(x, 0), Radius = 14, Parent = w.body }, { text(title, 22, { Size = UDim2.new(1, 0, 0, 34), Position = px(0, 4) }) })
+			for i, r in rows do
+				local y = 38 + (i - 1) * 28
+				text(r.name, 19, { Size = UDim2.new(0.6, 0, 0, 26), Position = px(18, y), TextXAlignment = LEFT, Parent = box })
+				text(odds(r.chance), 19, { Size = UDim2.new(1, -36, 0, 26), Position = px(18, y), TextXAlignment = RIGHT, Parent = box })
+			end
+		end
+		list("MUTATION OF THE PET", Mut.odds(luck), 0, 470)
+		list("SIZE OF THE PET", Mut.sizeOdds(), 484, 334)
+		text("Your luck now: x" .. string.format("%.2f", luck) .. ". All odds already include it. Pet, mutation and size are rolled separately. Probabilities are rounded; the total may not equal 100%.", 15, { Size = UDim2.new(1, 0, 0, 44), Position = px(0, 342), TextWrapped = true, Parent = w.body })
+		return w
+	end
 	local row = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 282), Parent = w.body }, { Kit.list(10, true, Enum.HorizontalAlignment.Center) })
-	for i, c in L.chances(e.id, L.boost(s, "luck", e.world, e.zone, ctx.now)) do
+	for i, c in L.chances(e.id, luck) do
 		local d = L.pet(c.id)
 		local col = T.Rarity[d.rarity]
 		local has = s.index[d.id .. 1]
@@ -369,7 +392,7 @@ function W.Egg(ctx)
 			Kit.scene(d.world, 11, { Size = px(142, 112), Position = px(4, 4) }),
 			icon("pet_" .. d.id, { Size = px(116, 108), Position = px(17, 6), ZIndex = 2, ImageColor3 = if has then T.Text else Color3.fromRGB(20, 22, 34) }),
 			Kit.rare(text((string.gsub(d.name, " ", "\n", 1)), Kit.fit(LONG(d.name), 18, 140), { Position = px(4, 118), Size = UDim2.new(1, -8, 0, 42) }), d.rarity), text(d.boost.text, 14, { Position = px(6, 160), Size = UDim2.new(1, -12, 0, 50), TextWrapped = true, TextColor3 = Color3.fromRGB(150, 255, 232) }),
-			text(string.format(if c.chance < 0.01 then "%.2f%%" elseif c.chance < 0.1 then "%.1f%%" else "%.0f%%", c.chance * 100), 25, { Position = px(0, 208) }), Kit.rarity(d.rarity, 17, { Size = px(126, 28), Position = UDim2.new(0.5, -63, 1, -35), ZIndex = 3 }),
+			text(odds(c.chance), 21, { Position = px(0, 208) }), Kit.rarity(d.rarity, 17, { Size = px(126, 28), Position = UDim2.new(0.5, -63, 1, -35), ZIndex = 3 }),
 		})
 	end
 	local can = s.coins >= e.price

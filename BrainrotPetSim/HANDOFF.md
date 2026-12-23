@@ -242,3 +242,9 @@ Python 3.13 и `pip install bpy numpy scipy scikit-image pillow` (bpy 5.3.1 тр
 - **Blocks the public release, Roblox rules:** (1) a duel takes a pet from the loser and has random parts = wagering of items of value, not allowed; also a transfer of paid items (`IsPaidItemTradingAllowed`). Owner decides what the winner gets instead. (2) Eggs cost coins and the Starter Pack sells coins = paid random items: exact odds before buying (now rounded to 0-2 digits, chances of mutations and sizes are not shown), `PolicyService` `ArePaidRandomItemsRestricted` is not used anywhere yet.
 - Products (coins, gems, boosts) still have id 0: their buttons do nothing.
 - Audience: under 16 only after ID or face check, 2FA, a fee or Plus/Premium, and 100 plays of engaged 16+ players. Until then only age-checked 16+.
+
+## Release, 23.12 evening
+- Duels removed from the game, the place and the store texts (the sections above about duels are history).
+- Egg window: exact odds with the player's luck, button "Odds Details" = mutations and sizes. Seen in Studio.
+- Checked in Studio with `StudioCoins = 0`, `StudioGems = 0`, `StudioReturn = ""` (= a new player of the real game): 100 coins, 10 gems, no pets, no meteor, tutorial starts. Values are back.
+- Still to do: publish the place, pictures, passes and products (put their ids into Config), check the purchase window, open for everybody.

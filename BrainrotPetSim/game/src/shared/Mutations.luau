@@ -46,6 +46,19 @@ function M.roll(r: number, luck: number): string?
 	end
 	return nil
 end
+-- the same chances as in M.roll, for the list the player reads before he buys an egg
+function M.odds(luck: number): { { name: string, chance: number } }
+	local k, out, sum = math.clamp(math.sqrt(luck), 1, 3), {}, 0
+	for _, m in M.List do sum += m.chance * k; table.insert(out, { name = m.name, chance = m.chance * k }) end
+	table.insert(out, 1, { name = "NO MUTATION", chance = 1 - sum })
+	return out
+end
+function M.sizeOdds(): { { name: string, chance: number } }
+	local out, sum = {}, 0
+	for _, m in M.Sizes do sum += m.chance; table.insert(out, { name = m.name, chance = m.chance }) end
+	table.insert(out, 1, { name = "NORMAL", chance = 1 - sum })
+	return out
+end
 -- always one of them, the rare ones stay rare
 function M.sure(r: number): string
 	local sum, acc = 0, 0

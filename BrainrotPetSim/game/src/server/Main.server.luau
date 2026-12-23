@@ -5,7 +5,6 @@ local Shared = script.Parent.Parent.Shared
 local Config, L, Places = require(Shared.Config), require(Shared.Logic), require(Shared.Places)
 local Mut = require(Shared.Mutations)
 local Core, Store = require(script.Parent.Core), require(script.Parent.Store)
-local Duel = require(script.Parent.Duel)
 local DataFolder = RS:WaitForChild("Data")
 local Data = require(DataFolder:WaitForChild("Data") :: ModuleScript) :: any
 L.init(Data)
@@ -240,7 +239,6 @@ end
 local function leave(p: Player)
 	local d = all[p]
 	if not d then return end
-	Duel.leave(p)
 	all[p] = nil
 	for _, list in breaks do
 		for _, b in list do b.by[p] = nil end
@@ -310,12 +308,6 @@ Act.OnServerInvoke = function(p: Player, name: any, ...: any): ...any
 		if b.back == 0 then out.boss = { q.i, b.zone, q.spot, q.till, b.hp / b.max } end
 		return true, nil, out
 	end
-	if name == "Duel" then
-		local what, arg = ...
-		if what == "ask" and t - (d.hatch.clock or -99) < 5 then return false, "Not now" end
-		return Duel.act(p, what, arg)
-	end
-	if Duel.busy(p) then return false, "First the duel" end
 	local env: Core.Env = {
 		now = now(), session = now() - d.joined, random = function() return rng:NextNumber() end,
 		uid = function() return string.sub(Http:GenerateGUID(false), 1, 13) end,
@@ -341,17 +333,9 @@ end
 Target.OnServerEvent:Connect(function(p: Player, i: any)
 	local d = all[p]
 	if not d then return end
-	if type(i) ~= "number" or Duel.busy(p) or not breaks[d.s.world][i] then d.target = nil return end
+	if type(i) ~= "number" or not breaks[d.s.world][i] then d.target = nil return end
 	d.target = { d.s.world, i }
 end)
-
-Duel.start({
-	all = all, worlds = Worlds, tag = tag, sync = sync,
-	push = function(p: Player, ...: any) Push:FireClient(p, ...) end,
-	uid = function() return string.sub(Http:GenerateGUID(false), 1, 13) end,
-	boss = function(w: number): Vector3? local b = breaks[w][bosses[w].i] return if b.back == 0 then b.pos else nil end,
-})
-task.spawn(function() Duel.rival(Worlds[1], 1) end)
 
 -- ---------- fighting ----------
 -- who did the most damage to a boss (of those who are still in its world)

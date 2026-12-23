@@ -6,7 +6,6 @@ local Kit = {}
 Kit.T = T
 -- set by the client: how to draw a flat icon, a pet or egg picture, and how to play sounds/animations (nil in the preview)
 Kit.drawIcon = nil :: ((ImageLabel) -> ())?
-Kit.turnPet = nil :: ((ViewportFrame, string, string?) -> ())?
 Kit.drawPet = nil :: ((ViewportFrame, string) -> ())?
 Kit.press = nil :: ((GuiButton) -> ())?
 Kit.pop = nil :: ((GuiObject) -> ())?
