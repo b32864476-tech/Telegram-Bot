@@ -132,13 +132,42 @@ function M.death(b: any, mine: boolean, prize: any?)
 	local yaw0 = math.atan2(d.root.LookVector.X, d.root.LookVector.Z) + pi
 	local best, hits = yaw0, math.huge
 	local full = crowd(b, foot)
+	-- the same test with real walls: how much of the way from the boss to the camera is free (1: all). room: the camera stands that much closer
+	local reach, room = math.max(b.top * 1.75, b.wide * 1.5) * 1.22, 1
+	local function open(a: number): number
+		local least = 1
+		for _, up in { 0.2, 0.6 } do
+			local at = foot + V(0, b.top * 0.6, 0)
+			local way = foot + V(sin(a) * reach, b.top * up, cos(a) * reach) - at
+			least = math.min(least, Block.sight(at, way.Unit, way.Magnitude) / way.Magnitude)
+		end
+		return least
+	end
 	for i = 0, 15 do
 		local a = yaw0 + (if i % 2 == 0 then 1 else -1) * (i + 1) // 2 * pi / 8
 		local n = i * 0.2
 		for j = -1, 2 do n += full(a + j * 0.4, (if j == 2 then 18 else 14) * s) end -- the whole way of the camera
-		if n < hits then best, hits = a, n end
+		local free = 1
+		for j = 0, 4 do free = math.min(free, open(a - 0.35 + j * 0.3)) end
+		n += (1 - free) * 30 -- a sign or a wall in front of the lens is the worst
+		if n < hits then best, hits, room = a, n, free end
 	end
+	room = math.max(room, 0.55)
 	local function eye(a: number, far: number, up: number): Vector3 return foot + V(sin(a) * far, up, cos(a) * far) * s end
+	-- to the other side of the boss the camera flies around it, never through it
+	local turn = (best - 0.35 - math.atan2(back.X - foot.X, back.Z - foot.Z) + pi) % (2 * pi) - pi
+	local arrive = 0.6 + 0.4 * math.abs(turn) / pi
+	local function around(to: CFrame, k: number)
+		local p, q = back.Position - foot, to.Position - foot
+		local r0, r1 = (p * V(1, 0, 1)).Magnitude, (q * V(1, 0, 1)).Magnitude
+		local r = r0 + (r1 - r0) * k
+		r += math.max(r1 * 0.95 - r, 0) * sin(pi * k)
+		local a = math.atan2(p.X, p.Z) + turn * k
+		local at = foot + V(sin(a) * r, p.Y + (q.Y - p.Y) * k, cos(a) * r):Lerp(q, smooth(k * 3 - 2))
+		local look = CFrame.lookAt(at, foot + V(0, 0.62 * b.top, 0)).Rotation
+		look = back.Rotation:Lerp(look, smooth(k * 3)):Lerp(to.Rotation, smooth(k * 3 - 2))
+		cam.CFrame = CFrame.new(at) * look * Fx.shaken()
+	end
 	local bars, title, flash = {}, nil :: any, nil :: any
 	local function film(from: CFrame, to: CFrame, k: number)
 		if mine then cam.CFrame = from:Lerp(to, k) * Fx.shaken() end
@@ -192,12 +221,12 @@ function M.death(b: any, mine: boolean, prize: any?)
 		if mine then
 			local T = b.top -- the whole head with its horns stays in the picture
 			local a = best - 0.35 + 0.9 * smooth(two)
-			local R = math.max(T * 1.75, b.wide * 1.5) / s -- how far the camera stands
+			local R = math.max(T * 1.75, b.wide * 1.5) / s * room -- how far the camera stands
 			local close = CFrame.lookAt(eye(best - 0.35, R, 0.6 * T / s), foot + V(0, 0.64 * T + up, 0))
 			local low = CFrame.lookAt(eye(a, R * (1.12 + 0.1 * two), 0.16 * T / s), foot + V(0, 0.56 * T + up * 0.85, 0))
 			local want = close:Lerp(low, smooth((t - 0.8) / 0.9))
-			film(back, want, smooth(t / 0.6))
-			cam.FieldOfView = fov0 + (52 - fov0) * smooth(t / 0.6) - 8 * two
+			if t < arrive then around(want, smooth(t / arrive)) else film(back, want, 1) end
+			cam.FieldOfView = fov0 + (52 - fov0) * smooth(t / arrive) - 8 * two
 		end
 	end)
 	-- 3. it bursts

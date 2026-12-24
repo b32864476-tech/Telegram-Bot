@@ -409,7 +409,8 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?, a
 	local poor = false
 	local beast = folder == "Props" and Foes.Kinds[name] ~= nil -- an enemy or a boss
 	-- pets and enemies too: every lock of fur caught the sun for itself and looked like a white splinter. Gold and silver may shine
-	local matt = beast or folder == "Pets" and mut ~= "Golden" and mut ~= "Silver"
+	-- the things of the map as well: the leaves of a tree near the camera had a big white glare. Only the wings and crystals of a mutation shine
+	local matt = folder == "Props" and not string.find(name, "^Gear%u") or folder == "Pets" and mut ~= "Golden" and mut ~= "Silver"
 	for _, g in groups do
 		local shape = Pack.shape(g.layers, if folder == "Pets" or folder == "Eggs" then Pack.STUD elseif beast then 1.1 elseif folder == "Ground" then M.Field elseif string.sub(name, 1, 4) == "Cube" then M.Field / 0.75 elseif name == "PiggyBank" then 1 elseif wild(name) then 1.05 else 2, beast or folder == "Pets")
 		lo, hi = lo:Min(shape.center - shape.size / 2), hi:Max(shape.center + shape.size / 2)
