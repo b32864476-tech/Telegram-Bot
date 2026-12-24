@@ -167,6 +167,7 @@ end
 -- ---------- the health of the player: a bar under the zone plate while he is hurt, a red edge with every blow, the end ----------
 local bar: any, edge: any, shade: any = nil, nil, nil
 local shown, told = 1, 0
+local quiet = false -- a film is on: no bar over it
 local function build()
 	if bar or not M.gui then return end
 	bar = Kit.bar(1, Theme.Red, "100 HP", { Name = "Life", Size = UDim2.fromOffset(300, 36), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 104), Visible = false, Parent = M.gui })
@@ -192,14 +193,18 @@ function M.health(k: number, blow: boolean)
 	shown = k
 	Kit.fill(bar, k, 0.2)
 	bar.Label.Text = math.ceil(k * 100) .. " HP"
-	local on = k < 0.995 and k > 0
+	local on = k < 0.995 and k > 0 and not quiet
 	if on and not bar.Visible then
 		bar.Visible = true
 		Fx.tween(bar.Grow, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
 	elseif not on and bar.Visible then
 		Fx.tween(bar.Grow, 0.35, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
-		task.delay(0.4, function() if shown >= 0.995 or shown <= 0 then bar.Visible = false end end)
+		task.delay(0.4, function() if shown >= 0.995 or shown <= 0 or quiet then bar.Visible = false end end)
 	end
+end
+function M.film(on: boolean)
+	quiet = on
+	if bar then M.health(shown, false) end
 end
 -- beaten: the picture gets dark, says what was lost, and opens again at the spawn
 function M.fell(lost: number)

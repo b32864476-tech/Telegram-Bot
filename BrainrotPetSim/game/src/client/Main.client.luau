@@ -12,7 +12,7 @@ local Foes = require(C.Parent.Shared.Foes)
 local Meteor, Sky = require(C.Meteor), require(C.Sky)
 local Cam, Tour = require(C.Cam), require(C.Tour)
 local Fuse = require(C.Fuse)
-local Roam, Plates = require(C.Roam), require(C.Plates)
+local Roam, Plates, Block = require(C.Roam), require(C.Plates), require(C.Block)
 local Treadmill, Veil = require(script.Parent.Treadmill), require(C.Veil)
 require(C.Body)
 -- the server builds R6 characters itself, so the camera is told whom to follow
@@ -280,6 +280,7 @@ end
 local function cinema(on: boolean, now_: boolean?)
 	film += 1
 	local mine, from = film, away
+	Roam.film(on)
 	if Kit.touch then pcall(function() (game:GetService("GuiService") :: any).TouchControlsEnabled = not on end) end -- no stick over a film
 	if not on then hudGui.Enabled = true end
 	if now_ then
@@ -588,7 +589,26 @@ local function landing(w: number, z: number): CFrame
 	local O = Places.Offset[w]
 	if z == 0 or not d.zones[z] then return CFrame.lookAt(Places.spawn(d, w) + Vector3.new(0, FEET - 3, 0), O + Vector3.new(0, d.spawn[2] + FEET - 3, 0)) end
 	local p, e = d.zones[z], d.eggs[z]
-	local at = O + Vector3.new(p[1], p[2], p[3])
+	-- in front of the pedestals of the egg, never on them: a clear place some steps away from every one
+	local at, egg = O + Vector3.new(p[1], p[2], p[3]), O + Vector3.new(e[2], p[2], e[4])
+	local out = (at - egg).Unit
+	local solid = RaycastParams.new()
+	solid.FilterDescendantsInstances, solid.FilterType = { World.folder }, Enum.RaycastFilterType.Include
+	local function clear(q: Vector3): boolean
+		for _, x in d.show do if (O + Vector3.new(x[3], q.Y - O.Y, x[5]) - q).Magnitude < 15 then return false end end
+		for k = 0, 21, 7 do if Block.inside(q + (q - egg).Unit * k - Vector3.new(0, 2, 0), 3.5, 8 + k * 0.5) then return false end end -- and room for the camera behind him
+		for _, side in { -0.25, 0, 0.25 } do
+			local from, dir = q + Vector3.new(0, 4, 0), (CFrame.Angles(0, side, 0):VectorToWorldSpace((q - egg).Unit) + Vector3.new(0, 0.35, 0)).Unit
+			if Block.sight(from, dir, 18) < 17 or workspace:Raycast(from, dir * 18, solid) then return false end
+		end
+		return true
+	end
+	at = egg + out * 47
+	for n = 0, 32 do
+		local turn = (n % 11 + 1) // 2 * (if n % 2 == 0 then 1 else -1) * 0.3
+		local q = egg + CFrame.Angles(0, turn, 0):VectorToWorldSpace(out) * (47 + n // 11 * 7)
+		if clear(q) then at = q; break end
+	end
 	local g = Pets.ground(at + Vector3.new(0, 4, 0))
 	at = Vector3.new(at.X, (g or at.Y - 3) + FEET, at.Z)
 	return CFrame.lookAt(at, Vector3.new(O.X + e[2], at.Y, O.Z + e[4]))

@@ -544,12 +544,13 @@ local function reward(w: number, i: number, b: B)
 	if b.kind == "Boss" then bosses[w].next = now() + Config.Boss.every end
 	inWorld(w, "Break", i)
 end
-local function hurt(p: Player, w: number, i: number, b: B, power: number, crit: boolean)
+local function hurt(p: Player, w: number, i: number, b: B, power: number, crit: boolean, big: number?)
 	if b.kind == "Boss" and b.crew and not b.crew[p.UserId] then -- it gets stronger with everybody who really fights, not with those who only stand in the world. Its bar does not jump
 		local n = b.size or 0
 		local k = if n > 0 then (1 + 0.6 * n) / (1 + 0.6 * (n - 1)) else 1
 		b.hp, b.max, b.size, b.crew[p.UserId] = b.hp * k, b.max * k, n + 1, true
 	end
+	if b.kind == "Boss" then power = math.min(power, b.max / Config.Boss.hits * (big or (if crit then 1.5 else 1))) end -- a boss is a real fight even for the strongest team; `big`: a special attack
 	if b.kind == "PiggyBank" then -- the very first enemies of a new player fall quickly
 		local d = all[p]
 		if d and (d.s.stats.foe or 0) < Config.Foe.first then power *= L.foe(w, b.zone, b.mut) end
@@ -579,7 +580,7 @@ local function special(p: Player, d: P, w: number, i: number, b: B, t: number)
 			inWorld(w, "Special", i, p, tag(x), rarity)
 			task.delay(c.hit, function()
 				if all[p] ~= d or d.s.world ~= w or b.back ~= 0 or bosses[w].till ~= till then return end
-				hurt(p, w, i, b, L.petPower(x) * L.boost(d.s, "dmg", w, b.zone, now()) * c.mult, true)
+				hurt(p, w, i, b, L.petPower(x) * L.boost(d.s, "dmg", w, b.zone, now()) * c.mult, true, 4)
 			end)
 			return
 		end

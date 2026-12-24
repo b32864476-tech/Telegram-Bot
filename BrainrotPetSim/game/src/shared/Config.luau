@@ -30,14 +30,14 @@ return {
 	Hunt = { walk = 7.5, run = 21, roam = 24, back = 9, see = 38, leash = 88, chance = 0.2, time = 14, rest = { 8, 18 }, damage = 14, lose = 0.05, after = 3, heal = 4, calm = 5 },
 	-- a boss visits every world with players in it: first after so many seconds, then every so many; it leaves when nobody fights it any more.
 	-- the whole loot goes to the player who did the most damage. secret, mythic: chance of its pet
-	Boss = { first = 600, every = 1800, stay = 300, secret = 0.12, mythic = 0.02, gems = 30, size = 2.4 },
+	Boss = { first = 600, every = 1800, stay = 300, hits = 300, secret = 0.12, mythic = 0.02, gems = 30, size = 2.4 },
 	-- what the bosses of the five worlds do while players are around (client/BossActs), seconds between two attacks, how far they see, how long somebody is dizzy
 	BossActs = { list = { { "Stomp", "Charge", "Rain", "Roar", "Quake" }, { "Spin", "Quake", "Leap", "Rain", "Stomp" }, { "Leap", "Roar", "Rain", "Spin", "Stomp" }, { "Breath", "Rain", "Stomp", "Roar", "Leap" }, { "Charge", "Quake", "Roar", "Leap", "Rain" } } :: { { string } }, from = 5, to = 7.5, range = 80, stun = 2 },
 	-- special attacks of rare pets in a fight with a boss (client/PetPower): seconds between two of one pet, seconds until it lands, times the power of the pet; gap = seconds between two of one team
 	Special = { Legendary = { every = 12, hit = 2.2, mult = 8 }, Secret = { every = 16, hit = 3, mult = 15 }, gap = 3 } :: any,
 	-- how tough the enemies of every zone are: times the health of Breakables, and the coins grow with it. An average team needs 5 to 10 seconds for one;
 	-- first: the enemies a new player beats before the usual health counts. mut: how often one comes back mutated; tough: how much of the strength of a mutation goes into its health
-	Foe = { k = { { 2.5, 4, 5, 5.5 }, { 5.5, 6, 6, 6.5 }, { 6.5, 6.5, 7, 7 }, { 4.4, 4.4, 4.4, 4.4 }, { 3.5, 3.4, 3.2, 3.1 } }, first = 3, hits = 9, bonus = 0.6, mut = 0.09, tough = 0.35 },
+	Foe = { k = { { 2.5, 4, 5, 5.5 }, { 5.5, 6, 6, 6.5 }, { 6.5, 6.5, 7, 7 }, { 4.4, 4.4, 4.4, 4.4 }, { 3.5, 3.4, 3.2, 3.1 } }, first = 3, hits = 12, bonus = 0.6, mut = 0.09, tough = 0.35 },
 	GemChance = 0.05,
 	-- everything here costs coins; the price of the next level is `grow` times higher
 	Upgrades = {
