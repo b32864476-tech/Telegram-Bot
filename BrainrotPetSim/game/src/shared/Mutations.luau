@@ -204,7 +204,6 @@ function M.paint(id: string, layers: { any }): { any }
 		end
 		if n > best then best, main = n, q.h end
 	end
-	local other = sum.hue - math.max(best, 0)
 	local mean, count = 0, 0
 	-- a second colour that covers a lot of the body is body too
 	local family: { [number]: number } = {}
@@ -228,7 +227,7 @@ function M.paint(id: string, layers: { any }): { any }
 		elseif q.kind == "black" then q.role = if sum.black > all * (if id == "Divine" then 0.12 else 0.35) then "main" else "keep"
 		elseif q.kind == "grey" then q.role = if sum.grey > all * 0.22 or id == "Divine" then "main" else "keep"
 		elseif math.abs((q.h - main + 0.5) % 1 - 0.5) < 0.09 or family[math.floor(q.h * 12 + 0.5) % 12] > all * 0.24 then q.role = "main"
-		else q.role = if other > all * 0.05 and q.all > all * 0.006 then "accent" else "keep" end
+		else q.role = if q.all > all * 0.0006 then "accent" else "keep" end -- gems, bracelets, red noses: nothing keeps the colour of the old skin
 		if not q.head and q.kind == "hue" and q.v < 0.42 and q.all < all * 0.03 and q.role ~= "main" then q.role = "dark" end -- brows and other small dark parts: dark in the colour of the mutation, not of the old skin
 		if not q.head and q.role == "keep" and q.kind == "hue" then -- a very dark or very light shade of a painted thing
 			for _, o in heads do

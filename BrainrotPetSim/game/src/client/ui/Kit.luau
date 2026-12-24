@@ -74,18 +74,60 @@ function Kit.text(text: string, size: number, props: Props?): any
 	return l
 end
 
--- the engine leaves see-through dots inside 0, 4, 6, 8, 9 however thick the outline is. Four dark copies of the word lie under it, moved by almost
--- the thickness of the outline to each side: the holes are full and the outer edge stays exactly as smooth as the outline itself
-function Kit.plug(l: any, under: any) -- l begins at its left side, under: a frame behind it, as high and without a width (it would stretch the row)
-	local s = l:FindFirstChildOfClass("UIStroke")
-	local q = (s:GetAttribute("Base") or s.Thickness) * 0.9
-	local copies: { any } = {}
-	for _, d in { { q, 0 }, { -q, 0 }, { 0, q }, { 0, -q } } do
-		table.insert(copies, new("TextLabel", { Name = "Ink", BackgroundTransparency = 1, Size = UDim2.fromScale(0, 1), Position = UDim2.fromOffset(d[1], d[2]), Text = l.Text, TextSize = l.TextSize, FontFace = l.FontFace, TextColor3 = T.Ink, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = l.TextYAlignment, Parent = under }))
+-- Big numbers of the screen, drawn letter by letter: the letters stand a little apart, all outlines lie under all colours, so no outline
+-- covers its neighbour. A dark patch hidden behind the letter fills the holes of 0, 4, 6, 8, 9. l stays the label the rest of the game writes to
+local HOLES: { [string]: { { number } } } = { -- place and size of the holes, in shares of the letter and of the text size: x, y, wide, high
+	["0"] = { { 0, 0.02, 0.5, 0.36 } }, O = { { 0, 0.02, 0.56, 0.4 } }, D = { { 0, 0.02, 0.45, 0.34 } }, Q = { { 0, 0.02, 0.56, 0.4 } }, ["4"] = { { -0.04, 0.05, 0.34, 0.2 } },
+	["6"] = { { 0, 0.12, 0.4, 0.18 } }, ["9"] = { { 0, -0.08, 0.4, 0.18 } }, ["8"] = { { 0, -0.1, 0.34, 0.14 }, { 0, 0.14, 0.38, 0.16 } }, B = { { 0, -0.09, 0.3, 0.12 }, { 0, 0.13, 0.32, 0.14 } },
+	a = { { 0, 0.12, 0.36, 0.16 } }, p = { { 0, 0.12, 0.36, 0.16 } }, o = { { 0, 0.12, 0.36, 0.16 } },
+}
+function Kit.number(l: any, under: any) -- under: a frame at the left side of l, as high and without a width
+	local size, face, col = l.TextSize, l.FontFace, l.TextColor3
+	local thick = l:FindFirstChildOfClass("UIStroke")
+	local line = thick:GetAttribute("Base") or thick.Thickness
+	thick:Destroy()
+	l.TextTransparency, l.AutomaticSize = 1, Enum.AutomaticSize.None
+	local gap = size * 0.05
+	local cells: { any } = {}
+	local function letter(): any
+		local f = new("Frame", { Name = "Letter", BackgroundTransparency = 1, Size = UDim2.fromScale(0, 1), ZIndex = 1, Parent = under }) -- its outline
+		local g = new("Frame", { Name = "Colour", BackgroundTransparency = 1, Size = UDim2.fromScale(0, 1), ZIndex = 2, Parent = under }) -- above the outlines of all letters
+		local function one(c: Color3, z: number, down: number): any
+			return new("TextLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, down), Size = UDim2.new(1, size, 1, 0), TextSize = size, FontFace = face, TextColor3 = c, TextYAlignment = l.TextYAlignment, Text = "", ZIndex = z, Parent = if z == 3 then g else f })
+		end
+		local a, b, c = one(T.Ink, 1, size * 0.05), one(T.Ink, 1, 0), one(Color3.new(1, 1, 1), 3, 0)
+		Kit.stroke(line, nil, true).Parent = a
+		Kit.stroke(line, nil, true).Parent = b
+		new("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, col:Lerp(Color3.new(1, 1, 1), 0.45)), ColorSequenceKeypoint.new(0.5, col), ColorSequenceKeypoint.new(1, Kit.shade(col, 0.86)) }), Parent = c })
+		return { frame = f, top = g, texts = { a, b, c }, holes = {}, ch = "" }
 	end
-	l:GetPropertyChangedSignal("Text"):Connect(function()
-		for _, c in copies do c.Text = l.Text end
-	end)
+	local function draw()
+		local x, n = 0, 0
+		for _, code in utf8.codes(l.Text) do
+			n += 1
+			local ch = utf8.char(code)
+			local q = cells[n]
+			if not q then q = letter(); cells[n] = q end
+			if q.ch ~= ch then
+				q.ch = ch
+				q.wide = game:GetService("TextService"):GetTextSize(ch, size, Enum.Font.FredokaOne, Vector2.new(1e4, 1e4)).X
+				for _, t in q.texts do t.Text = ch end
+				for _, h in q.holes do h:Destroy() end
+				q.holes = {}
+				for _, h in HOLES[ch] or {} do
+					local p = new("Frame", { Name = "Hole", BackgroundColor3 = T.Ink, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5 + h[1], 0, 0.5, h[2] * size), Size = UDim2.new(h[3], 0, 0, h[4] * size), ZIndex = 2, Parent = q.frame })
+					Kit.corner(size).Parent = p
+					table.insert(q.holes, p)
+				end
+			end
+			for _, f in { q.frame, q.top } do f.Visible, f.Position, f.Size = true, UDim2.fromOffset(x, 0), UDim2.new(0, q.wide, 1, 0) end
+			x += q.wide + gap
+		end
+		for i = n + 1, #cells do cells[i].frame.Visible, cells[i].top.Visible = false, false end
+		l.Size = UDim2.new(0, math.max(x - gap, 0), 1, 0)
+	end
+	l:GetPropertyChangedSignal("Text"):Connect(draw)
+	draw()
 end
 
 -- letters in the colours of a mutation; a white light runs over them every five seconds.

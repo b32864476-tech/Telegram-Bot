@@ -3,6 +3,9 @@ import math,numpy as np, low, kit
 from kit import Sc,A
 from low import Slab,Veins,Raw
 V3=lambda *p:tuple(p)
+def nearest(U,Q):
+    from mathutils.kdtree import KDTree   # the scipy tree crashes inside Blender 5.3
+    t=KDTree(len(U)); [t.insert(u,i) for i,u in enumerate(U.tolist())]; t.balance(); return np.array([t.find(q)[1] for q in Q.tolist()])
 # hand-made pets: part index -> limb code or (upper, lower, test(points)->lower?)
 spd=lambda Z,K: (lambda p:'Q%d*'%(1+int(np.argmin([abs(p[2]-(z+k*np.clip((abs(p[0])-.9)/1.4,0,1))) for z,k in zip(Z,K)]))))
 below=lambda y:(lambda p:p[:,1]<y)
@@ -72,8 +75,7 @@ def limbs(name,parts,meta=None,density=.55):
             if isinstance(s,Sc) or getattr(s,'limb',None): lab=split(s.limb,Q)
             elif isinstance(s,Veins): lab=split(s.sc.limb,Q)
             elif isinstance(s,Slab):   # one sticker sheet lies on several parts: every piece moves with the part under it
-                from scipy.spatial import cKDTree
-                U=np.array(s.V)[np.array(s.T)].reshape(-1,3); ids={id(x):x for x in s.own}; key=np.repeat([list(ids).index(id(x)) for x in s.own],3); k=key[cKDTree(U).query(Q.reshape(-1,3))[1].reshape(-1,3)]; k=np.where(k[:,1]==k[:,2],k[:,1],k[:,0]); lab=[]
+                U=np.array(s.V)[np.array(s.T)].reshape(-1,3); ids={id(x):x for x in s.own}; key=np.repeat([list(ids).index(id(x)) for x in s.own],3); k=key[nearest(U,Q.reshape(-1,3)).reshape(-1,3)]; k=np.where(k[:,1]==k[:,2],k[:,1],k[:,0]); lab=[]
                 for i,o in enumerate(ids.values()): lab+=[(l,(k==i)&m) for l,m in split(o.limb,Q)]
             else:   # every spike goes with the part it stands on
                 lab=[]; t0=np.array(s.V)[np.array(s.T)]; own=np.zeros(len(s.T),int); T=np.array(s.T)
@@ -116,7 +118,7 @@ def pack(name,density=.55,limit=190000):
     """assets/Pets/<name>.txt: per limb one mesh (body+spikes+outline) and its neon; header = rig"""
     import pack as pk,base64,struct,json,zoo
     if not getattr(zoo,'_in',0): zoo.install(); zoo._in=1
-    N=low.brain.NEW; three=dict(low.pets3.PETS[:3]); f=three.get(name) or N[name][0]
+    N=low.brain.NEW; three=dict(low.pets3.PETS[:3]); f=three.get(name) or N[name][0]; pk.FN=f
     for d in(density,.42,.32,.24,.18):
         G,rows,kind=limbs(name,low.pet(name,f),getattr(f,'rig',None),d); L=[]
         for l,x in G.items():

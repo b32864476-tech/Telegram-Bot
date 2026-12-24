@@ -45,7 +45,7 @@ function Hud.build(ctx: any): any
 		h[name] = text(value, size or 44, { FontFace = T.Round, Outline = 5, TextColor3 = col, Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
 		local under = new("Frame", { Name = "Under", BackgroundTransparency = 1, Size = UDim2.fromScale(0, 1), ZIndex = 1 })
 		new("Frame", { Name = "Number", BackgroundTransparency = 1, Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2, ZIndex = 3, Parent = p }, { under, h[name] })
-		Kit.plug(h[name], under)
+		Kit.number(h[name], under)
 		return p
 	end
 	money("gems", "Gem", L.fmt(s.gems), Color3.fromRGB(64, 206, 255), if touch then -low - step else -86)

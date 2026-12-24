@@ -21,13 +21,14 @@ local function aura(on: BasePart, m: any, size: number)
 	for _, f in FX[m.fx] do
 		local s = Instance.new("ParticleEmitter")
 		local own = if f[8] == "white" then m.top:Lerp(Color3.new(1, 1, 1), 0.7) elseif f[8] then m[f[8]] else nil
-		s.Name, s.LightEmission, s.LightInfluence, s.Rate = f[1], f[6], 0, m.rate * f[7] * 1.7
+		s.Name, s.LightEmission, s.LightInfluence, s.Rate = f[1], f[6], 0, m.rate * f[7] * 2
 		s.Color = if own then seq(own, own) elseif m.fx == "ember" then seq(m.accent, m.low) else seq(m.top, if m.fx == "star" then m.accent else m.low)
 		s.Lifetime, s.Speed, s.Acceleration = NumberRange.new(f[5] * 0.7, f[5] * 1.2), NumberRange.new(f[3] * 0.4, f[3]), Vector3.new(0, f[4], 0)
 		s.SpreadAngle = Vector2.new(180, 180)
 		if f[1] == "p_flame" or f[1] == "p_drop" or f[1] == "p_heart" then s.Rotation = NumberRange.new(-14, 14) else s.Rotation, s.RotSpeed = NumberRange.new(0, 360), NumberRange.new(-60, 60) end
-		pcall(function() s.Shape, s.ShapeStyle = Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeStyle.Surface end)
-		local k = f[2] * math.clamp(size / 4, 0.75, 1.9)
+		pcall(function() s.Shape, s.ShapeStyle = Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeStyle.Volume end)
+		s.ZOffset = size * 0.3 -- the sparks come out of the whole body, not only of its hull: drawn in front of the fur, else it hides them
+		local k = f[2] * math.clamp(size / 4, 0.75, 1.9) * (if f[1] == "bolt" then 1 else 0.64)
 		s.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, if f[1] == "bolt" then k else 0), NumberSequenceKeypoint.new(0.25, k), NumberSequenceKeypoint.new(0.7, k * 0.9), NumberSequenceKeypoint.new(1, 0) })
 		local pic = Spark.get(f[1])
 		if pic then (s :: any).TextureContent = pic end
@@ -38,7 +39,7 @@ local function aura(on: BasePart, m: any, size: number)
 	end
 	if m.light > 0 then
 		local l = Instance.new("PointLight")
-		l.Color, l.Brightness, l.Range, l.Shadows, l.Parent = m.glow or m.top:Lerp(m.accent, 0.4), m.light, 6 + size * 1.3, false, on
+		l.Color, l.Brightness, l.Range, l.Shadows, l.Parent = m.glow or m.top:Lerp(m.accent, 0.4), m.light * 0.22, 6 + size * 1.3, false, on -- weak: the lights of a whole team add up and bleach the colours
 		-- a soft shine behind the body: it glows, but its colours stay readable
 		local s = Instance.new("ParticleEmitter")
 		s.Name, s.Color, s.LightEmission, s.LightInfluence, s.Rate, s.Lifetime, s.Speed = "Shine", seq(l.Color, l.Color), 1, 0, 2.5, NumberRange.new(1.4), NumberRange.new(0)
@@ -80,7 +81,7 @@ function P.new(folder: string, name: string, scale: number, parent: Instance, ti
 	if look and self.parts[1] then
 		-- an unseen shell as big as the whole pet gives the light and the particles: they come from everywhere, not from one limb
 		local shell = Instance.new("Part")
-		shell.Name, shell.Transparency, shell.Size = "Aura", 1, m.size * scale * 0.9
+		shell.Name, shell.Transparency, shell.Size = "Aura", 1, m.size * scale
 		shell.Anchored, shell.CanCollide, shell.CanTouch, shell.CanQuery, shell.CastShadow, shell.Massless = true, false, false, false, false, true
 		shell.Parent = folderI
 		aura(shell, look, self.height)

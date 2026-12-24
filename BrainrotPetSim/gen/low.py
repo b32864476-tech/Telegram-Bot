@@ -118,7 +118,7 @@ def crystals(c,spots,mat='glow'):
     for (x,y,z,dx,dy,dz,l) in spots:
         r.shard((x,y,z),(dx,dy,dz),l,l*.2,c,6,.6); r.shard((x+.1,y-.02,z+.06),(dx+.5,dy,dz+.2),l*.58,l*.14,c,5,.6); r.shard((x-.1,y-.02,z-.03),(dx-.45,dy,dz-.3),l*.45,l*.12,c,5,.6)
     return r
-INK='#020103'
+INK='#020103'; FINE=[False]
 EYE={'CapybarelloTosterino':((.43,3.6,-.92),(.5,.22,-1),.27,24),'PinguinoGelatoni':((.25,5.12,-.55),(.42,.12,-1),.23,20)}   # position, facing, size, tilt
 def geyes(e,glow,brow,scs,name='',tilt=20,s=1.5):
     x,y,z,r,*_=e.a; r*=s; g,p,b,k=Slab('glow'),Slab('gloss'),Slab('gloss'),Slab('gloss'); f=min(e.a[8],.42); fd=solid(scs); c0=A(x+e.x0,y,z-r*.5); sc=min(scs,key=lambda q:abs(float(q.field(c0[None])[0])))
@@ -128,7 +128,9 @@ def geyes(e,glow,brow,scs,name='',tilt=20,s=1.5):
         m=A(q,1,1); c=q0[0]*m; nn=n*m; ex=np.cross(nn,A(0,1,0)); ex/=np.linalg.norm(ex); ex=ex if ex[0]*q>0 else -ex; up=np.cross(ex,nn); up=up if up[1]>0 else -up; t=math.radians(tilt); ux=ex*math.cos(t)+up*math.sin(t); uy=-ex*math.sin(t)+up*math.cos(t)
         P=lambda pl: [(a*r,h*r) for a,h in pl]
         eye=P([(-1.2,-.08),(-.5,.3),(1.25,.3),(.7,-.4),(-.35,-.46)]); pup=P([(.02,.27),(.2,-.06),(.02,-.4),(-.16,-.06)]); br=P([(-1.5,-.02),(-1.3,.42),(-.2,.78),(1.75,.86),(1.45,.4),(-.5,.36)])
-        k.add(sc,c,ux,uy,nn,grow(eye,.055),.05,INK).add(sc,c,ux,uy,nn,grow(br,.055),.1,INK,.16); g.add(sc,c,ux,uy,nn,eye,.085,glow); p.add(sc,c,ux,uy,nn,pup,.115,INK,.05); b.add(sc,c,ux,uy,nn,br,.2,brow,.2)
+        o_=.055
+        if FINE[0]: o_=.028;br=P([(-1.35,.1),(-1.2,.4),(-.3,.62),(1.5,.66),(1.35,.36),(-.45,.34)])
+        k.add(sc,c,ux,uy,nn,grow(eye,o_),.05,INK).add(sc,c,ux,uy,nn,grow(br,o_),.1,INK,.16); g.add(sc,c,ux,uy,nn,eye,.085,glow); p.add(sc,c,ux,uy,nn,pup,.115,INK,.05); b.add(sc,c,ux,uy,nn,br,.2,brow,.2)
     return [k,g,p,b]
 CFG={ # neon, brow, tilt, recolour map
  'CapybarelloTosterino':('#ffb01f','#2a1409'),'GattinoCactusini':('#c8ff2e','#1c120a'),'PinguinoGelatoni':('#35e6ff','#1c48c8'),'KrabbinoPizzarello':('#ffd21f','#4a0d08'),'PolpettoBurgerini':('#8dff3a','#1d0a3d'),'AnatraAvocadini':('#ffe02e','#04170f'),

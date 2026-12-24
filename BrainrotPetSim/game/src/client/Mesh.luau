@@ -4,6 +4,7 @@ local AssetService, Http, RS = game:GetService("AssetService"), game:GetService(
 local Pack = require(script.Parent.Parent.Shared.Pack)
 local Config = require(script.Parent.Parent.Shared.Config)
 local Mut = require(script.Parent.Parent.Shared.Mutations)
+local Foes = require(script.Parent.Parent.Shared.Foes)
 local M = {}
 export type Item = { part: BasePart, offset: Vector3, limb: string?, neon: boolean, rest: Instance? }
 export type Model = { items: { Item }, rig: { any }?, kind: string?, size: Vector3, center: Vector3, view: Vector3?, depth: number?, span: number?, floor: { any }? }
@@ -406,8 +407,11 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?, a
 	local yaw = M.Yaw[folder]
 	local a, b = Vector3.one * 1e6, Vector3.one * -1e6
 	local poor = false
+	local beast = folder == "Props" and Foes.Kinds[name] ~= nil -- an enemy or a boss
+	-- pets and enemies too: every lock of fur caught the sun for itself and looked like a white splinter. Gold and silver may shine
+	local matt = beast or folder == "Pets" and mut ~= "Golden" and mut ~= "Silver"
 	for _, g in groups do
-		local shape = Pack.shape(g.layers, if folder == "Pets" or folder == "Eggs" then Pack.STUD elseif folder == "Ground" then M.Field elseif string.sub(name, 1, 4) == "Cube" then M.Field / 0.75 elseif name == "PiggyBank" then 1 elseif wild(name) then 1.05 else 2)
+		local shape = Pack.shape(g.layers, if folder == "Pets" or folder == "Eggs" then Pack.STUD elseif beast then 1.1 elseif folder == "Ground" then M.Field elseif string.sub(name, 1, 4) == "Cube" then M.Field / 0.75 elseif name == "PiggyBank" then 1 elseif wild(name) then 1.05 else 2, beast or folder == "Pets")
 		lo, hi = lo:Min(shape.center - shape.size / 2), hi:Max(shape.center + shape.size / 2)
 		if yaw then
 			local turn, tilt = CFrame.Angles(0, yaw, 0), CFrame.Angles(-M.Tilt, 0, 0)
@@ -439,7 +443,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?, a
 		local still = g.neon and calm(folder, base or name)
 		local wet = still and (string.find(name, "^Water") or name == "VoidFall" or name == "GoldFall") -- water never burns, it is the same in all worlds
 		-- the ground is cloth to the light: on smooth plastic the sun left a big white glare
-		part.Material = if g.neon and not wet then Enum.Material.Neon elseif folder == "Ground" and not g.neon and g.name ~= "Water" then Enum.Material.Fabric else Enum.Material.SmoothPlastic
+		part.Material = if g.neon and not wet then Enum.Material.Neon elseif g.name ~= "Water" and g.name ~= "Glass" and (folder == "Ground" or matt) then Enum.Material.Fabric else Enum.Material.SmoothPlastic
 		if g.neon then part.Color = if wet then sea(g.layers[1].colors[1]) elseif still and name == "LavaFall" then (if part.Size.Y > part.Size.Z then Color3.fromRGB(255, 170, 48) else Color3.fromRGB(255, 140, 30)) elseif still then soft(g.layers[1].colors[1]) else g.layers[1].colors[1] end
 		if g.name == "Glass" then part.Transparency = 0.65 end
 		if g.name == "Water" then part.Transparency, part.Reflectance = 0, 0.05 end

@@ -90,9 +90,9 @@ def make(r):
         L=low(); P=[]; R=L.Raw(); N=L.Raw('glow'); V=[]; out=[]
         def new(m='gloss',v=.036): k=G(m,v); P.append(k); return k
         import anat,types
-        c=types.SimpleNamespace(P=P,R=R,N=N,a=a,b=b,g=g,dk=dk,lt=lt,bel=bel,horn=horn,tint=tint,lum=lum,pv={},stripes=[])
+        c=types.SimpleNamespace(P=P,R=R,N=N,a=a,b=b,g=g,dk=dk,lt=lt,bel=bel,horn=horn,tint=tint,lum=lum,pv={},stripes=[],id=r['id'])
         def new(l,m='gloss',v=.036): k=G(m,v); k.limb=l; P.append(k); return k
-        c.new=new; B=anat.body(c,an); H,hr,top,back,side,bo=[B[k] for k in('H','hr','top','back','side','bo')]; P[:]=[p for p in P if p.g]
+        c.new=new; c.rank=['Common','Uncommon','Rare','Epic','Legendary','Secret','Mythic'].index(r['rarity']); B=anat.body(c,an); H,hr,top,back,side,bo=[B[k] for k in('H','hr','top','back','side','bo')]; P[:]=[p for p in P if p.g]
         head=B.get('onhead') or ob in('crown','helmet','halo','candle','antenna','bell') and not B.get('nohead'); top=B['ht'] if head and not B.get('onhead') else top; fn.rig=(c.pv,B['kind'],'H' if head else 'B')
         for q in c.stripes: v_=L.Slab('gloss'); stick(v_,bo,q,(1,.45,0),[(-.08,-.4),(.05,-.4),(.1,.35),(-.02,.42)],'#17181f',.045,.05,True); out.append(v_)
         # ---- the object
@@ -115,14 +115,14 @@ def make(r):
         if M.g: P.append(M)
         if Gw.g: P.append(Gw)
         # ---- neon and trim
-        v=L.Veins(bo,g); x,y_,z_=side; v.line([(x*1.1,y_+.35,z_-.35),(x*1.12,y_-.0,z_-.1),(x*1.12,y_+.18,z_+.2),(x*1.08,y_-.3,z_+.45)],.06,mir=True)
+        v=L.Veins(bo,g); x,y_,z_=side; B.get('clean') or v.line([(x*1.1,y_+.35,z_-.35),(x*1.12,y_-.0,z_-.1),(x*1.12,y_+.18,z_+.2),(x*1.08,y_-.3,z_+.45)],.06,mir=True)
         for i,(bx,by,bz) in enumerate(back): (N if i==0 else R).shard((bx,by,bz),(0,.9,.8),.8-.1*i,.2,g if i==0 else horn,5)
-        if big>.5: [N.two((side[0]*.75,side[1]+.5-.0*i,side[2]-.1+.55*i),(.8,1,.15),.95+.3*(big>=1)-.2*i,.2,g,5) for i in range(2)]
+        if big>.5 and not B.get('clean'): [N.two((side[0]*.75,side[1]+.5-.0*i,side[2]-.1+.55*i),(.8,1,.15),.95+.3*(big>=1)-.2*i,.2,g,5) for i in range(2)]
         # ---- eyes: on the head surface
         e=(H[0]+hr[0]*.42,H[1]+hr[1]*.2,H[2]-hr[2]*.88)
         if B.get('eye'): e=B['eye']
-        fn.eye=(e,(.38,.16,-1),.235 if hr[0]>.75 else .2,22)
-        return P+[Eye(0,0,0,.2)],[*[o for o in out if o is not None],*[k for k in(R,N) if k.sh],v]
+        fn.eye=(e,B.get('face',(.38,.16,-1)),B.get('esize',.235 if hr[0]>.75 else .2),22); fn.big=B.get('big',1)
+        return P+[Eye(0,0,0,.2)],[*[o for o in out if o is not None],*[k for k in(R,N) if k.sh],*([] if B.get('clean') else [v])]
     H0=None
     return fn
 def spec(r):

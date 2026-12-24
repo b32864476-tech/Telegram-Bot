@@ -51,8 +51,71 @@ function M.read(text: string, json: (string) -> any): (any, { Layer })
 	return head, out
 end
 export type Shape = { v: { Vector3 }, n: { Vector3 }, uv: { Vector2 }, c: { Color3 }, fv: { { number } }, fn: { { number } }, fu: { { number } }, fc: { { number } }, center: Vector3, size: Vector3 }
+-- Small loose pieces (a lock of fur, a scale, a feather, a gem, a claw) are smaller than one field of the common grid of studs and got
+-- only a line of it. Each of them has a grid of its own: along the piece, with whole studs in the middle of its width.
+-- -> for every vertex of such a piece its place in the picture
+local function own(L: Layer, stud: number): { [number]: Vector2 }
+	local up = table.create(#L.verts, 0)
+	for i = 1, #L.verts do up[i] = i end
+	local function root(i: number): number
+		while up[i] ~= i do up[i] = up[up[i]]; i = up[i] end
+		return i
+	end
+	for t = 1, #L.tris, 3 do
+		local a = root(L.tris[t])
+		up[root(L.tris[t + 1])] = a
+		up[root(L.tris[t + 2])] = a
+	end
+	local count: { [number]: number }, wide: { [number]: Vector3 }, big: { [number]: number } = {}, {}, {}
+	for t = 1, #L.tris, 3 do
+		local r = root(L.tris[t])
+		count[r] = (count[r] or 0) + 1
+		local a = L.verts[L.tris[t]]
+		local n = (L.verts[L.tris[t + 1]] - a):Cross(L.verts[L.tris[t + 2]] - a)
+		if n.Magnitude > (big[r] or 0) then big[r], wide[r] = n.Magnitude, n end
+	end
+	local list: { [number]: { number } } = {}
+	for i = 1, #L.verts do
+		local r = root(i)
+		if (count[r] or 99) > 40 or not wide[r] then continue end
+		if not list[r] then list[r] = {} end
+		table.insert(list[r], i)
+	end
+	local out: { [number]: Vector2 } = {}
+	for r, ids in list do
+		local mid = Vector3.zero
+		for _, i in ids do mid += L.verts[i] end
+		mid /= #ids
+		local n = wide[r].Unit
+		local far, along = 0, Vector3.zero
+		for _, i in ids do
+			local d = L.verts[i] - mid
+			d -= n * d:Dot(n)
+			if d.Magnitude > far then far, along = d.Magnitude, d end
+		end
+		if far < 1e-4 or far > stud * 2.6 then continue end -- the large ones keep the common grid
+		along = along.Unit
+		local side = n:Cross(along)
+		local a0, a1, s0, s1 = 1e6, -1e6, 1e6, -1e6
+		for _, i in ids do
+			local d = L.verts[i] - mid
+			local a, s = d:Dot(along), d:Dot(side)
+			a0, a1, s0, s1 = math.min(a0, a), math.max(a1, a), math.min(s0, s), math.max(s1, s)
+		end
+		local w, h = math.max(s1 - s0, 1e-3), math.max(a1 - a0, 1e-3)
+		local m = math.max(1, math.round(w / stud))
+		local cell = if m == 1 then w * 1.12 else w / m -- one stud nearly as wide as the piece
+		-- a lock lies under the one above it, so its stud stands a little nearer to the tip; along points there
+		local ms, a2 = if m % 2 == 1 then 0.5 else 0, (a0 + a1) / 2 + (if h > w * 1.5 then h * 0.06 else 0)
+		for _, i in ids do
+			local d = L.verts[i] - mid
+			out[i] = Vector2.new((d:Dot(side) - (s0 + s1) / 2) / cell + ms, (d:Dot(along) - a2) / cell + 0.5)
+		end
+	end
+	return out
+end
 -- several layers -> one mesh centred on its box, ready for EditableMesh. plain and smooth layers get no studs, smooth ones get soft shading
-function M.shape(layers: { Layer }, stud: number): Shape
+function M.shape(layers: { Layer }, stud: number, each: boolean?): Shape
 	local lo, hi = Vector3.one * 1e6, Vector3.one * -1e6
 	for _, L in layers do lo, hi = lo:Min(L.lo), hi:Max(L.lo + L.size) end
 	-- a perfectly flat piece has zero height and its light breaks (black ground): a tiny hidden triangle below gives it a body
@@ -90,6 +153,7 @@ function M.shape(layers: { Layer }, stud: number): Shape
 				(soft :: any)[q] = #S.n
 			end
 		end
+		local mine = if each and not plain then own(L, stud) else {}
 		local seen: { [number]: number } = {}
 		local flat: { [string]: number } = {}
 		for t = 1, #L.tris, 3 do
@@ -119,11 +183,12 @@ function M.shape(layers: { Layer }, stud: number): Shape
 				local axis = if ax >= ay and ax >= az then 0 elseif ay >= az then 1 else 2
 				local f = {}
 				for q, vi in { i, j, k } do
-					local key = vi * 3 + axis
+					local at = mine[vi]
+					local key = if at then -vi else vi * 3 + axis
 					local id = seen[key]
 					if not id then
 						local p = L.verts[vi]
-						table.insert(S.uv, (if axis == 0 then Vector2.new(p.Z, p.Y) elseif axis == 1 then Vector2.new(p.X, p.Z) else Vector2.new(p.X, p.Y)) / stud)
+						table.insert(S.uv, if at then at else (if axis == 0 then Vector2.new(p.Z, p.Y) elseif axis == 1 then Vector2.new(p.X, p.Z) else Vector2.new(p.X, p.Y)) / stud)
 						id = #S.uv
 						seen[key] = id
 					end

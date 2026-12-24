@@ -1,5 +1,5 @@
 """blender -b --python hd.py -- <Name>... : pets in high quality. No outline inside (the game does not show it), twice the facets, soft shadows of the shape in the colours"""
-import sys,os,time,math;sys.path[:0]=[os.getcwd()];sys.path.append(os.environ.get('PYLIB','lib'))
+import sys,os,time,math;sys.path[:0]=[os.getcwd()];sys.path.append('/private/tmp/claude-501/s/962044499055/scratchpad/bl/lib')
 import numpy as np,bpy,low,rig
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -28,7 +28,7 @@ def limbs(*a,**k):
 rig.limbs=limbs
 rig.low.sdfhull=lambda s,t:None
 _h=rig.low.hull
-if __name__=='__main__':
+if __name__=='__main__' and 'hd.py' in ' '.join(sys.argv):
     for n in sys.argv[sys.argv.index('--')+1:]:
         t=time.time();bpy.ops.wm.read_factory_settings(use_empty=True)
         try: r=rig.pack(n,float(os.environ.get('DENS',1.25)));print('HD',n,*r[:4],round(time.time()-t,1),'s',flush=True)
