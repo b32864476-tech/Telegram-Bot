@@ -5,7 +5,7 @@ local Shared = script.Parent.Parent.Shared
 local Puppet, Fx, World = require(script.Parent.Puppet), require(script.Parent.Fx), require(script.Parent.World)
 local L, Places, Theme, Anim = require(Shared.Logic), require(Shared.Places), require(Shared.Theme), require(Shared.Anim)
 local Config, Mut = require(Shared.Config), require(Shared.Mutations)
-local Sign = require(script.Parent.ui.Sign)
+local Sign, Kit = require(script.Parent.ui.Sign), require(script.Parent.ui.Kit)
 local M = {}
 M.others = true
 M.dizzy = {} :: { [Player]: number } -- until when the pets of a player are stunned by a boss
@@ -27,7 +27,7 @@ local folder = Instance.new("Folder")
 folder.Name, folder.Parent = "Pets", workspace
 local SIZE = 2.3
 type Pet = { film: boolean?, through: number?, power: any, daze: number, rate: number, going: boolean, air: number, tilt: number, pace: number, turn: number, trail: Trail?, tag: BillboardGui?, near: boolean, lunge: number, push: Vector3, kick: Vector3, hop: number, slot: number, rig: any, pos: Vector3, vel: Vector3, yaw: number, phase: number, seed: number, attack: number, joy: number, born: number, key: string }
-type Squad = { run: number?, key: string, pets: { Pet }, foe: any }
+type Squad = { skip: number?, even: number?, body: number?, run: number?, key: string, pets: { Pet }, foe: any }
 local squads: { [Player]: Squad } = {}
 local ray = RaycastParams.new()
 ray.FilterType = Enum.RaycastFilterType.Include
@@ -191,6 +191,17 @@ function M.step(even: number, t: number, parts: { BasePart }, frames: { CFrame }
 		end
 		local s = squads[p]
 		if not s then continue end
+		-- up to 15 teams of others: the far ones get fewer frames, on a phone sooner
+		local even, body = even + (s.even or 0), body + (s.body or 0)
+		if p ~= me then
+			local far = (r.Position - cam).Magnitude * (if Kit.touch or Fx.low then 2 else 1)
+			s.skip = (s.skip or 0) + 1
+			if s.skip < (if far > 240 then 3 elseif far > 150 then 2 else 1) then
+				s.even, s.body = even, body
+				continue
+			end
+			s.skip, s.even, s.body = 0, 0, 0
+		end
 		-- he stands: the even time of the frames; he runs: the time of his body
 		s.run = (s.run or 0) + (math.clamp(Vector3.new(r.AssemblyLinearVelocity.X, 0, r.AssemblyLinearVelocity.Z).Magnitude / 12, 0, 1) - (s.run or 0)) * (1 - math.exp(-even * 20))
 		local dt = even + (body - even) * s.run

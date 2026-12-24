@@ -4,6 +4,7 @@
 local RunS, Players = game:GetService("RunService"), game:GetService("Players")
 local Pets = require(script.Parent.Pets)
 local Hatch, Treadmill = require(script.Parent.Hatch), require(script.Parent.Treadmill)
+local World = require(script.Parent.World)
 local M = {}
 M.OUT, M.IN = 0.4, 0.6 -- seconds
 M.auto = false -- eggs are opened one after another: nobody comes back for the moment between two of them
@@ -64,6 +65,29 @@ local function through(p: Player, k: number)
 		faded[x] = if q > 0 then true else nil
 	end
 end
+-- several players on one treadmill stand in the same place: only the first of them is seen, never two bodies in each other
+local behind: { [Player]: number } = {}
+Players.PlayerRemoving:Connect(function(p) behind[p] = nil end)
+local function queue(dt: number)
+	local back: { [Player]: boolean } = {}
+	for _, x in World.toys do
+		if x.kind ~= "Treadmill" then continue end
+		local here: { Player } = {}
+		for _, p in Players:GetPlayers() do
+			local root = p ~= me and p.Character and p.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root and Treadmill.holds(x, root) then table.insert(here, p) end
+		end
+		local first = if Treadmill.mine(x) then me elseif x.first and table.find(here, x.first) then x.first else here[1]
+		x.first = first
+		for _, p in here do if p ~= first then back[p] = true end end
+	end
+	for p in back do behind[p] = behind[p] or 0 end
+	for p, k in behind do
+		local new = go(k, back[p] == true, dt)
+		behind[p] = if new > 0 or back[p] then new else nil
+		if others <= 0 or new > others then person(p, ease(new)) end
+	end
+end
 -- after the camera scripts of Roblox and BPS_Solid, which write the same property
 RunS:BindToRenderStep("BPS_Veil", Enum.RenderPriority.Camera.Value + 3, function(dt: number)
 	local now = os.clock()
@@ -76,6 +100,7 @@ RunS:BindToRenderStep("BPS_Veil", Enum.RenderPriority.Camera.Value + 3, function
 	-- the last write at 0 gives everything back as it was
 	if own > 0 or o1 > 0 then person(me, ease(own)) end
 	if others > 0 or o2 > 0 then for _, p in Players:GetPlayers() do if p ~= me then person(p, ease(others)) end end end
+	queue(dt)
 	if team > 0 or o3 > 0 then pets(ease(team)) end
 	for _, p in Players:GetPlayers() do through(p, ease(team)) end
 end)

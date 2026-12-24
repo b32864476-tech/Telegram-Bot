@@ -29,7 +29,7 @@ return {
 	Hunt = { walk = 5.5, run = 21, roam = 13, back = 9, see = 34, leash = 78, chance = 0.09, time = 13, rest = { 14, 30 }, damage = 14, lose = 0.05, after = 3, heal = 4, calm = 5 },
 	-- a boss visits every world with players in it: first after so many seconds, then every so many; it leaves when nobody fights it any more.
 	-- the whole loot goes to the player who did the most damage. secret, mythic: chance of its pet
-	Boss = { first = 75, every = 420, stay = 300, secret = 0.12, mythic = 0.02, gems = 30, size = 2.4 },
+	Boss = { first = 600, every = 1800, stay = 300, secret = 0.12, mythic = 0.02, gems = 30, size = 2.4 },
 	-- what the bosses of the five worlds do while players are around (client/BossActs), seconds between two attacks, how far they see, how long somebody is dizzy
 	BossActs = { list = { { "Stomp", "Charge", "Rain", "Roar", "Quake" }, { "Spin", "Quake", "Leap", "Rain", "Stomp" }, { "Leap", "Roar", "Rain", "Spin", "Stomp" }, { "Breath", "Rain", "Stomp", "Roar", "Leap" }, { "Charge", "Quake", "Roar", "Leap", "Rain" } } :: { { string } }, from = 5, to = 7.5, range = 80, stun = 2 },
 	-- special attacks of rare pets in a fight with a boss (client/PetPower): seconds between two of one pet, seconds until it lands, times the power of the pet; gap = seconds between two of one team

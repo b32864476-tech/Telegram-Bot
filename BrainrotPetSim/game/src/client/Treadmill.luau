@@ -457,6 +457,8 @@ local function inside(x: any, p: Vector3, more: number): boolean
 	return math.abs(r.X) < 3.6 + more and math.abs(r.Z - 0.4) < 7.4 + more and r.Y > DECK - 0.8 and r.Y < DECK + 4
 end
 function M.running(): boolean return on ~= nil end
+function M.holds(x: any, root: BasePart): boolean return inside(x, root.Position - V(0, FEET, 0), 0.6) end
+function M.mine(x: any): boolean return on == x end
 function M.again() off = nil end -- after the film of a new level he runs on
 local pose: any = nil -- the run; after the belt it melts into the normal animation
 local hop = false

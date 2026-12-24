@@ -368,12 +368,14 @@ function DO.Rain(x: any, on: () -> boolean)
 			table.insert(spots, r)
 		end
 	end
+	table.sort(spots, function(a, b) return a.Parent.Name < b.Parent.Name end) -- the same order on every screen
 	task.spawn(function()
 		for i = 1, 10 do
 			if not on() then return end
-			for n, r in spots do
+			for n = 1, math.min(#spots, 4) do -- four at a time; when more players are here, they take turns
+				local r = spots[if #spots > 4 then ((i - 1) * 4 + n - 1) % #spots + 1 else n]
 				local a, d = rng:NextNumber() * 2 * pi, if i % 3 == 1 then 0 else 7 + 15 * rng:NextNumber()
-				if n > 4 or not r.Parent then continue end
+				if not r.Parent then continue end
 				local at = r.Position + V(cos(a) * d, 0, sin(a) * d)
 				at = V(at.X, Pets.ground(at) or x.foot.Y, at.Z)
 				local R = 6.5

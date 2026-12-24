@@ -19,6 +19,10 @@ Groups:RegisterCollisionGroup("Scene")
 Groups:RegisterCollisionGroup("Sight")
 Groups:CollisionGroupSetCollidable("Scene", "Default", false)
 Groups:CollisionGroupSetCollidable("Scene", "Scene", false)
+-- 16 players share one server: they walk through each other, nobody is pushed off a treadmill or shut in at an egg
+Groups:RegisterCollisionGroup("People")
+Groups:CollisionGroupSetCollidable("People", "People", false)
+Groups:CollisionGroupSetCollidable("People", "Scene", false)
 local Act = Instance.new("RemoteFunction"); Act.Name = "Act"; Act.Parent = Net
 local Push = Instance.new("RemoteEvent"); Push.Name = "Push"; Push.Parent = Net
 local Target = Instance.new("RemoteEvent"); Target.Name = "Target"; Target.Parent = Net
@@ -42,7 +46,7 @@ local rng = Random.new()
 local now = os.time
 
 -- ---------- breakables ----------
-type B = { hp: number, max: number, kind: string, zone: number, pos: Vector3, by: { [Player]: number }, back: number, hunt: Player?, till: number?, bit: number? }
+type B = { hp: number, max: number, kind: string, zone: number, pos: Vector3, by: { [Player]: number }, back: number, hunt: Player?, till: number?, bit: number?, crew: { [number]: boolean }?, size: number? }
 local breaks: { { B } } = {}
 for w, world in Worlds do
 	breaks[w] = {}
@@ -149,6 +153,26 @@ local function leaders()
 end
 task.spawn(leaders)
 
+-- everybody gets an own place at the spawn: the middle first, then around it
+local SPOTS = {}
+for _, z in { 0, 7, -7 } do for _, x in { 0, -8, 8, -16, 16 } do table.insert(SPOTS, Vector3.new(x, 0, z)) end end
+table.insert(SPOTS, Vector3.new(0, 0, 14))
+local function place(p: Player, w: number): Vector3
+	local mid = Places.spawn(Worlds[w], w)
+	for _, o in SPOTS do
+		local free = true
+		for q in all do
+			local r = q ~= p and root(q)
+			if r and (r.Position - mid - o).Magnitude < 6 then free = false break end
+		end
+		if free then return mid + o end
+	end
+	return mid
+end
+local function person(c: Instance)
+	for _, o in c:GetDescendants() do if o:IsA("BasePart") then o.CollisionGroup = "People" end end
+	c.DescendantAdded:Connect(function(o) if o:IsA("BasePart") then o.CollisionGroup = "People" end end)
+end
 local looks: { [Player]: any } = setmetatable({}, { __mode = "k" }) :: any -- how he looks, true while Roblox is asked
 local function character(p: Player)
 	local d = all[p]
@@ -162,12 +186,13 @@ local function character(p: Player)
 		return Players:CreateHumanoidModelFromDescriptionAsync(desc or Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R6)
 	end)
 	if not p.Parent then return end
-	local at = CFrame.new(Places.spawn(Worlds[d.s.world], d.s.world) + Vector3.new(0, 3 * (Config.BodyScale - 1), 0)) * CFrame.Angles(0, math.rad(rng:NextInteger(-25, 25)), 0)
+	local at = CFrame.new(place(p, d.s.world) + Vector3.new(0, 3 * (Config.BodyScale - 1), 0)) * CFrame.Angles(0, math.rad(rng:NextInteger(-25, 25)), 0)
 	if ok and model and model:FindFirstChild("Torso") then
 		model.Name = p.Name
 		model:ScaleTo(Config.BodyScale)
 		local hum = model:FindFirstChildOfClass("Humanoid")
 		if hum and not hum:FindFirstChildOfClass("Animator") then Instance.new("Animator").Parent = hum end
+		person(model)
 		local old = p.Character
 		p.Character = model
 		model:PivotTo(at)
@@ -175,7 +200,7 @@ local function character(p: Player)
 		if old then old:Destroy() end
 	else
 		p:LoadCharacterAsync()
-		if p.Character then p.Character:PivotTo(at) end
+		if p.Character then person(p.Character); p.Character:PivotTo(at) end
 	end
 	local c = p.Character
 	if not c then return end
@@ -432,6 +457,12 @@ local function leader(w: number, b: B): Player?
 	end
 	return best
 end
+-- the more players in a world, the sooner everything comes back: with 16 of them twice as fast
+local function crowd(w: number): number
+	local n = 0
+	for _, d in all do if d.s.world == w then n += 1 end end
+	return 1 + math.max(n - 1, 0) / 15
+end
 local function reward(w: number, i: number, b: B)
 	local sum = 0
 	for _, x in b.by do sum += x end
@@ -482,11 +513,16 @@ local function reward(w: number, i: number, b: B)
 	end
 	b.by = {}
 	b.hp = 0
-	b.back = if b.kind == "Boss" then math.huge else now() + Config.Breakables[b.kind].respawn
+	b.back = if b.kind == "Boss" then math.huge else now() + Config.Breakables[b.kind].respawn / crowd(w)
 	if b.kind == "Boss" then bosses[w].next = now() + Config.Boss.every end
 	inWorld(w, "Break", i)
 end
 local function hurt(p: Player, w: number, i: number, b: B, power: number, crit: boolean)
+	if b.kind == "Boss" and b.crew and not b.crew[p.UserId] then -- it gets stronger with everybody who really fights, not with those who only stand in the world. Its bar does not jump
+		local n = b.size or 0
+		local k = if n > 0 then (1 + 0.6 * n) / (1 + 0.6 * (n - 1)) else 1
+		b.hp, b.max, b.size, b.crew[p.UserId] = b.hp * k, b.max * k, n + 1, true
+	end
 	local dmg = math.min(power, b.hp)
 	b.hp -= dmg
 	b.by[p] = (b.by[p] or 0) + dmg
@@ -594,7 +630,8 @@ task.spawn(function()
 					b.back, b.by, q.next = math.huge, {}, t + Config.Boss.every
 					inWorld(w, "BossGone", q.i)
 				end
-			elseif here == 0 then q.next = 0
+			elseif here == 0 then -- the clock goes on: leaving the world and coming back does not call the boss sooner
+				if q.next > 0 then q.next = math.max(q.next, t + 60) end
 			elseif q.next == 0 then q.next = t + Config.Boss.first
 			elseif t >= q.next then
 				local list = {}
@@ -603,7 +640,8 @@ task.spawn(function()
 				q.spot = rng:NextInteger(1, #Foes.Spots[w][b.zone])
 				local at = Foes.Spots[w][b.zone][q.spot]
 				b.pos = Places.Offset[w] + Vector3.new(at[1], at[2], at[3])
-				b.max = L.zone(w, b.zone).hp * Config.Breakables.Boss.hp * (1 + 0.6 * (here - 1))
+				b.max = L.zone(w, b.zone).hp * Config.Breakables.Boss.hp
+				b.crew, b.size = {}, 0
 				b.hp, b.by, b.back, q.till = b.max, {}, 0, t + Config.Boss.stay
 				q.act = os.clock() + 7
 				inWorld(w, "Boss", q.i, b.zone, q.spot, q.till, 1)

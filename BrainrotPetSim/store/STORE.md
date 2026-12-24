@@ -7,7 +7,7 @@
 ## Игра
 **Название:** Brainrot Pet Simulator
 
-**Заставки (1920x1080):** `thumbnail_1_main.png`, `thumbnail_3_worlds.png`
+**Заставка (1920x1080):** на сайте только `thumbnail_1_main.png`; `thumbnail_3_worlds.png` лежит про запас, не загружать
 **Иконка (1024x1024):** `icon.png`
 
 **Описание:**
