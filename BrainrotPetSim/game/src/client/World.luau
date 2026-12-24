@@ -218,7 +218,7 @@ function W.build(id: number, dead: any, ready: (() -> ())?, soon: number?)
 	W.clear()
 	local my = token
 	local data = require(RS:WaitForChild("Data"):WaitForChild("World" .. id) :: ModuleScript) :: any
-	W.id, W.data, W.progress, W.river = id, data, 0, W.RIVER[id]
+	W.id, W.data, W.progress, W.river, W.near = id, data, 0, W.RIVER[id], false
 	local O = Places.Offset[id]
 	local F = Instance.new("Folder")
 	F.Name = "World"
@@ -295,6 +295,7 @@ function W.build(id: number, dead: any, ready: (() -> ())?, soon: number?)
 			end
 		end
 		W.progress = 0.12 + 0.3 * n / #ground
+		if n >= 4 then W.near = true end -- the plates around the spawn lie there
 		breathe(30)
 	end
 	-- rivers and sea. The surface is a picture that runs; under it lies a floor, so it is only knee deep.

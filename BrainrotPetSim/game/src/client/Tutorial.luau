@@ -61,7 +61,8 @@ end
 -- The world goes on growing meanwhile, the nearest things first.
 -- film: begins right in the sky instead and ends behind the player (home); false: it could not be shown
 -- still: no look at the sky and no glide: the first picture is the player himself, or the first frame of the film
-function T.enter(sky: () -> boolean, ready: () -> boolean, film: ((home: CFrame) -> boolean)?, still: boolean?)
+-- quick: somebody who knows the game. The camera is his from the first moment, he can walk at once, only the colours of the sky melt away
+function T.enter(sky: () -> boolean, ready: () -> boolean, film: ((home: CFrame) -> boolean)?, still: boolean?, quick: (() -> ())?)
 	local cam = workspace.CurrentCamera
 	local me = Players.LocalPlayer
 	local spawn_ = nil :: CFrame?
@@ -91,6 +92,14 @@ function T.enter(sky: () -> boolean, ready: () -> boolean, film: ((home: CFrame)
 	local boot = me.PlayerGui:FindFirstChild("Boot")
 	local clear = false
 	t0 = os.clock()
+	if quick then
+		cam.CFrame, cam.FieldOfView = home(), 70
+		Cam.back(nil, home())
+		while not (ready() and (sky() or os.clock() - t0 > 4)) and os.clock() - t0 < 10 do RunS.RenderStepped:Wait() end
+		quick() -- the interface is there before the first picture
+		if boot then T.melt(boot, 0.2) end
+		return
+	end
 	while not (ready() and (sky() or os.clock() - t0 > 6)) do
 		cam.CFrame = if still then home() else high(os.clock() - t0)
 		if boot and not clear and not still and sky() then clear = true; T.melt(boot) end
@@ -108,10 +117,10 @@ function T.enter(sky: () -> boolean, ready: () -> boolean, film: ((home: CFrame)
 	end)
 	Cam.back(nil, home())
 end
-function T.melt(boot: Instance)
+function T.melt(boot: Instance, time: number?)
 	local back = boot:FindFirstChildOfClass("Frame") :: Frame
-	Fx.tween(back, 0.5, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine)
-	task.delay(0.6, function() boot:Destroy() end)
+	Fx.tween(back, time or 0.5, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine)
+	task.delay((time or 0.5) + 0.1, function() boot:Destroy() end)
 end
 
 -- ---------- arrows ----------

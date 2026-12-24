@@ -284,7 +284,7 @@ function M.set(w: number, fast: boolean?)
 	wanted = w
 	task.spawn(function()
 		-- at the start a coarse sky first, it is there four times sooner
-		for _, size in if fast then { 320, M.Size } else { M.Size } do
+		for _, size in if fast then { 160, 320, M.Size } else { M.Size } do
 		local out = {}
 		for f = 1, 6 do
 			clock, budget = os.clock(), if fast and size < M.Size then 0.014 else 0.006

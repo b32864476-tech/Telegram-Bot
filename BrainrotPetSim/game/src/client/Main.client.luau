@@ -1731,12 +1731,14 @@ if comet then task.spawn(function()
 	film_ = Meteor.prepare(comet, w0)
 end) end
 local fresh = (s.tutorial or 0) == 0 and (s.eggs or 0) == 0 and not info.long -- not the coins: a pass bought on the page of the game gives some at once
+-- everybody who has played before is in the game at once: no film, no flight of the camera, the interface stands in its place
+local quick = not comet and not fresh
 local back = false -- the interface is on the screen again
 local function arrive()
 	if back then return end
 	back = true
 	refreshHud()
-	cinema(false)
+	cinema(false, quick)
 end
 local function bagButton(): GuiObject?
 	return hud and hud.root:FindFirstChild("Pets", true) :: GuiObject?
@@ -1757,6 +1759,7 @@ Fuse.show, Fuse.bag, Fuse.landed = function() cinema(false) end, Meteor.bag, Met
 local shownSecret = false
 -- a new player sees the guide first, a lucky one at once the meteor; everybody else stands behind his player from the first picture on
 Tutorial.enter(function() return Sky.done(w0) end, function()
+	if quick then return World.id == w0 and World.near end -- the ground around him is there, the rest grows around him
 	return grown and (not comet or film_ == false or film_ ~= nil)
 end, function(home: CFrame): boolean
 	if comet then
@@ -1767,7 +1770,10 @@ end, function(home: CFrame): boolean
 	local ok, err = pcall(Tour.play, s, home)
 	if not ok then warn(err) end
 	return ok
-end, comet ~= nil or not fresh)
+end, comet ~= nil or not fresh, if quick then function()
+	refreshHud()
+	if not ((info.offline or 0) > 0 and info.long) then arrive() end -- with WELCOME BACK the interface waits for the coins
+end else nil)
 do
 	local away_ = info.offline or 0
 	if comet then
@@ -1793,7 +1799,7 @@ do
 		note(if fresh then "Welcome, " .. me.DisplayName .. "!" else "Welcome back, " .. me.DisplayName .. "!", true)
 	end
 end
-while prizeCard do task.wait(0.1) end
+while prizeCard or not grown do task.wait() end
 arrive()
 locked = false
 refreshHud()
