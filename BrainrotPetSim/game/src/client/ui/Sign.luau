@@ -105,12 +105,15 @@ function M.star(at: Instance, id: string, what: string, name: string, much: stri
 	g.Parent = at
 	return g
 end
+-- the bigger the pet, the bigger its word: seen at once from afar
+local GROWN: { [string]: { any } } = { BIG = { 58, Color3.fromRGB(92, 214, 255) }, LARGE = { 66, Color3.fromRGB(255, 176, 46) }, HUGE = { 78, Color3.fromRGB(255, 74, 74) } }
 -- over the head of a pet that follows a player: mutation, name in the colours of the rarity, size, boost. What it does not have is not written
 function M.tag(on: BasePart, up: number, x: { name: string, rarity: string, boost: string, color: Color3, far: number, label: string?, look: string?, size: string? }): BillboardGui
 	local list = {}
 	if x.label then table.insert(list, { n = "Mutation", t = x.label, h = 46, shine = x.look }) end
 	table.insert(list, { n = "Name", t = x.name, h = 62, rare = x.rarity })
-	if x.size then table.insert(list, { n = "Size", t = x.size, h = 40, c = WHITE }) end
+	local grown = if x.size then GROWN[x.size] else nil
+	if grown then table.insert(list, { n = "Size", t = x.size, h = grown[1], c = grown[2] }) end
 	table.insert(list, { n = "Boost", t = x.boost, h = 48, c = x.color:Lerp(WHITE, 0.12) })
 	local h = 10
 	for _, q in list do h += q.h * 0.94 end
