@@ -114,6 +114,11 @@ Kit.drawPet = function(v: any, name: string)
 		local folder = if string.sub(name, 1, 4) == "pet_" then "Pets" else "Eggs"
 		local t0 = os.clock()
 		local m = Mesh.get(folder, string.sub(name, 5))
+		for _ = 1, 8 do -- a picture is never given up while its window stands
+			if m or os.clock() - t0 > 0.5 and not v.Parent then break end
+			task.wait(1)
+			m = Mesh.get(folder, string.sub(name, 5))
+		end
 		local late = os.clock() - t0 > 0.5
 		if not m then return end
 		-- a model that is ready is drawn at once, before the picture gets its parent: that is fine, only a closed window is not
@@ -580,29 +585,20 @@ local function travel(w: number, z: number)
 	close()
 	Target:FireServer(nil)
 	Pets.target = nil
-	if w == World.id then -- same world: short warp
+	if w == World.id then -- same world: a great leap over the island
 		local ok, msg = Act:InvokeServer("Travel", w, z)
 		if not ok then note(msg or "Not now", false) return end
-		local _, root = character()
-		if not root then return end
 		locked = true
-		local cover = Kit.new("Frame", { BackgroundColor3 = Color3.fromHex(Data.worlds[w].zones[math.max(z, 1)].color), BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 30, Parent = topFull })
-		root.Anchored = true
-		Fx.sound("whoosh", 1.3)
-		local a = root.CFrame
-		Fx.run(0.6, function(k)
-			root.CFrame = a * CFrame.new(0, 9 * k * k, 0) * CFrame.Angles(0, 12 * k * k, 0)
-			cover.BackgroundTransparency = 1 - Fx.smooth((k - 0.4) / 0.6)
-		end)
-		local b = landing(w, z)
-		Fx.run(0.6, function(k)
-			root.CFrame = b * CFrame.new(0, 10 * (1 - k) ^ 2, 0) * CFrame.Angles(0, 9 * (1 - k) ^ 2, 0)
-			cover.BackgroundTransparency = Fx.smooth(k * 1.6)
-		end)
-		root.Anchored = false
-		cover:Destroy()
-		Fx.burst(b.Position - Vector3.new(0, 2.5, 0), Color3.fromHex(Data.worlds[w].zones[math.max(z, 1)].color), 26, 20, 1.4)
-		Fx.sound("reveal", 1.4, 0.4)
+		cinema(true)
+		local fine, err = pcall(Travel.hop, landing(w, z), z, Color3.fromHex(Data.worlds[w].zones[math.max(z, 1)].color))
+		if not fine then
+			warn(err)
+			Travel.reset()
+			Cam.back()
+			local _, root = character()
+			if root then root.Anchored = false end
+		end
+		cinema(false)
 		locked = false
 		return
 	end
@@ -918,9 +914,10 @@ function On.State(st: any, t: number, session: number)
 	refreshHud()
 	if win and not spinning and not locked and win.name ~= "Settings" then build(win.name, false) end
 end
-Travel.tell = function(stage: string) task.spawn(function() Act:InvokeServer("Trip", stage) end) end
-function On.Trip(p: Player, stage: string, w: number)
-	if p ~= me and p.Character and World.id == w then Travel.watch(p.Character, stage, w) end
+Travel.tell = function(stage: string, z: number?) task.spawn(function() Act:InvokeServer("Trip", stage, z) end) end
+function On.Trip(p: Player, stage: string, w: number, z: number?)
+	if p == me or not p.Character or World.id ~= w then return end
+	if stage == "hop" then Travel.seen(p.Character, landing(w, z or 0), Color3.fromHex(Data.worlds[w].zones[math.max(z or 1, 1)].color)) else Travel.watch(p.Character, stage, w) end
 end
 function On.Money(c: number, g: number, total: number, stats: any, quests: any)
 	if s then
@@ -1007,7 +1004,11 @@ function On.Break(i: number)
 	World.breakable(i, false)
 	if Pets.target == b then Pets.target = nil; Pets.celebrate() end
 end
-function On.Back(i: number) World.breakable(i, true) end
+function On.Back(i: number, mut: string?)
+	local b = World.breaks[i]
+	if b then b.mut = mut end
+	World.breakable(i, true)
+end
 On.Hunt, On.Health, On.Fell = Roam.hunt, Roam.health, Roam.fell
 Boss.now = now
 local Acts = require(C.BossActs)

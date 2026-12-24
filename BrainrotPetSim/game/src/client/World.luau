@@ -37,6 +37,7 @@ W.RIVER = {
 W.river = W.RIVER[1] :: any
 
 local Block = require(script.Parent.Block)
+local Puppet, Mut = require(script.Parent.Puppet), require(Shared.Mutations)
 local function solid(size: Vector3, cf: CFrame, class: string?): BasePart
 	local p = Instance.new(class or "Part") :: any
 	p.Anchored, p.Size, p.CFrame, p.Transparency, p.CanTouch, p.CastShadow = true, size, cf, 1, false, false
@@ -151,7 +152,8 @@ function W.breakable(i: number, alive: boolean, quick: boolean?)
 	if b.wall then b.wall.CanCollide = alive end
 	if alive then
 		b.hp = 1
-		local m = Mesh.get("Props", b.model or b.kind)
+		local look = if b.foe and not b.boss then Mut.get(b.mut) else nil
+		local m = Mesh.get("Props", if look then b.model .. "#" .. look.id else b.model or b.kind)
 		if not m or b.parts then return end
 		b.high = math.clamp(m.center.Y + m.size.Y / 2 + 2.4, 12.6, 19) -- where its name hangs: above a halo too, see Plates
 		if b.home then -- it comes back where it lives, not where it was beaten
@@ -159,6 +161,8 @@ function W.breakable(i: number, alive: boolean, quick: boolean?)
 			if b.wall then b.wall.CFrame = b.cf * b.wallAt; Block.move(b, b.wall.Position.X, b.wall.Position.Z) end
 		end
 		b.parts, b.items = Mesh.place(m, b.cf, Vector3.one * b.s, W.folder), m.items
+		if b.aura then b.aura:Destroy(); b.aura = nil end
+		if look then b.aura, b.auraAt = Puppet.shell(m, look, b.s, W.folder), CFrame.new(m.center * b.s); b.aura.CFrame = b.cf * b.auraAt end
 		if not b.wall then -- nobody walks through it while it stands there
 			local wide = if b.foe and (b.foe.act == "bird" or b.foe.act == "spider") then 0.5 else 0.8 -- wings and long legs are no wall
 			local size = m.size * b.s * Vector3.new(wide, 0.94, wide)
@@ -180,6 +184,12 @@ function W.breakable(i: number, alive: boolean, quick: boolean?)
 	elseif b.parts then
 		for _, p in b.parts do p:Destroy() end
 		b.parts = nil
+	end
+	if not alive and b.aura then -- the last sparks burn out by themselves
+		local a = b.aura
+		b.aura = nil
+		for _, e in a:GetChildren() do if e:IsA("ParticleEmitter") then e.Enabled = false elseif e:IsA("Light") then e:Destroy() end end
+		task.delay(2.5, function() a:Destroy() end)
 	end
 end
 
@@ -449,11 +459,7 @@ function W.build(id: number, dead: any, ready: (() -> ())?, soon: number?)
 					local s2 = Vector3.new(tr * sc.X, size.Y * 0.9, tr * sc.Z)
 					solid(s2, cf * CFrame.new(0, size.Y * 0.45, 0))
 					Block.add(cf * CFrame.new(0, size.Y * 0.45, 0), s2, cf.Position.Y)
-					if not starts(kind, "Lamp") then -- the leaves, two boxes one over the other
-						Block.wall(cf * CFrame.new(mid.X, size.Y * 0.56, mid.Z), Vector3.new(size.X * 0.84, size.Y * 0.36, size.Z * 0.84), true)
-						Block.wall(cf * CFrame.new(mid.X, size.Y * 0.85, mid.Z), Vector3.new(size.X * 0.6, size.Y * 0.28, size.Z * 0.6), true)
-					end
-					Block.wall(cf * CFrame.new(0, size.Y * 0.45, 0), s2, tr > 2)
+					Block.wall(cf * CFrame.new(0, size.Y * 0.45, 0), s2, tr > 2) -- only the trunk: the camera goes through leaves
 					local cr = CROWN[kind]
 					if cr then
 						local d = math.min(size.X, size.Z) * cr
@@ -465,7 +471,7 @@ function W.build(id: number, dead: any, ready: (() -> ())?, soon: number?)
 					local s2, at = Vector3.new(size.X * k, size.Y * 0.9, size.Z * k), cf * CFrame.new(mid.X, size.Y * 0.45, mid.Z)
 					solid(s2, at)
 					Block.add(at, s2, cf.Position.Y)
-					Block.wall(at, Vector3.new(size.X * 0.85, size.Y * 0.9, size.Z * 0.85), true)
+					if kind ~= "Bush" then Block.wall(at, Vector3.new(size.X * 0.85, size.Y * 0.9, size.Z * 0.85), true) end
 				elseif kind == "Windmill" then
 					Block.add(cf * CFrame.new(mid), Vector3.new(size.X * 0.42, size.Y, size.Z * 0.42), cf.Position.Y)
 					Block.wall(cf * CFrame.new(mid), Vector3.new(size.X * 0.42, size.Y, size.Z * 0.42), true)
@@ -566,6 +572,7 @@ function W.build(id: number, dead: any, ready: (() -> ())?, soon: number?)
 		W.progress = 0.42 + 0.5 * n / #order
 	end
 	for i in W.breaks do
+		W.breaks[i].mut = if dead and dead.muts then dead.muts[tostring(i)] else nil
 		if not dead or dead[tostring(i)] ~= 0 then W.breakable(i, true, true) else W.breaks[i].alive = false end
 		breathe(6)
 		if not live() then return end

@@ -52,6 +52,16 @@ local function aura(on: BasePart, m: any, size: number)
 		s.Parent = on
 	end
 end
+-- the particles and the light of a mutation for a body that is not a puppet (an enemy): an unseen shell as big as its whole model
+function P.shell(m: any, look: any, scale: number, parent: Instance): BasePart
+	local shell = Instance.new("Part")
+	shell.Name, shell.Transparency, shell.Size = "Aura", 1, m.size * scale
+	shell.Anchored, shell.CanCollide, shell.CanTouch, shell.CanQuery, shell.CastShadow, shell.Massless = true, false, false, false, false, true
+	shell.Parent = parent
+	aura(shell, look, (m.center.Y + m.size.Y / 2) * scale)
+	for _, e in shell:GetChildren() do if e:IsA("ParticleEmitter") and e.Name ~= "Shine" then e.Rate *= 2.5 end end -- an enemy is much bigger than a pet
+	return shell
+end
 local RAD = CFrame.fromOrientation
 
 -- free inside the borders, softer and softer near them, never outside

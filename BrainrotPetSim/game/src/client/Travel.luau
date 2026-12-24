@@ -17,7 +17,7 @@ local Cam = require(script.Parent.Cam)
 local FEET = 3 * BODY -- from the middle of the player down to the ground
 local T = {}
 T.busy = false
-T.tell = nil :: ((string) -> ())? -- lets the server show my trip to the others
+T.tell = nil :: ((string, number?) -> ())? -- lets the server show my trip to the others
 T.gui = nil :: Frame?
 T.quiet = nil :: (() -> ())?
 T.show = nil :: (() -> ())?
@@ -530,6 +530,177 @@ function T.play(from: number, w: number, go: () -> CFrame?): boolean
 	task.delay(1.1, function() home:Destroy() end)
 	heal(c2, stones, foot, st.b, 1)
 	return ok
+end
+-- ---------- inside one world: a leap over the island like a comet. He crouches, the ground cracks with light, he shoots up, flies head first
+-- in a high arc over the zones, rolls once around himself, turns over in the dive and lands on one knee. Everything is counted from the time, no black screen
+local SET = 0.85 -- seconds of the crouch
+local DOWN = 1.75 -- of the landing
+local SPRING: { any } = { { 0, "stand" }, { 0.32, "gather" }, { 0.5, "surge" }, { 0.76, "load" }, { SET, "fly" } }
+local function leap(char: Model, root: BasePart, to: CFrame, dye: Color3, mine: boolean, each: (string, number, Vector3, Vector3) -> ())
+	local a = CF(root.Position) * A(0, select(2, root.CFrame:ToOrientation()), 0)
+	local footA, footB = a.Position - V(0, FEET, 0), to.Position - V(0, FEET, 0)
+	local way = V(to.X - a.X, 0, to.Z - a.Z)
+	local dir = if way.Magnitude > 3 then way.Unit else a.LookVector
+	local long = math.clamp(0.95 + way.Magnitude / 420, 1.25, 2.2)
+	local high = math.clamp(34 + way.Magnitude * 0.2, 46, 130)
+	local face = CFrame.lookAt(Vector3.zero, dir)
+	local pose: any = { k = 0, pose = Body.POSE.stand }
+	if mine then Body.fly = pose else Body.others[char] = pose end
+	local function snd(n: string, pitch: number, v: number) Fx.sound(n, pitch, v, if mine then nil else root) end
+	-- the crouch
+	local energy, calm = Vfx.charge(footA, dye, BODY)
+	snd("rise", 1.5, 0.7)
+	Fx.run(SET, function(k)
+		local t = k * SET
+		pose.k, pose.pose = smooth(t / 0.16), Body.track(SPRING, t)
+		local low = smooth((t - 0.1) / 0.5)
+		energy.set(low, smooth((t - 0.45) / 0.35))
+		local shiver = 0.05 * low
+		root.CFrame = CF(a.Position) * a.Rotation:Lerp(face, smooth(t / 0.45)) * CF(sin(t * 71) * shiver, 0, 0)
+		each("set", t, a.Position, dir)
+	end)
+	-- the leap: two ribbons of light behind him
+	calm()
+	Vfx.blast(footA, dye, 0.55, true)
+	snd("boom", 1.15, 0.8); snd("pass", 1.3, 1); snd("whoosh", 0.8, 1)
+	if mine then Fx.shake(1.1) end
+	local own: { Instance } = {}
+	for i = -1, 1, 2 do
+		local p, q = Instance.new("Attachment"), Instance.new("Attachment")
+		p.Position, q.Position = V(0.95 * i * BODY, -1.6 * BODY, 0), V(0.4 * i * BODY, -1.6 * BODY, 0)
+		local tr = Instance.new("Trail")
+		tr.Attachment0, tr.Attachment1, tr.Lifetime, tr.LightEmission, tr.LightInfluence, tr.FaceCamera, tr.MinLength = p, q, 0.42, 0.35, 0, true, 0.05
+		tr.Color = ColorSequence.new(dye:Lerp(Color3.new(1, 1, 1), 0.3), dye)
+		tr.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(0.6, 0.45), NumberSequenceKeypoint.new(1, 1) })
+		tr.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0) })
+		p.Parent, q.Parent, tr.Parent = root, root, root
+		for _, x in { p, q, tr } do table.insert(own, x) end
+	end
+	local function at(e: number): Vector3 return a.Position:Lerp(to.Position, e) + V(0, high * 4 * e * (1 - e), 0) end
+	local rings, was = 0, a.Position
+	Fx.run(long, function(k)
+		local e = k + 0.09 * sin(k * 2 * pi) -- quick away, a breath at the top, quick down
+		local p = at(e)
+		local v = at(min(e + 0.01, 1)) - at(max(e - 0.01, 0))
+		local climb = math.atan2(v.Y, V(v.X, 0, v.Z).Magnitude)
+		-- leans into its way; in the last third it goes on over the head until the feet are below again
+		local lean = (pi / 2 - climb) * smooth(k / 0.12)
+		lean += (2 * pi - lean) * smooth((k - 0.66) / 0.31)
+		local roll = 2 * pi * smooth((k - 0.2) / 0.4)
+		pose.k = 1
+		local open = smooth((k - 0.62) / 0.1)
+		local list = { { 0, "fly" }, { 0.66, "fly" }, { 0.8, "tuck" }, { 0.92, "touch" }, { 1, "land" } }
+		pose.pose = if open > 0 then Body.track(list, k) else Body.track({ { 0, "fly" }, { 1, "fly" } }, k)
+		root.CFrame = CF(p) * face:Lerp(to.Rotation, smooth((k - 0.7) / 0.3)) * A(-lean, 0, 0) * A(0, roll, 0)
+		if rings < 3 and k > 0.07 + rings * 0.09 then
+			rings += 1
+			Vfx.ring(p, if rings % 2 == 1 then Color3.new(1, 1, 1) else dye, 20)
+		end
+		was = p
+		each("fly", k, p, dir)
+	end)
+	-- down on one knee
+	root.CFrame = to
+	for _, x in own do if x:IsA("Trail") then x.Enabled = false end end
+	task.delay(0.8, function() for _, x in own do x:Destroy() end end)
+	Vfx.blast(footB, dye, 0.5, false)
+	Vfx.ring(footB + V(0, 0.4, 0), dye, 34)
+	Fx.burst(footB + V(0, 0.6, 0), Color3.fromRGB(226, 214, 190), 16, 20, 2.2, true)
+	snd("boom", 1.2, 0.9); snd("stones", 1.2, 0.5)
+	if mine then Fx.shake(1.2) end
+	Fx.run(DOWN, function(k)
+		local t = k * DOWN
+		pose.pose, pose.k = Body.track(LANDING, t * 2.15), 1 - smooth((t - 1.4) / 0.34)
+		root.CFrame = to
+		each("land", t, to.Position, dir)
+	end)
+	if mine then Body.fly = nil elseif Body.others[char] == pose then Body.others[char] = nil end
+end
+-- somebody else leaps
+function T.seen(char: Model, to: CFrame, dye: Color3)
+	local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root or near(root.Position) <= 0 and near(to.Position) <= 0 then return end
+	pcall(leap, char, root, to, dye, false, function() end)
+	Body.others[char] = nil
+end
+-- my own leap, with the camera: it falls back, flies behind him over the island and comes to rest in his own camera
+function T.hop(to: CFrame, z: number, dye: Color3)
+	local char = Players.LocalPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if T.busy or not char or not root then return end
+	T.busy = true
+	if T.tell then T.tell("hop", z) end
+	root.Anchored = true
+	local cam = workspace.CurrentCamera
+	cam.CameraType = Enum.CameraType.Scriptable
+	local start, fov0 = cam.CFrame, cam.FieldOfView
+	local zoom = math.clamp((start.Position - root.Position).Magnitude, 9, 34)
+	local air, still = Fx.loop("wind")
+	T.quiet = function() still(0.3) end
+	local speed, slow = Vfx.speed()
+	local pitch = math.rad(18)
+	local aim = (to.LookVector * cos(pitch) - V(0, sin(pitch), 0)).Unit
+	local focus = to.Position + V(0, 1.5, 0)
+	local final = CFrame.lookAt(focus - aim * zoom, focus)
+	local flat0 = V(start.X - root.Position.X, 0, start.Z - root.Position.Z)
+	local eye, look = start.Position, root.Position
+	local last, moved = os.clock(), false
+	local from, fromFov = start, fov0
+	local rest0 = final.Position - to.Position
+	Body.stay[char] = root.CFrame -- the pets stay on the ground
+	leap(char, root, to, dye, true, function(stage: string, t: number, p: Vector3, dir: Vector3)
+		local now = os.clock()
+		local dt = min(now - last, 0.05)
+		last = now
+		if stage == "set" then -- only a little nearer: it turns behind him in the air, where nothing is in its way
+			local k = smooth(t / SET)
+			local d0 = if flat0.Magnitude > 1 then flat0.Unit else -dir
+			local r = max(flat0.Magnitude, 4) * (1 - k) + 17 * k
+			eye = V(p.X, 0, p.Z) + d0 * r + V(0, start.Y + (p.Y + 8 - start.Y) * k, 0)
+			look = p + V(0, 1.5 - 1.2 * k, 0)
+			cam.CFrame = start.Rotation:Lerp(CFrame.lookAt(eye, look).Rotation, smooth(t / 0.4)) + eye
+			cam.FieldOfView = fov0 + (60 - fov0) * k
+			air(0.15 * k, 0.8)
+		elseif stage == "fly" then
+			if not moved and t > 0.3 then moved = true; Body.stay[char] = to * CF(0, 0, zoom + 14) end -- the pets wait over there and come running
+			local far = smooth(t / 0.25)
+			local side = V(-dir.Z, 0, dir.X)
+			local rest = smooth((t - 0.6) / 0.4)
+			-- always the same distance to him: only the side from which he is seen turns, until it is the side of his own camera
+			local flat1 = V(rest0.X, 0, rest0.Z)
+			local turn = math.atan2((-dir):Cross(flat1.Unit).Y, (-dir):Dot(flat1.Unit))
+			local d0 = if flat0.Magnitude > 1 then flat0.Unit else -dir
+			local turn0 = math.atan2(d0:Cross(-dir).Y, d0:Dot(-dir))
+			local wide = 16 + 3 * far
+			local goal = p + A(0, turn * rest - turn0 * (1 - smooth(t / 0.4)), 0) * -dir * (wide + (flat1.Magnitude - wide) * rest) + side * 5 * sin(t * pi) * (1 - rest) + V(0, 4 + 5 * smooth((t - 0.12) / 0.4) + (rest0.Y - 9) * rest, 0)
+			eye += (goal - eye) * (1 - math.exp(-dt * (3.5 + 9 * smooth(t / 0.35))))
+			look += (p + dir * 6 * (1 - rest) - look) * (1 - math.exp(-dt * 16))
+			local x = 0.25 * (1 - rest) * smooth(t / 0.1)
+			local jog = V(math.noise(now * 15, 1), math.noise(now * 17, 5), math.noise(now * 13, 9)) * x
+			cam.CFrame = CFrame.lookAt(eye + jog, look) * A(0, 0, -0.1 * sin(t * 2 * pi))
+			cam.FieldOfView = 60 + 18 * sin(min(t * 1.25, 1) * pi) ^ 0.7
+			speed(CF(eye) * CFrame.lookAt(Vector3.zero, dir) * A(-pi / 2, 0, 0), smooth(t / 0.15) * (1 - smooth((t - 0.7) / 0.2)) * 0.8)
+			air(0.35 + 0.6 * sin(t * pi), 0.8 + 0.7 * t)
+			from, fromFov = cam.CFrame, cam.FieldOfView
+		else
+			if T.show and t > 0.5 then T.show() end
+			if t < 0.05 then slow() end
+			air(0, 1)
+			local k = smooth(t / (DOWN - 0.15))
+			local low = CFrame.lookAt(focus - (to.LookVector * cos(pitch * 0.5) - V(0, sin(pitch * 0.5), 0)).Unit * zoom * 0.8 , to.Position)
+			cam.CFrame = from:Lerp(low, smooth(t / 0.7)):Lerp(final, k)
+			cam.FieldOfView = fromFov + (70 - fromFov) * smooth(t / 0.9)
+		end
+	end)
+	still(0.4)
+	T.quiet = nil
+	root.CFrame = to
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.Anchored = false
+	cam.CFrame, cam.FieldOfView = final, 70
+	Cam.back()
+	Body.stay[char] = nil
+	T.busy = false
 end
 T.broken, T.heal, T.rubble, T.splash = crack, heal, rubble, splash
 return T

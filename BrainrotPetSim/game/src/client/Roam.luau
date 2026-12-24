@@ -74,7 +74,7 @@ local function move(b: any, dt: number, clock: number, root: BasePart?)
 	end
 	b.prey, b.face = nil, nil
 	local pets = b.fight ~= nil and now - b.fight < 1.7
-	local goal: Vector3?, fast = nil, H.walk
+	local goal: Vector3?, fast = nil, H.walk * (0.75 + 0.1 * r.seed)
 	local hunt = b.hunt
 	if hunt then r.last = { p = hunt.p, at = now } end -- the server may end the hunt a moment before the pets are seen
 	if pets or M.mine and M.mine() == b then
@@ -110,13 +110,13 @@ local function move(b: any, dt: number, clock: number, root: BasePart?)
 			end
 		end
 	else
-		local every = 5.5 + r.seed * 0.7
+		local every = 3.6 + r.seed * 0.5
 		local n = math.floor((clock + b.i * 3.1) / every)
 		if n ~= r.n then
 			r.n, r.stuck = n, 0
 			local rnd = Random.new(b.i * 7919 + n % 100000)
-			local a, far = rnd:NextNumber(0, 2 * math.pi), rnd:NextNumber(4, H.roam)
-			r.dest = if rnd:NextNumber() < 0.3 then nil else b.home.Position + V(math.cos(a) * far, 0, math.sin(a) * far)
+			local a, far = rnd:NextNumber(0, 2 * math.pi), rnd:NextNumber(0.35, 1) * H.roam
+			r.dest = if rnd:NextNumber() < 0.12 then nil else b.home.Position + V(math.cos(a) * far, 0, math.sin(a) * far)
 		end
 		goal = r.dest
 		if r.last then -- the player is gone: it looks after him for a moment
@@ -136,6 +136,7 @@ local function move(b: any, dt: number, clock: number, root: BasePart?)
 	if v > 0.7 and b.mob then b.way = if (b.cf.Rotation * CFrame.Angles(0, b.mob.yaw, 0)).LookVector:Dot(r.v.Unit) > 0.35 then -1 else 1 end -- the models look along +Z
 	if (r.pos - b.cf.Position).Magnitude > 0.002 then
 		b.cf = b.cf.Rotation + r.pos
+		if b.aura then b.aura.CFrame = b.cf * b.auraAt end
 		if b.wall and b.wallAt then
 			b.wall.CFrame = b.cf * b.wallAt
 			Block.move(b, b.wall.Position.X, b.wall.Position.Z)

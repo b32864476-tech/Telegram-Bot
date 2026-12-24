@@ -196,6 +196,12 @@ function L.damage(s: State, w: number, z: number, now: number): number
 	if L.teamPower(s) <= 0 then return 0 end -- only pets fight
 	return (L.teamPower(s) + Config.ClickDamage) * L.boost(s, "dmg", w, z, now)
 end
+-- how much tougher an enemy or a boss is than the plain health of its zone, and how many more coins it gives
+function L.foe(w: number, z: number, mut: string?): number
+	local k = Config.Foe.k[w][z]
+	local m = Mut.get(mut)
+	return if m then k * (1 + (m.mult - 1) * Config.Foe.tough) else k
+end
 function L.reward(s: State, kind: string, w: number, z: number, now: number, event: boolean): number
 	local base = L.zone(w, z).reward * Config.Breakables[kind].reward * Config.Ease.coins
 	local m = L.boost(s, "coins", w, z, now) * (if event then Config.EventMult else 1)

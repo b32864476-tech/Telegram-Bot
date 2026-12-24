@@ -18,16 +18,16 @@ return {
 	-- time: seconds of running for one reward, fast: so much quicker with every level
 	Mill = { max = { 4, 5, 6, 7, 8 }, price = 120, step = 1.6, coins = 0.8, speed = { 2, 2, 3, 3, 3 }, time = 15, fast = 0.25 },
 	-- a win in an arena pays what the team earns in so many seconds of fighting in the best open zone; least and most: times the reward of that zone
-	Arena = { time = 30, least = 15, most = 90, wait = 60 },
+	Arena = { time = 10, least = 4, most = 24, wait = 60 },
 	-- the Fusion Lab: seconds every pet adds to the work; gem: so many seconds are skipped for one gem; how strong the new pet is compared with the strongest one put in: from low to same, to better, to much;
 	-- the chances grow from the first number to the second: weak pets around one strong pet help little, five equal ones help most. All of it stands in the window
 	Fuse = { time = { Common = 12, Uncommon = 30, Rare = 60, Epic = 150, Legendary = 360, Secret = 720, Mythic = 1200 }, gem = 12, low = 0.85, same = 1.5, better = 4, much = 12, oddsBetter = { 18, 48 }, oddsMuch = { 2, 12 } } :: any,
 	-- multipliers of hp and reward
-	Breakables = { Coins = { hp = 1, reward = 1, respawn = 6 }, Crate = { hp = 3, reward = 3.3, respawn = 9 }, PiggyBank = { hp = 8, reward = 9.5, respawn = 14 }, Chest = { hp = 25, reward = 32, respawn = 45 }, ChestSecret = { hp = 60, reward = 90, respawn = 120 }, Boss = { hp = 230, reward = 340, respawn = 420 } } :: { [string]: { hp: number, reward: number, respawn: number } },
+	Breakables = { Coins = { hp = 1, reward = 1, respawn = 6 }, Crate = { hp = 3, reward = 3.3, respawn = 9 }, PiggyBank = { hp = 8, reward = 9.5, respawn = 14 }, Chest = { hp = 25, reward = 32, respawn = 45 }, ChestSecret = { hp = 60, reward = 90, respawn = 120 }, Boss = { hp = 300, reward = 500, respawn = 420 } } :: { [string]: { hp: number, reward: number, respawn: number } },
 	-- ordinary enemies walk (studs per second) up to `roam` studs around their place. Now and then one hunts a player within `see` studs: chance every half second, for `time` seconds,
 	-- never faster than the player; `rest`: quiet seconds afterwards. A blow takes `damage` of 100 HP, who is beaten loses the part `lose` of his coins.
 	-- Nobody is hunted before he has beaten `after` enemies. heal: HP per half second when `calm` seconds passed without a blow
-	Hunt = { walk = 5.5, run = 21, roam = 13, back = 9, see = 34, leash = 78, chance = 0.09, time = 13, rest = { 14, 30 }, damage = 14, lose = 0.05, after = 3, heal = 4, calm = 5 },
+	Hunt = { walk = 7.5, run = 21, roam = 24, back = 9, see = 38, leash = 88, chance = 0.2, time = 14, rest = { 8, 18 }, damage = 14, lose = 0.05, after = 3, heal = 4, calm = 5 },
 	-- a boss visits every world with players in it: first after so many seconds, then every so many; it leaves when nobody fights it any more.
 	-- the whole loot goes to the player who did the most damage. secret, mythic: chance of its pet
 	Boss = { first = 600, every = 1800, stay = 300, secret = 0.12, mythic = 0.02, gems = 30, size = 2.4 },
@@ -35,6 +35,9 @@ return {
 	BossActs = { list = { { "Stomp", "Charge", "Rain", "Roar", "Quake" }, { "Spin", "Quake", "Leap", "Rain", "Stomp" }, { "Leap", "Roar", "Rain", "Spin", "Stomp" }, { "Breath", "Rain", "Stomp", "Roar", "Leap" }, { "Charge", "Quake", "Roar", "Leap", "Rain" } } :: { { string } }, from = 5, to = 7.5, range = 80, stun = 2 },
 	-- special attacks of rare pets in a fight with a boss (client/PetPower): seconds between two of one pet, seconds until it lands, times the power of the pet; gap = seconds between two of one team
 	Special = { Legendary = { every = 12, hit = 2.2, mult = 8 }, Secret = { every = 16, hit = 3, mult = 15 }, gap = 3 } :: any,
+	-- how tough the enemies of every zone are: times the health of Breakables, and the coins grow with it. An average team needs 5 to 10 seconds for one;
+	-- first: the enemies a new player beats before the usual health counts. mut: how often one comes back mutated; tough: how much of the strength of a mutation goes into its health
+	Foe = { k = { { 2.5, 4, 5, 5.5 }, { 5.5, 6, 6, 6.5 }, { 6.5, 6.5, 7, 7 }, { 4.4, 4.4, 4.4, 4.4 }, { 3.5, 3.4, 3.2, 3.1 } }, first = 3, mut = 0.09, tough = 0.35 },
 	GemChance = 0.05,
 	-- everything here costs coins; the price of the next level is `grow` times higher
 	Upgrades = {

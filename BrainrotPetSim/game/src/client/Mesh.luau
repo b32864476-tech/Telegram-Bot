@@ -373,20 +373,10 @@ local function dress(p: BasePart, neon: boolean)
 	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 end
 -- folder: Pets, Props, Ground, Eggs. collide: the shape the physics feels, all: its glowing pieces too
-function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?, all: boolean?): Model?
-	local key = folder .. "/" .. name
-	if cache[key] then return cache[key] end
-	if busy[key] then
-		table.insert(busy[key], coroutine.running())
-		return coroutine.yield()
-	end
-	local dir = Assets:FindFirstChild(folder)
+local function make(key: string, src: StringValue, folder: string, name: string, collide: Enum.CollisionFidelity?, all: boolean?): Model
 	local base, mut = string.match(name, "^(.-)#(%a+)$") -- "Pet#Ruby": the same model in the colours of a mutation
 	local plain, hex = string.match(name, "^(.-)@(%x+)$") -- "CubeCoin@ffb42c": the model in one colour, because a part with a picture cannot be painted
-	local src = dir and dir:FindFirstChild(plain or base or name)
-	if not src then return nil end
-	busy[key] = {}
-	local head, layers = Pack.read((src :: StringValue).Value, function(s) return Http:JSONDecode(s) end)
+	local head, layers = Pack.read(src.Value, function(s) return Http:JSONDecode(s) end)
 	if mut then layers = Mut.paint(mut, layers) end
 	local dye = if hex then function(_: Color3): Color3 return Color3.fromHex(hex) end elseif mut or string.sub(name, 1, 4) == "Gear" then function(c: Color3): Color3 return c end else lift(folder)
 	-- body, spikes and outline of one limb become one mesh; every glow colour is its own Neon part
@@ -407,7 +397,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?, a
 	local yaw = M.Yaw[folder]
 	local a, b = Vector3.one * 1e6, Vector3.one * -1e6
 	local poor = false
-	local beast = folder == "Props" and Foes.Kinds[name] ~= nil -- an enemy or a boss
+	local beast = folder == "Props" and Foes.Kinds[string.match(name, "^[^#@]+") :: string] ~= nil -- an enemy or a boss
 	-- pets and enemies too: every lock of fur caught the sun for itself and looked like a white splinter. Gold and silver may shine
 	-- the things of the map as well: the leaves of a tree near the camera had a big white glare. Only the wings and crystals of a mutation shine
 	-- water stays smooth: on cloth the falls turned into grey rags
@@ -467,8 +457,36 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?, a
 	if folder == "Ground" then model.floor = layers end
 	if not poor or M.broken then cache[key] = model end -- a model with a box in it is built again next time
 	M.built += 1
+	return model
+end
+function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?, all: boolean?): Model?
+	local key = folder .. "/" .. name
+	if cache[key] then return cache[key] end
+	if busy[key] then
+		table.insert(busy[key], coroutine.running())
+		return coroutine.yield()
+	end
+	busy[key] = {}
+	local file = string.match(name, "^[^#@]+") :: string
+	local function find(): Instance?
+		local dir = Assets:FindFirstChild(folder)
+		return dir and dir:FindFirstChild(file)
+	end
+	local src = find()
+	-- the player is in the game before everything has arrived: a model that is not here yet comes in a moment. Without this some slots stayed empty
+	while not src and not game:IsLoaded() do
+		task.wait(0.1)
+		src = find()
+	end
+	local model: Model? = nil
+	for try = 1, if src then 3 else 0 do
+		local ok, res = pcall(make, key, src, folder, name, collide, all)
+		if ok then model = res break end
+		warn("[mesh] " .. key .. ": " .. tostring(res))
+		task.wait(0.5 * try)
+	end
 	local w = busy[key]
-	busy[key] = nil
+	busy[key] = nil -- whatever happened: nobody waits for ever
 	for _, th in w do task.spawn(th, model) end
 	return model
 end

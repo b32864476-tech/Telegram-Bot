@@ -11,7 +11,7 @@ local WHITE, NIGHT = Color3.new(1, 1, 1), Color3.fromRGB(30, 14, 48)
 local W, H = 380, 124
 local M = {}
 M.mine = nil :: any -- the enemy my pets fight with: its plate is larger
-type Plate = { g: BillboardGui, a: Attachment, fill: any, inner: any, glow: any, num: any, k: number, hp: number, size: number, y: number, seed: number, max: number, last: string }
+type Plate = { g: BillboardGui, a: Attachment, fill: any, inner: any, glow: any, num: any, k: number, hp: number, size: number, y: number, seed: number, max: number, last: string, mut: string? }
 local open: { [any]: Plate } = {}
 local box: ScreenGui? = nil
 local function colours(w: number, z: number): (string, Color3)
@@ -31,6 +31,8 @@ local function make(b: any): Plate
 	local root = { f = g, w = W, h = H }
 	local name = Sign.text(root, 0, 0, W, 60, b.foe.title)
 	Kit.shine(name, id)
+	local look = Mut.get(b.mut)
+	if look then Kit.shine(Sign.text(root, 0, -46, W, 50, look.name), look.id) end -- a mutated one says so over its name
 	local back = Sign.plate(root, 34, 66, W - 68, 50, NIGHT)
 	local fill = Kit.new("Frame", { Name = "Fill", BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0.022, 0.13), Size = UDim2.fromScale(0.956, 0.74), ZIndex = 3, Parent = back.f })
 	local inner = Kit.new("Frame", { BackgroundColor3 = WHITE, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = fill }, {
@@ -51,7 +53,7 @@ local function make(b: any): Plate
 		box = Kit.new("ScreenGui", { Name = "Enemies", ResetOnSpawn = false, Parent = Players.LocalPlayer:WaitForChild("PlayerGui") })
 	end
 	g.Adornee, g.Parent = a, box
-	return { g = g, a = a, fill = fill, inner = inner, glow = glow, num = num, k = 0, hp = b.hp, size = 1, y = 0, seed = b.i * 1.37 % 5, max = L.zone(World.id, b.zone).hp * Config.Breakables[b.kind].hp, last = "" }
+	return { g = g, a = a, fill = fill, inner = inner, glow = glow, num = num, k = 0, hp = b.hp, size = 1, y = 0, seed = b.i * 1.37 % 5, max = L.zone(World.id, b.zone).hp * Config.Breakables[b.kind].hp * L.foe(World.id, b.zone, b.mut), mut = b.mut, last = "" }
 end
 local function drop(b: any, q: Plate)
 	open[b] = nil
@@ -80,7 +82,7 @@ function M.step(dt: number, t: number, eye: Vector3, hidden: boolean)
 	for b, q in open do
 		local on = near[b] and b.alive and b.parts and not hidden
 		q.k = math.clamp(q.k + dt * (if on then 4 else -5), 0, 1)
-		if q.k <= 0 and not on then drop(b, q) continue end
+		if q.k <= 0 and not on or q.mut ~= b.mut then drop(b, q) continue end
 		local mine = b == M.mine
 		q.size += ((if mine then 1.22 else 1) - q.size) * (1 - math.exp(-dt * 9))
 		q.hp += (b.hp - q.hp) * (1 - math.exp(-dt * 14))

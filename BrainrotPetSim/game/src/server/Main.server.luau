@@ -46,13 +46,22 @@ local rng = Random.new()
 local now = os.time
 
 -- ---------- breakables ----------
-type B = { hp: number, max: number, kind: string, zone: number, pos: Vector3, by: { [Player]: number }, back: number, hunt: Player?, till: number?, bit: number?, crew: { [number]: boolean }?, size: number? }
+type B = { hp: number, max: number, kind: string, zone: number, pos: Vector3, by: { [Player]: number }, back: number, hunt: Player?, till: number?, bit: number?, crew: { [number]: boolean }?, size: number?, mut: string? }
 local breaks: { { B } } = {}
+-- an enemy comes back, now and then in the colours of a mutation: tougher and worth more
+local function wake(w: number, b: B)
+	if b.kind == "PiggyBank" then
+		b.mut = if rng:NextNumber() < Config.Foe.mut then Mut.sure(rng:NextNumber()) else nil
+		b.max = L.zone(w, b.zone).hp * Config.Breakables.PiggyBank.hp * L.foe(w, b.zone, b.mut)
+	end
+	b.back, b.hp = 0, b.max
+end
 for w, world in Worlds do
 	breaks[w] = {}
 	for i, b in world.br do
 		local hp = L.zone(w, b[6]).hp * Config.Breakables[b[1]].hp
 		breaks[w][i] = { hp = hp, max = hp, kind = b[1], zone = b[6], pos = Places.Offset[w] + Vector3.new(b[2], b[3], b[4]), by = {}, back = 0 }
+		wake(w, breaks[w][i])
 	end
 end
 -- the last entry of every world is its boss: it sleeps (back = never) until the clock below calls it
@@ -337,11 +346,12 @@ Act.OnServerInvoke = function(p: Player, name: any, ...: any): ...any
 		return true
 	end
 	if name == "Trip" then -- the others in this world see how somebody flies away or lands
-		local stage = ...
-		if stage ~= "go" and stage ~= "land" then return false end
+		local stage, zone = ...
+		if stage ~= "go" and stage ~= "land" and stage ~= "hop" then return false end
+		zone = if type(zone) == "number" and zone % 1 == 0 and zone >= 0 and zone <= 4 then zone else 0
 		if t - (d.trip or -99) < 1.5 then return false end
 		d.trip = t
-		for q, e in all do if q ~= p and e.s.world == d.s.world then Push:FireClient(q, "Trip", p, stage, d.s.world) end end
+		for q, e in all do if q ~= p and e.s.world == d.s.world then Push:FireClient(q, "Trip", p, stage, d.s.world, zone) end end
 		return true
 	end
 	if name == "Stun" then -- the attack of a boss has caught this player or only the pets: they cannot fight for a moment, the others see the stars
@@ -354,14 +364,16 @@ Act.OnServerInvoke = function(p: Player, name: any, ...: any): ...any
 	end
 	if name == "Bite" then return Hunt.bite(p, d, (...)) end -- an enemy that hunts him has reached him
 	if name == "World" then -- health of everything in the current world
-		local out = {}
+		local out: any, muts = {}, {}
 		for i, b in breaks[d.s.world] do
 			if b.kind == "Boss" then continue end
 			if b.back > 0 then out[tostring(i)] = 0 elseif b.hp < b.max then out[tostring(i)] = b.hp / b.max end
+			if b.mut then muts[tostring(i)] = b.mut end
 		end
 		local q = bosses[d.s.world]
 		local b = breaks[d.s.world][q.i]
 		if b.back == 0 then out.boss = { q.i, b.zone, q.spot, q.till, b.hp / b.max } end
+		out.muts = muts
 		return true, nil, out
 	end
 	local env: Core.Env = {
@@ -480,7 +492,7 @@ local function reward(w: number, i: number, b: B)
 			if d and d.s.world == w then Push:FireClient(p, "Note", top.DisplayName .. " did the most damage and gets the loot", false) end
 		elseif d and d.s.world == w then
 			local share = if top then 1 else math.clamp(x / sum, 0.25, 1)
-			local coins = L.reward(d.s, b.kind, w, b.zone, now(), event) * share
+			local coins = L.reward(d.s, b.kind, w, b.zone, now(), event) * share * (if b.kind == "PiggyBank" then L.foe(w, b.zone, b.mut) else 1)
 			Core.coins(d.s, coins)
 			local gems = 0
 			if rng:NextNumber() < Config.GemChance * (if b.kind == "Chest" or b.kind == "ChestSecret" then 12 else 1) then
@@ -522,6 +534,10 @@ local function hurt(p: Player, w: number, i: number, b: B, power: number, crit: 
 		local n = b.size or 0
 		local k = if n > 0 then (1 + 0.6 * n) / (1 + 0.6 * (n - 1)) else 1
 		b.hp, b.max, b.size, b.crew[p.UserId] = b.hp * k, b.max * k, n + 1, true
+	end
+	if b.kind == "PiggyBank" then -- the very first enemies of a new player fall quickly
+		local d = all[p]
+		if d and (d.s.stats.foe or 0) < Config.Foe.first then power *= L.foe(w, b.zone, b.mut) end
 	end
 	local dmg = math.min(power, b.hp)
 	b.hp -= dmg
@@ -588,8 +604,8 @@ task.spawn(function()
 		for w, list in breaks do
 			for i, b in list do
 				if b.back > 0 and t >= b.back then
-					b.back, b.hp = 0, b.max
-					inWorld(w, "Back", i)
+					wake(w, b)
+					inWorld(w, "Back", i, b.mut)
 				end
 			end
 		end
@@ -640,7 +656,7 @@ task.spawn(function()
 				q.spot = rng:NextInteger(1, #Foes.Spots[w][b.zone])
 				local at = Foes.Spots[w][b.zone][q.spot]
 				b.pos = Places.Offset[w] + Vector3.new(at[1], at[2], at[3])
-				b.max = L.zone(w, b.zone).hp * Config.Breakables.Boss.hp
+				b.max = L.zone(w, b.zone).hp * Config.Breakables.Boss.hp * L.foe(w, b.zone) / 2
 				b.crew, b.size = {}, 0
 				b.hp, b.by, b.back, q.till = b.max, {}, 0, t + Config.Boss.stay
 				q.act = os.clock() + 7
