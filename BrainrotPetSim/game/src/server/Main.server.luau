@@ -37,7 +37,7 @@ for w, world in Worlds do
 	pad.Parent = workspace
 end
 
-type P = { s: any, save: boolean, joined: number, target: { number }?, nextHit: number, toy: any, hatch: any, calls: number, callT: number, dirty: boolean, best: number, minute: number, trip: number?, stun: number?, special: any, quiet: number?, hurt: number?, bitten: boolean? }
+type P = { s: any, save: boolean, joined: number, target: { number }?, nextHit: number, toy: any, hatch: any, calls: number, callT: number, dirty: boolean, best: number, minute: number, trip: number?, stun: number?, special: any, quiet: number?, hurt: number?, bitten: boolean?, herds: any }
 local all: { [Player]: P } = {}
 local boards: { [string]: { any } } = {}
 local Hunt: any = {} -- see hunting()
@@ -46,7 +46,7 @@ local rng = Random.new()
 local now = os.time
 
 -- ---------- breakables ----------
-type B = { hp: number, max: number, kind: string, zone: number, pos: Vector3, by: { [Player]: number }, back: number, hunt: Player?, till: number?, bit: number?, crew: { [number]: boolean }?, size: number?, mut: string? }
+type B = { hp: number, max: number, kind: string, zone: number, pos: Vector3, by: { [Player]: number }, back: number, hunt: Player?, till: number?, bit: number?, crew: { [number]: boolean }?, size: number?, mut: string?, over: number? }
 local breaks: { { B } } = {}
 -- an enemy comes back, now and then in the colours of a mutation: tougher and worth more
 local function wake(w: number, b: B)
@@ -54,7 +54,7 @@ local function wake(w: number, b: B)
 		b.mut = if rng:NextNumber() < Config.Foe.mut then Mut.sure(rng:NextNumber()) else nil
 		b.max = L.zone(w, b.zone).hp * Config.Breakables.PiggyBank.hp * L.foe(w, b.zone, b.mut)
 	end
-	b.back, b.hp = 0, b.max
+	b.back, b.hp, b.over = 0, b.max, nil
 end
 for w, world in Worlds do
 	breaks[w] = {}
@@ -66,6 +66,7 @@ for w, world in Worlds do
 end
 -- the last entry of every world is its boss: it sleeps (back = never) until the clock below calls it
 local Foes = require(script.Parent.Parent.Shared.Foes)
+local Herd = game:GetService("ServerStorage"):WaitForChild("Foes") -- gen/foes300.py
 type Boss = { i: number, next: number, till: number, spot: number, act: number, turn: number }
 local bosses: { Boss } = {}
 for w in Worlds do
@@ -337,6 +338,20 @@ Act.OnServerInvoke = function(p: Player, name: any, ...: any): ...any
 		sync(p, d)
 		return true, nil, { boards = boards, offline = d.toy.offline or 0, long = d.toy.long, meteor = d.toy.meteor, event = eventEnd }
 	end
+	if name == "Herd" then -- the models of the enemies of one zone, they are too many to be sent to everybody at the start
+		local w, z = ...
+		local list = type(w) == "number" and type(z) == "number" and w % 1 == 0 and z % 1 == 0 and w >= 1 and w <= 5 and z >= 1 and z <= 4 and w == d.s.world and Foes.list(w, z)
+		local key = tostring(w) .. tostring(z)
+		d.herds = d.herds or {}
+		if not list or t - (d.herds[key] or -9) < 1.5 then return false end
+		d.herds[key] = t
+		local out = {}
+		for _, n in list do
+			local v = Herd:FindFirstChild(n)
+			if v then out[n] = v.Value end
+		end
+		return true, nil, out
+	end
 	if name == "Landed" then -- the film with the secret pet is over
 		local pet = d.toy.comet
 		if not pet then return false end
@@ -492,7 +507,7 @@ local function reward(w: number, i: number, b: B)
 			if d and d.s.world == w then Push:FireClient(p, "Note", top.DisplayName .. " did the most damage and gets the loot", false) end
 		elseif d and d.s.world == w then
 			local share = if top then 1 else math.clamp(x / sum, 0.25, 1)
-			local coins = L.reward(d.s, b.kind, w, b.zone, now(), event) * share * (if b.kind == "PiggyBank" then L.foe(w, b.zone, b.mut) else 1)
+			local coins = L.reward(d.s, b.kind, w, b.zone, now(), event) * share * (if b.kind == "PiggyBank" then L.foe(w, b.zone, b.mut) * (1 + Config.Foe.bonus * math.min(math.log(b.over or 1, 2) / 3, 1)) else 1)
 			Core.coins(d.s, coins)
 			local gems = 0
 			if rng:NextNumber() < Config.GemChance * (if b.kind == "Chest" or b.kind == "ChestSecret" then 12 else 1) then
@@ -538,6 +553,9 @@ local function hurt(p: Player, w: number, i: number, b: B, power: number, crit: 
 	if b.kind == "PiggyBank" then -- the very first enemies of a new player fall quickly
 		local d = all[p]
 		if d and (d.s.stats.foe or 0) < Config.Foe.first then power *= L.foe(w, b.zone, b.mut) end
+		-- even the strongest team needs Config.Foe.hits hits: an enemy always has time to fight back. Too much strength is paid in coins, see reward
+		local cap = b.max / (if d and (d.s.stats.foe or 0) < Config.Foe.first then 3 elseif b.mut then Config.Foe.hits + 3 else Config.Foe.hits) * (if crit then 1.5 else 1)
+		if power > cap then b.over = math.max(b.over or 1, power / cap); power = cap end
 	end
 	local dmg = math.min(power, b.hp)
 	b.hp -= dmg

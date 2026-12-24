@@ -99,7 +99,7 @@ local function move(b: any, dt: number, clock: number, root: BasePart?)
 			b.face = who.Position
 			if now - hunt.at > 0.75 then -- first it only looks: the player sees what comes
 				local d = flat(who.Position - r.pos).Magnitude
-				local reach = 3.1 * b.s + (if b.foe.act == "crab" or b.foe.act == "spider" then 6.5 else 4.6)
+				local reach = 3.1 * b.s + (if string.find("crab spider scorpion", b.foe.act) then 6.5 else 4.6)
 				if d < (if r.near then reach + 2.5 else reach) and math.abs(who.Position.Y - r.pos.Y) < 11 then
 					r.near = true
 					b.prey = { pos = who.Position - V(0, 3 * Config.BodyScale, 0), me = hunt.p == me }

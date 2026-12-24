@@ -1,6 +1,6 @@
 """Bodies of the 300 enemies (gen/foes300.py). Game axes: x to the side, y up, z to the front; about 9 high.
 A creature is a set of limbs (Body Head Tail FL FR BL BR WL WR), every limb a Soup of triangles, and the joints they turn around."""
-import math,random,numpy as np
+import math,random,zlib,numpy as np
 from scipy.spatial import ConvexHull
 import pack
 A=np.array; S=lambda d:math.sin(math.radians(d)); C=lambda d:math.cos(math.radians(d))
@@ -45,7 +45,7 @@ class Soup:
             m0,m1,r3=P(-.5,.6,lift*.6),P(.5,.6,lift*.6),P(0,.6,lift*.6+h); t0,t1,t=P(-.3,.9,lift),P(.3,.9,lift),P(0,1.06,lift)
             T=[(r0,r2,r3),(r0,r3,m0),(r2,r1,m1),(r2,m1,r3),(m0,r3,t0),(r3,t,t0),(r3,m1,t1),(r3,t1,t),(r0,m0,m1),(r0,m1,r1),(m0,t0,t1),(m0,t1,m1),(t0,t,t1)]; K=[col*.94]*2+[col*1.05]*2+[tip*.95]*2+[tip*1.05]*2+[col*.6]*5
         else:
-            k=.42 if kind=='fur' else .5; m0,m1,r3=P(-.5,k,lift*.55),P(.5,k,lift*.55),P(0,k,lift*.55+h); t=P(0,1,lift)
+            k=.3 if kind=='fur' else .5; m0,m1,r3=P(-.5,k,lift*.55),P(.5,k,lift*.55),P(0,k,lift*.55+h); t=P(0,1,lift)
             T=[(r0,r2,r3),(r0,r3,m0),(r2,r1,m1),(r2,m1,r3),(m0,r3,t),(r3,m1,t),(r0,m0,m1),(r0,m1,r1),(m0,t,m1)]; K=[col*.93]*2+[col*1.06]*2+[tip*.95,tip*1.08]+[col*.6]*3
         T,K=solid(T,K,p+d*L*.45+n*lift*.4); s.L['Body'].append((T,np.clip(K,0,1))); return s
     def lock(s,p,d,up,L,w,th,col,tip,bend=.25):                        # one fat lock of a mane
@@ -58,7 +58,7 @@ class Soup:
         T,K=solid(T,K,p+d*L*.42+u*bend*L*.12); s.L['Body'].append((T,np.clip(K,0,1))); return s
 class Pal:   # main, second, accent, eyes -> all the rest
     def __init__(s,t):
-        s.c,s.c2,s.a,s.e=['#'+q for q in t.split()]; k=hexc(s.c)@A((.3,.59,.11)); s.c3=mix(s.c,'#fff0dc',.55) if k<.55 else mix(s.c2,'#ffffff',.5); s.dk=dim(s.c,.28) if k>.09 else dim(s.c,.5); s.tip=mix(s.c,'#ffffff',.3) if k<.6 else mix(s.c,s.c2,.45); s.g=GOLD if hexc(s.a)@A((.3,.59,.11))<.5 or s.c2=='#e8a51c' else '#c9ced8'
+        s.c,s.c2,s.a,s.e=['#'+q for q in t.split()]; k=hexc(s.c)@A((.3,.59,.11)); s.c3=mix(s.c,'#fff0dc',.55) if k<.55 else mix(s.c2,'#ffffff',.5); s.dk=dim(s.c,.28) if k>.09 else dim(s.c,.5); s.tip=hx(np.clip(hexc(s.c)*1.3+A((.045,.04,.03)),0,1)) if k<.6 else mix(s.c,s.c2,.45); s.g=GOLD if hexc(s.a)@A((.3,.59,.11))<.5 or s.c2=='#e8a51c' else '#c9ced8'
 class Foe:
     def __init__(s,o): s.o=o; s.l={}; s.J={}; s.hat=None; s.spine=[]; s.big=None; s.act='pig'
     def __call__(s,n,j=None):
@@ -72,21 +72,58 @@ class Foe:
             if m.L['Neon']: out+=[('Neon@'+n,t,c) for _,t,c in pack.neon(np.concatenate([t for t,_ in m.L['Neon']]),np.concatenate([c for _,c in m.L['Neon']]))]
         return out
 # ---------- skin: rows of locks on an egg. along 'z': an animal on four legs, from the head to the tail; 'y': one that stands, from the neck down
+V=0   # a number of its own for every enemy: which eyes, mouth, straps it gets
+FINE={'fur':(1.5,.66,1.12),'feather':(1.3,.8,.95),'scale':(1.3,.8,.88)}
 def coat(m,c,R,col,tip,kind='fur',along='z',rows=7,w=1.,L=1.25,skip=None,span=112,dense=1.,front=48):
     if not kind: return
+    a_,b_,d_=FINE[kind]; rows=int(math.ceil(rows*a_)); w*=b_; L*=d_; rnd=random.Random(V*31+rows*7+int(w*100))
     c,R=A(c,float),A(R,float); col,tip=hexc(col),hexc(tip)
     for i in range(rows):
-        t=.86-1.62*(i+.5)/rows; q=math.sqrt(1-t*t); per=2*math.pi*q*(R[0]+(R[1] if along=='z' else R[2]))/2
-        n=max(int(per*(2*span/360 if along=='z' else 1)/(w*.98)*dense),3)
+        t=.9-1.68*(i+.5)/rows; q=math.sqrt(1-t*t); per=2*math.pi*q*(R[0]+(R[1] if along=='z' else R[2]))/2
+        n=max(int(per*(2*span/360 if along=='z' else 1)/(w*1.04)*dense),4)
         for j in range(n):
-            if along=='z': a=(j-(n-1)/2)*2*span/max(n-1,1)+(i%2)*.5*2*span/n; u=A((S(a)*q,C(a)*q,t)); d=A((S(a)*.12,-.12,-1.))
+            if along=='z': a=(j-(n-1)/2)*2*span/max(n-1,1)+(i%2)*.5*2*span/n; u=A((S(a)*q,C(a)*q,t)); d=A((S(a)*.2+rnd.uniform(-.13,.13),-.16,-1.))
             else:
                 a=360*(j+.5*(i%2))/n; a=(a+180)%360-180
                 if abs(a)<front: continue
-                u=A((S(a)*q,t,C(a)*q)); d=A((0,-1.,0))
+                u=A((S(a)*q,t,C(a)*q)); d=A((rnd.uniform(-.15,.15),-1.,rnd.uniform(-.15,.15)))
             p=c+u*R; nn=nz(u/R)
             if skip and skip(p,nn): continue
-            v=SH[(i*3+j*2)%5]; m.blade(p-nn*.04,nn,d,w,L*(1.05 if i%2 else .95),col*v,np.clip(tip*v,0,1),kind)
+            v=SH[(i*3+j*2)%5]; big=rnd.random()<.2 and kind=='fur'
+            m.blade(p-nn*.04,nn,d,w*(1.25 if big else rnd.uniform(.92,1.1)),L*(1.3 if big else rnd.uniform(.88,1.12)),col*v,np.clip(tip*v*(1.08 if big else 1),0,1),kind,.12,.32 if big else .2 if kind!='fur' else rnd.uniform(.14,.26))
+def sleeve(m,P,R,col,tip,kind='fur',rows=5,w=.62,L=1.,low=None,skip=None):   # locks all around a leg, an arm, a neck: from P[0] to the end
+    if not kind: return
+    rnd=random.Random(V*7+rows*3+int(P[0][0]*10)); furry=kind=='fur'
+    P=[A(p,float) for p in P]; seg=[np.linalg.norm(P[i+1]-P[i]) for i in range(len(P)-1)]; tot=sum(seg); col,tip=hexc(col),hexc(tip); lo=hexc(low) if low else col
+    for i in range(rows):
+        f=(i+.15)/rows; t=f*tot; k=0
+        while k<len(seg)-1 and t>seg[k]: t-=seg[k]; k+=1
+        d=nz(P[k+1]-P[k]); p=P[k]+d*t; r=R[0]+(R[1]-R[0])*f; u=nz(np.cross(d,(0,0,1) if abs(d[2])<.9 else (1,0,0))); v=np.cross(d,u); n=max(int(2*math.pi*r/(w*.98)),5); base=col*(1-f*f)+lo*f*f
+        for j in range(n):
+            a=360*(j+.5*(i%2))/n; q=u*C(a)+v*S(a)
+            if skip and skip(p+q*r,q): continue
+            z=SH[(i*3+j*2)%5]; big=furry and rnd.random()<.28; dd=d+(-u*S(a)+v*C(a))*rnd.uniform(-.28,.28)*furry
+            m.blade(p+q*(r-.05)+d*rnd.uniform(-.12,.12)*furry,q,dd,w*(1.12 if big else rnd.uniform(.8,1.02) if furry else 1),L*((1.55 if big else rnd.uniform(1.,1.35)) if furry else 1.),base*z,np.clip(tip*z*(1.1 if big else 1),0,1),kind,.13,(.42 if big else rnd.uniform(.18,.34)) if furry else .2)
+def skin(m,kind,col,keep=None,n=44,gap=.8,size=1.):   # small things all over a bare surface: rivets, seeds, chips of stone, bark
+    if not m.L['Body']: return
+    T=np.concatenate([t for t,_ in m.L['Body']]); e1,e2=T[:,1]-T[:,0],T[:,2]-T[:,0]; N=np.cross(e1,e2); ar=np.linalg.norm(N,axis=1); ok=ar>1e-6; T,e1,e2,N,ar=T[ok],e1[ok],e2[ok],N[ok]/ar[ok][:,None],ar[ok]
+    g=np.random.default_rng(V+17); got=[]
+    for i in g.choice(len(T),n*7,p=ar/ar.sum()):
+        a,b=g.random(2); a,b=(1-a,1-b) if a+b>1 else (a,b); p=T[i,0]+e1[i]*a+e2[i]*b; q=N[i]
+        if q[1]<-.5 or keep and keep(p,q) or any(np.linalg.norm(p-x)<gap for x,_ in got): continue
+        o_=p+q*.03; h_=np.cross(q,e2); de=(e1*h_).sum(1); de=np.where(abs(de)<1e-9,1e-9,de); s_=o_-T[:,0]; u=(s_*h_).sum(1)/de; q_=np.cross(s_,e1); v=(q*q_).sum(1)/de; t=(e2*q_).sum(1)/de
+        if ((u>0)&(v>0)&(u+v<1)&(t>.01)).any(): continue
+        got.append((p,q))
+        if len(got)>=n: break
+    c=hexc(col) if isinstance(col,str) else col
+    for i,(p,q) in enumerate(got):
+        k=size*(.8+.4*((i*7)%5)/4); up=nz(np.cross(q,(.3,1,.2))); sd=np.cross(q,up); cc=hx(np.clip(c*SH[i%5],0,1))
+        if kind=='rivet': m.rod(p-q*.05,p+q*.13*k,.24*k,cc,.15*k,7)
+        elif kind=='seed': m.hull([p+up*x*.3*k+sd*y*.17*k+q*z*.16*k for x,y,z in((1.2,0,0),(.2,1,0),(.2,-1,0),(-.9,.5,0),(-.9,-.5,0),(.1,0,1),(0,0,-1))],cc)
+        elif kind=='chip': m.hull([p+up*x*.42*k+sd*y*.36*k+q*z*.2*k for x,y,z in((1,.2,-.5),(.1,1,-.5),(-.9,.4,-.5),(-.5,-.8,-.5),(.6,-.8,-.5),(.6,.2,1),(-.3,.4,1),(0,-.5,.9))],cc)
+        elif kind=='bark': w=nz(A((0,1.,0))-q*q[1]) if abs(q[1])<.9 else up; x_=np.cross(q,w); m.hull([p+w*x*.8*k+x_*y*.26*k+q*z*.2*k for x,y,z in((1,0,-.4),(.6,1,-.4),(-.7,1,-.4),(-1,0,-.4),(-.6,-1,-.4),(.7,-1,-.4),(.6,0,1),(-.6,0,1))],cc)
+        elif kind=='bump': m.ball(p,.3*k,cc,(1,1,1),10)
+        elif kind=='wart': m.ball(p,.34*k,cc,(1,.8,1),11); m.ball(p+q*.2*k,.16*k,hx(np.clip(c*1.35,0,1)),n=7)
 def mane(m,c,r,col,tip,n=13,L=1.5,w=.8,span=140,z=0.):
     a_,b_=hexc(col),hexc(tip)
     for ring,(k,l,zz,sp) in enumerate(((n,1.,.35,span),(n-1,.78,0.,span*.92))):
@@ -94,12 +131,24 @@ def mane(m,c,r,col,tip,n=13,L=1.5,w=.8,span=140,z=0.):
             a=(j-(k-1)/2)*2*sp/(k-1); d=(S(a),C(a),-.6+.2*ring); v=SH[min(j,k-1-j)%5]; m.lock(A(c)+A((S(a)*r*.8,C(a)*r*.8,z-zz)),d,(0,.25,-1.) if abs(C(a))>.3 else (0,0,-1.),L*l,w*(1 if ring==0 else .85),.26,np.clip(a_*v,0,1),np.clip(b_*v,0,1))
 # ---------- faces
 def eyes(h,x,y,z,k,iris,brow,yaw=14,big=False):
+    k*=1.12; t=V%4; lid=hx(np.clip(hexc(brow)*1.7+.01,0,1))
     for w in(1,-1):
-        h.box((w*x,y,z),(1.35*k,(1.3 if big else 1.05)*k,.6*k),INKY,(0,w*yaw,w*14),.15); h.box((w*x*.97,y-.04,z+.3*k),(.86*k,(.8 if big else .56)*k,.3*k),iris,(0,w*yaw,w*14),.1,True)
-        if brow: h.box((w*x*1.03,y+(.85 if big else .72)*k,z+.12*k),(1.8*k,.48*k,.85*k),brow,(0,w*yaw,w*21),.12)
+        h.box((w*x,y,z),(1.42*k,(1.3 if big else 1.12)*k,.6*k),INKY,(0,w*yaw,w*14),.16)
+        if t==1:   # white with a coloured pupil
+            h.box((w*x*.98,y-.04,z+.3*k),(1.02*k,.7*k,.3*k),'#fffdf5',(0,w*yaw,w*14),.12); h.box((w*(x*.98-.14*k),y-.06,z+.42*k),(.5*k,.6*k,.24*k),iris,(0,w*yaw,w*14),.1,True); h.box((w*(x*.98-.14*k),y-.06,z+.53*k),(.2*k,.36*k,.16*k),INKY,(0,w*yaw,w*14),.05)
+        else:
+            h.box((w*x*.97,y-.05,z+.3*k),(.94*k,(.8 if big else .62)*k,.3*k),iris,(0,w*yaw,w*14),.1,True)
+            if t==2: h.box((w*(x*.97-.08*k),y-.05,z+.44*k),(.17*k,.58*k,.2*k),INKY,(0,w*yaw,w*6),.04)
+            if t==3: h.box((w*x,y-.42*k,z+.3*k),(1.3*k,.3*k,.5*k),lid,(0,w*yaw,w*6),.08)
+        if brow:   # thick at the nose, thin and high outside; a second row of hair on top
+            M=rot(0,w*yaw,0); b0=A((w*x*1.02,y+(.8 if big else .68)*k,z+.14*k)); h.hull([b0+M@A((w*a*k,b*k,c*k)) for a,b,c in((-1.,-.34,-.4),(-1.,-.34,.5),(-.95,.1,.48),(-.95,.1,-.4),(.15,.46,.48),(.15,.44,-.4),(.1,.02,.5),(1.05,.62,-.3),(1.05,.52,.3),(.85,.3,.4))],brow)
+            h.hull([b0+M@A((w*a*k,b*k,c*k)) for a,b,c in((-.7,.08,.38),(-.7,.08,-.3),(-.5,.3,.05),(.2,.64,0),(.2,.4,.38),(.2,.4,-.3),(.96,.86,-.15),(.86,.52,.2))],lid)
 def mouth(m,y,z,w,teeth='#ffffff',n=4,k=1.):
-    m.box((0,y,z),(w,.62*k,.4),INKY,bev=.12)
-    for i in range(n): x=(i-(n-1)/2)*w/(n+.4); m.rod((x,y+.3*k,z+.18),(x,y-.32*k,z+.22),.17*k,teeth,.03,4)
+    t=V//4%4; lip=INKY; m.box((0,y,z),(w*1.06,(.72 if t!=2 else .9)*k,.42),lip,bev=.14); X=[(i-(n-1)/2)*w/(n+.2) for i in range(n)]
+    if t in(0,1): [m.rod((x,y+.36*k,z+.18),(x,y-(.42 if t==0 and i in(0,n-1) else .28)*k,z+.24),.2*k,teeth,.03,4) for i,x in enumerate(X)]
+    if t==1: [m.rod((x+w/(n+.2)/2,y-.36*k,z+.18),(x+w/(n+.2)/2,y+.12*k,z+.22),.17*k,teeth,.03,4) for x in X[:-1]]
+    if t==2: m.box((0,y-.22*k,z+.16),(w*.55,.34*k,.3),'#e8506a',bev=.1); [m.rod((x,y+.44*k,z+.18),(x,y-(.3 if i in(0,n-1) else 0)*k,z+.24),.2*k,teeth,.04,4) for i,x in enumerate(X)]
+    if t==3: [m.rod((s_*w*.4,y-.4*k,z+.2),(s_*w*.47,y+.75*k,z+.34),.27*k,IV,.03,6) for s_ in(1,-1)]; [m.box((x*.75,y+.16*k,z+.18),(w/(n+2.2),.3*k,.16),teeth,bev=.04) for x in X]
 def ears(h,kind,x,y,z,s,o):
     for k in(1,-1):
         e=k*x
@@ -123,7 +172,7 @@ def horns(h,kind,x,y,z,s,col):
         if kind=='antler': [h.horn(P[i],(k*.4,.8,.8),1.5*s,.24*s,col) for i in(1,2)]
 def head(q,kind,at,s=1.,ear='point',hrn=None,hc=IV,joint=None,fur='fur',brow=None,hatup=0.,md=False):
     """a whole head around `at` (its middle); returns nothing, notes where a hat sits"""
-    o=q.o; h=q('Head',joint or (at[0],at[1]-1.2*s,at[2]-1.*s)); x0,y0,z0=at; P=lambda x,y,z:(x0+x*s,y0+y*s,z0+z*s); B=lambda x,y,z,r,c,sq=(1,1,1),n=22:h.ball(P(x,y,z),r*s,c,sq,n)
+    s*=1.1; at=(at[0],at[1]+.12,at[2]+.12); o=q.o; h=q('Head',joint or (at[0],at[1]-1.2*s,at[2]-1.*s)); x0,y0,z0=at; P=lambda x,y,z:(x0+x*s,y0+y*s,z0+z*s); B=lambda x,y,z,r,c,sq=(1,1,1),n=22:h.ball(P(x,y,z),r*s,c,sq,n)
     R=(2.05,1.85,1.9); h.ball(at,s,o.c,R,46); ey,ez,ex,ek=.35,1.55,.95,.95
     if kind=='pig': h.rod(P(0,-.45,1.5),P(0,-.5,2.7),1.*s,o.c3,.95*s,11); [h.box(P(k*.38,-.45,2.75),(.3*s,.55*s,.14*s),INKY) for k in(1,-1)]; [h.horn(P(k*1.,-1.,1.8),(k*.35,1,.45),1.3*s,.26*s,IV) for k in(1,-1)]
     elif kind=='bull': B(0,-.75,1.7,1.25,o.c3,(1.15,.85,.95),30); [B(k*.55,-.6,2.8,.27,INKY,(1,.9,.5),10) for k in(1,-1)]; h.ring(P(0,-1.25,2.75),.5*s,.13*s,GOLD,9,(0,.4,1))
@@ -151,6 +200,8 @@ def head(q,kind,at,s=1.,ear='point',hrn=None,hc=IV,joint=None,fur='fur',brow=Non
     eyes(h,ex*s,y0+ey*s,z0+ez*s,ek*s,o.e,brow or o.dk)
     if ear: ears(h,ear,1.25*s,y0+1.35*s,z0+.1*s,s,o)
     if hrn and hrn!='nose': horns(h,hrn,1.1*s,y0+1.35*s,z0+(.1 if hrn!='uni' else .9)*s,s*.9,hc)
+    if fur=='fur' and kind in('bull','goat','cat','bear','rat','pig','mole','hippo'): [h.lock(P(k*1.6,.1-.5*i,.45-.1*i),(k*.8,-.45-.22*i,-.35),(0,1,0),(1.35-.1*i)*s,.62*s,.28*s,hexc(o.c if i%2 else o.c3)*SH[i],hexc(o.tip)) for k in(1,-1) for i in range(4)]
+    if fur=='fur' and not (hrn in('uni','nose')): [h.lock(P(x*.42,1.7,.75-.12*abs(x)),(x*.4,.55,.75),(0,1,-.3),(1.05-.18*abs(x))*s,.55*s,.26*s,hexc(o.c)*SH[x+1],hexc(o.tip),-.35) for x in(-1,0,1)]
     if fur: coat(h,(x0,y0,z0),A(R)*s*1.01,o.c,o.tip,fur,'z',4,.8*s,.95*s,skip=lambda p,n:p[2]>z0+.55*s or p[1]<y0-.7*s,span=100)
     q.hat=((x0,y0+1.72*s+hatup,z0-.05*s),1.45*s)
 def armor(q,l,at,r,up=(0,1,0)): q.l[l].ring(at,r,.2,q.o.g,9,up); q.l[l].gem(A(at)+A((0,0,r+.05)),(0,0,1),.42,.3,q.o.a)
@@ -161,14 +212,19 @@ def leg(q,n,x,y,z,r,foot,o,hind=False,fur=None):
     else:
         m.ball((p[0],.55,p[1]+.35),r*1.15,o.c2,(1,.55,1.35),18,low=0)
         for i in(-1,0,1): m.horn((p[0]+i*r*.62,.3,p[1]+r*1.45),(i*.2,-.12,1),r*.85,r*.26,IV if foot=='claw' else o.dk,5)
-    if fur and y>2.2: coat(m,(x,y-.25,z),(r*1.2,r*1.65,r*1.45),o.c,o.tip,fur,'y',3,.75,.95,front=0,skip=lambda P,N:N[0]*k<-.5 or N[1]>.75)
+    top=(x,y+.35,z); end=(x+.15*k,1.15,z-b)
+    if fur and y>1.6: sleeve(m,[top,end],(r*1.32,r*1.02),o.c,o.tip,fur,max(int((y-.6)*1.75),3),.62 if fur=='fur' else .72,1.05,low=o.c2,skip=lambda P,N:N[0]*k<-.6 and P[1]>2.4)
+    if V%3!=1: m.ring((x+.15*k,1.32,z-b),r*1.18+(.12 if fur else 0),.19,o.g,10); m.gem((x+.15*k,1.32,z-b+r*1.2+.1),(0,0,1),.36,.27,o.a)
 def tail(q,kind,y,z,o,s=1.):
     if not kind: return
     t=q('Tail',(0,y,z))
     if kind=='tuft': t.path([(0,y,z+.2),(0,y+.3*s,z-1.2*s),(0,y-.7*s,z-2.3*s),(0,y-1.8*s,z-2.7*s)],.28*s,o.c2,.2*s); [t.lock((0,y-1.7*s,z-2.7*s),(.5*S(a),-1,-.4+.5*C(a)),(0,0,-1),1.5*s,.6*s,.35*s,hexc(o.dk)*1.3,hexc(o.a)) for a in range(0,360,72)]
-    if kind=='fluff':
-        P=[(0,y,z+.2),(0,y+.7*s,z-1.2*s),(0,y+1.9*s,z-2.*s),(0,y+3.3*s,z-2.2*s)]; [t.ball(p,r*s,o.c if i<2 else o.c3,n=22) for i,(p,r) in enumerate(zip(P,(.75,1.05,1.15,.8)))]
-        [t.lock(A(P[i])+A((S(a)*.7,0,C(a)*.6))*s,(S(a)*.7,.9,C(a)*.5-.35),(S(a),0,C(a)),1.5*s,.8*s,.3*s,hexc(o.c if i<2 else o.c3)*SH[(i+a//60)%5],hexc(o.tip)) for i in(1,2,3) for a in range(0,360,60)]
+    if kind=='fluff':   # a fox's brush
+        P=[A((0,y+v*s,z-w*s)) for v,w in((-.1,-.3),(.35,1.1),(1.2,2.3),(2.5,3.1),(3.9,3.4))]; Q=(.7,1.05,1.25,1.05,.55)
+        for i,(p,r) in enumerate(zip(P,Q)):
+            f=nz(P[min(i+1,4)]-P[max(i-1,0)]); col=hexc(o.c if i<3 else o.c3); tip=hexc(o.tip if i<3 else mix(o.c3,'#ffffff',.3)); t.ball(p,r*s,hx(col),n=22); u=A((1.,0,0)); v=np.cross(f,u)
+            if i: [t.blade(p+(u*S(a)+v*C(a))*r*s*.94-f*.55*s,u*S(a)+v*C(a),f,.95*s,1.5*s,col*SH[(i+j)%5],tip) for j,a in enumerate(range(i%2*25,360,51))]
+        t.lock(P[4],(0,1,.05),(0,0,-1),1.7*s,.95*s,.7*s,hexc(o.c3),hexc(mix(o.c3,'#ffffff',.4)),.1)
     if kind=='ball': t.ball((0,y+.2,z-.5*s),1.*s,o.c3,n=24); [t.lock((0,y+.2,z-.5*s),(S(a),C(a),-.5),(0,0,-1),1.35*s,.7*s,.3*s,hexc(o.c3)*SH[a//60%5],hexc(o.tip)) for a in range(0,360,60)]
     if kind=='long': P=[(.5*math.sin(i*.9)*s,y+(.05*i*i-.45*i)*s*.8,z-(.95*i-.2)*s) for i in range(7)]; t.path(P,.5*s,o.c2,.06)
     if kind=='curl': P=[(0,y+(1.1-1.*C(a))*s,z-(.3+1.1*S(a)+a*.0025)*s) for a in range(0,400,40)]; t.path(P,.36*s,o.c2,.16*s)
@@ -190,6 +246,20 @@ def wings(q,kind,x,y,z,s,o):
         elif kind=='bug':
             for i,(a,l) in enumerate(((28,4.6),(-8,3.4))): d=A((k*C(a),S(a),-.35)); u=nz(np.cross(d,(0,0,1)))*1.; m.hull([b+d*l*f*s+u*w*s+A((0,0,e)) for f,w in((.05,.15),(.05,-.15),(.55,.95),(.55,-.85),(.92,.6),(1,0),(.9,-.5)) for e in(-.07,.07)],mix(o.a,'#ffffff',.45 if i else .3)); m.rod(b,b+d*l*.8*s,.14*s,o.dk,.05,5)
 # ---------- bodies. o: colours, keyword arguments: what makes this animal different
+def wear(q,how,y,R,G,L=1.):   # what the owner of the zone gave it: a collar, a strap with studs, a blanket, shoulder guards
+    o=q.o; b=q.l['Body']; t=V//16%4
+    if how=='quad':
+        ell=lambda z,k,a:(R[0]*k*S(a)*math.sqrt(max(0,1-z*z)),y+R[1]*k*C(a)*math.sqrt(max(0,1-z*z)),-.3+R[2]*z)
+        if t in(0,2):   # a belt with studs right behind the shoulders
+            b.path([ell(.02,1.12,a) for a in range(0,361,24)],.3,o.dk,n=6); [b.path([ell(.02+e,1.13,a) for a in range(0,361,24)],.1,o.g,n=4) for e in(-.085,.085)]; [b.gem(ell(.02,1.15,a),nz((S(a),C(a),0)),.42,.3,o.a if a%90 else o.g) for a in(-90,-45,45,90)]
+        if t==1:   # a blanket
+            [b.hull([A(ell(z,1.13,a)) for z in(.3,-.28) for a in(a0,a0+26)]+[A(ell(z,1.2,a)) for z in(.27,-.25) for a in(a0+2,a0+24)],o.a if i%2 else o.c3) for i,a0 in enumerate(range(-78,78,26))]; [b.path([ell(z,1.2,a) for a in range(-80,81,20)],.15,o.g,n=5) for z in(.31,-.29)]
+        if t==3: [(b.ball((k*R[0]*.86,y+R[1]*.62,-.3+R[2]*.42),1.,o.dk,(.6,.85,1.1),22),[b.horn((k*(R[0]*.86+.35),y+R[1]*.62+.2*x,-.3+R[2]*.42+.75*x),(k,.75,.3*x),1.15,.32,o.g,6) for x in(-1,0,1)]) for k in(1,-1)]
+    else:
+        if t in(0,2): b.path([(R[0]*1.14*S(a)*math.sqrt(max(.3,1-(h_/2.6)**2)),y+h_,R[2]*1.14*C(a)*math.sqrt(max(.3,1-(h_/2.6)**2))) for a in range(0,361,24) for h_ in(1.55*S(a+0)*(-1),)],.27,o.dk,n=6); b.gem((0,y,R[2]*1.24),(0,0,1),.55,.5,o.a); b.ring((0,y,R[2]*1.24),.55,.13,o.g,10,(0,0,1))
+        if t==1: [b.path([(R[0]*1.1*S(a)*.93,y-1.15+e,R[2]*1.13*C(a)*.95) for a in range(0,361,24)],.2,o.dk,n=5) for e in(0,.3)]; b.box((0,y-1.,R[2]*1.1),(1.2,1.,.35),o.g,(-8,0,0),.15); b.gem((0,y-1.,R[2]*1.14+.14),(0,0,1),.34,.32,o.a)
+        if t==3: [(b.ball((k*2.05*G,y+1.95,.05),1.05,o.dk,(1.05,.6,1.1),22),[b.horn((k*(2.1*G+.4*x),y+2.35,.3*x),(k*(.45+.3*x),1,.2*x),1.2,.32,o.g,6) for x in(-1,0,1)]) for k in(1,-1)]
+def neckring(q,p,r,up): h=q.l['Head']; h.ring(p,r,.24,q.o.dk,12,up); h.ring(A(p)+A((0,.02,0)),r+.12,.1,q.o.g,12,up)
 def quad(q,hd='pig',L=1.,G=1.,H=1.,hs=1.,ear='point',hrn=None,hc=IV,tl='tuft',foot='hoof',neck=0.,fur='fur',act='pig',mn=0,w=None,ts=1.,stripe=0,bump=0,hz=0.):
     o=q.o; q.act=act; b=q('Body'); y=2.7*H+2.2; R=(2.55*G,2.25*G,3.5*L); c=(0,y,-.3)
     b.ball(c,1,o.c,R,72); b.ball((0,y-.45*G,-.1),1,o.c3,(R[0]*.86,R[1]*.9,R[2]*.93),44); b.ball((0,y+.1,1.6*L),1,o.c2 if not fur else o.c,(R[0]*.98,R[1]*1.02,R[2]*.5),40)
@@ -201,6 +271,7 @@ def quad(q,hd='pig',L=1.,G=1.,H=1.,hs=1.,ear='point',hrn=None,hc=IV,tl='tuft',fo
     head(q,hd,at,hs,ear,hrn,hc,(0,y+.4,2.3*L),fur=fur)
     if mn: mane(q.l['Head'],(0,at[1],at[2]-.55*hs),2.*hs,o.c2 if mn==1 else o.a,o.a if mn==1 else o.tip,13,1.75*hs,.95*hs)
     r=.95*(w or G); [leg(q,n,k*1.75*G,y-.7,zz,r*(1.08 if hd_ else 1),foot,o,hd_,fur) for n,k,zz,hd_ in(('FL',1,1.7*L,0),('FR',-1,1.7*L,0),('BL',1,-2.1*L,1),('BR',-1,-2.1*L,1))]
+    wear(q,'quad',y,R,G,L); fur is None and skin(b,'wart' if V%2 else 'chip',o.c2,lambda p,n:p[1]<y-.8*G,34,.95,1.)
     tail(q,tl,y+.5,-.3-R[2]*.9,o,ts)
     q.spine=[((0,y+R[1]*1.0*math.sqrt(1-t*t),-.3+R[2]*t),(0,1,-.25+t*.3),1-.35*abs(t+.1)) for t in(.35,.1,-.18,-.46,-.72)]; q.big=((0,y+R[1]*.98,-.7),(0,1,-.12),G); q.chest=((0,y+.1,-.3+R[2]*1.03),G); q.wide=(R[0],y,-.3)
 def biped(q,hd='bear',G=1.,H=1.,hs=1.,ear='round',hrn=None,hc=IV,arm='paw',foot='paw',tl=None,fur='fur',act='ape',al=1.,belly=True,mn=0,ts=1.,shorts=False,stripe=0):
@@ -218,9 +289,11 @@ def biped(q,hd='bear',G=1.,H=1.,hs=1.,ear='round',hrn=None,hc=IV,arm='paw',foot=
         if arm=='claw': [m.horn((h_[0]+i*.4,h_[1]-.3,h_[2]+.7),(i*.2,-.5,1),1.2,.24,IV,5) for i in(-1,0,1)]
         elif arm=='glove': m.ball((h_[0],h_[1],h_[2]+.35),r*1.65,o.a,(1,.95,1.1),26); m.ball((h_[0]-k*r*1.2,h_[1]+.3,h_[2]+.6),r*.7,o.a,n=12); m.ring((h_[0],h_[1]+.75,h_[2]-.45),r*1.05,.2,'#ffffff',9,(0,1,-.5))
         else: [m.ball((h_[0]+i*r*.6,h_[1]-.45*r,h_[2]+.75*r),r*.48,o.c3 if arm=='paw' else o.c2,(1,1,1.25),10) for i in(-1,0,1)]
-        coat(m,(k*(2.45*G+.12),y+.55,.25),(r*1.12,1.35,r*1.15),o.c,o.tip,fur,'y',3,.7,.95,front=0,skip=lambda p,n_:n_[0]*k<-.45) if fur else None
+        if fur: sleeve(m,[A(j)+A((0,r*.9,0)),e,h_],(r*1.15,r*.98),o.c,o.tip,fur,8,.6,1.,low=o.c2,skip=lambda p,n_:n_[0]*k<-.6 and p[1]>y-.4)
         m.ring((k*(2.93*G+.22),y-1.15*al,.98),r*1.12,.17,o.g,9,(0,1,-.5))
-    [leg(q,n,k*1.15*G,2.2*H+.6,-.1,(.95 if hd_ else 1)*(.7+.3*G),foot,o,hd_,None) for n,k,hd_ in(('BL',1,1),('BR',-1,1))]
+    [leg(q,n,k*1.15*G,2.2*H+.6,-.1,(.95 if hd_ else 1)*(.7+.3*G),foot,o,hd_,fur) for n,k,hd_ in(('BL',1,1),('BR',-1,1))]
+    if belly and fur: [b.blade((S(a)*1.5*G*w_,y+h2,.45*G+1.62*G*math.sqrt(max(0,1-((h2+.25)/2.15)**2))*C(a)),(S(a),.05,C(a)),(0,-1,0),.62,.85,hexc(o.c3)*SH[(i+j_)%5],hexc(mix(o.c3,'#ffffff',.3)),'fur',.1,.12) for j_,(h2,w_) in enumerate(((1.35,.9),(.7,1.05),(0.,1.1),(-.7,1.08),(-1.3,.95))) for i,a in enumerate(range(-52+13*(j_%2),53,26))]
+    wear(q,'biped',y,R,G)
     tail(q,tl,y-1.4,-1.5*G,o,ts)
     q.spine=[((0,y+R[1]*t,-R[2]*math.sqrt(1-t*t)),(0,.45+t*.5,-1),1-.3*abs(t)) for t in(.72,.42,.1,-.22,-.52)]; q.big=((0,y+.5,-R[2]*.95),(0,.12,-1),G); q.chest=((0,y+.75,R[2]*.98),G); q.wide=(R[0],y,0)
 def bird(q,hd='beak',neck=0.,H=1.,G=1.,hs=.92,crest='spikes',tl='fan',fly=1.,act='bird',ts=1.,foot=None,mn=0):
@@ -245,10 +318,11 @@ def crawler(q,kind='beetle',G=1.,hc=IV):
     if kind=='beetle': b.ball((0,y+.3,-1.2),1,o.c,(3.1*G,2.5*G,3.5*G),64); b.ball((0,y-.3,1.6),1,o.c2,(2.2,1.6,1.5),30); b.path([(0,y+.3+2.55*G*math.sqrt(1-t*t),-1.2+3.55*G*t) for t in(.85,.5,.15,-.2,-.55,-.9)],.15,o.dk,n=5); top=(y+.3,2.5*G,3.5*G,-1.2)
     elif kind=='ant': b.ball((0,y+.6,-3.),1,o.c,(2.1*G,1.9*G,2.5*G),48); b.ball((0,y,-.3),1.25,o.c2,(1,1,1.1),26); b.ball((0,y,1.5),1.2,o.c,(1,1,1.05),24); top=(y+.6,1.9*G,2.5*G,-3.)
     elif kind=='scorpion': b.ball((0,y-.3,-.6),1,o.c,(2.5*G,1.6*G,3.3*G),56); [b.path([(2.52*G*math.sqrt(1-t*t)*S(a),y-.3+1.62*G*math.sqrt(1-t*t)*C(a),-.6+3.3*G*t) for a in range(-90,91,30)],.17,o.dk,n=5) for t in(-.55,-.2,.15,.5)]; top=(y-.3,1.6*G,3.3*G,-.6)
-    elif kind=='lobster': b.ball((0,y-.2,.2),1,o.c,(2.2*G,1.8*G,2.6*G),50); [b.ball((0,y-.3+.1*i,-2.1-1.05*i),1.6-.2*i,o.c if i%2 else o.c2,(1.1,.85,.75),24) for i in range(4)]; top=(y-.2,1.8*G,2.6*G,.2)
+    elif kind=='lobster': b.ball((0,y,.1),1,o.c,(2.7*G,2.15*G,2.9*G),60); b.ball((0,y-.5,.2),1,o.c3,(2.45*G,1.8*G,2.7*G),36); coat(b,(0,y,.1),(2.75*G,2.2*G,2.95*G),o.c,o.tip,'scale','z',4,1.35,1.25,skip=lambda p,n:p[1]<y+.1,span=100); [b.ball((0,y-.3+.1*i,-2.1-1.05*i),1.6-.2*i,o.c if i%2 else o.c2,(1.1,.85,.75),24) for i in range(4)]; top=(y,2.15*G,2.9*G,.1)
     else: b.ball((0,y+.9,-2.4),1,o.c,(2.7*G,2.5*G,3.*G),60); b.ball((0,y,.9),1.6,o.c2,(1.05,.9,1.1),30); top=(y+.9,2.5*G,3.*G,-2.4)
     if kind=='spider' : coat(b,(0,top[0],top[3]),(2.72*G,top[1],top[2]),o.c,o.tip,'fur','z',6,.95,1.2,skip=lambda p,n:p[1]<top[0]-.4)
     else: [b.ball((x*G,top[0]+top[1]*.93*math.sqrt(max(0,1-(x*G/(top[1]*1.25))**2-((z-top[3])/top[2])**2)),z),.55,o.a,(1,.45,1),14) for x,z in((1.35,top[3]+.8),(-1.35,top[3]+.8),(1.55,top[3]-1.),(-1.55,top[3]-1.),(0,top[3]-1.9),(0,top[3]+1.7))]
+    if kind!='spider': skin(b,'wart' if kind in('ant','scorpion') else 'chip',mix(o.c,'#ffffff',.14),lambda p,n:p[1]<y-.4,34,.8,.95); coat(b,(0,top[0],top[3]),((2.55 if kind!='beetle' else 3.15)*G,top[1]*1.01,top[2]*1.01),o.c,o.tip,'scale','z',4,1.2,1.1,skip=lambda p,n:p[1]<top[0]-.2 or kind=='beetle' and abs(p[0])>2.2,span=95) if kind in('scorpion','ant') else None
     h.ball((0,y,2.95),1.6,o.c2 if kind=='beetle' else o.c,(1.15,.98,1),36); eyes(h,.75,y+.5,4.2,.82,o.e,o.dk); mouth(h,y-.55,4.4,1.3,k=.7)
     if kind in('ant','beetle','lobster'): [h.path([(k*.6,y+1.35,3.3),(k*1.3,y+2.9,4.),(k*2.,y+3.5,5.1)],.16,o.dk,.12,5) for k in(1,-1)]; [h.ball((k*2.,y+3.5,5.1),.32,o.a,n=10) for k in(1,-1)]
     if kind in('ant','beetle','spider'): [h.path([(k*.8,y-.8,4.),(k*1.25,y-1.2,4.9),(k*.45,y-1.35,5.6)],.4,hc,.05) for k in(1,-1)]
@@ -260,8 +334,9 @@ def crawler(q,kind='beetle',G=1.,hc=IV):
         m=q(n,(k*1.35,y-.1,zz[0]*.6))
         for i,z in enumerate(zz):
             if kind in('scorpion','lobster') and n[0]=='F' and i==0:
-                a,e,p=(k*1.5,y,1.8),(k*3.4,y+.2,3.),(k*3.3,y+.1,4.6); m.path([a,e,p],.55,o.c2,.5); m.ball((p[0],p[1],p[2]+.6),1.25,o.c,(.85,.85,1.15),28); m.hull([(p[0]+k*x,p[1]+v,p[2]+w) for x,v,w in((.95,.4,1),(.95,-.4,1),(-.1,.4,1.2),(-.1,-.4,1.2),(.45,0,3.4),(.05,0,3.2))],o.c); m.hull([(p[0]+k*x,p[1]+v,p[2]+w) for x,v,w in((-.3,.3,1),(-.3,-.3,1),(-.95,.3,.9),(-.95,-.3,.9),(-.5,0,2.7))],o.c2); [m.horn((p[0]+k*.1,p[1]+.1,p[2]+1.3+.55*j),(-k,0,.2),.42,.15,'#ffffff',4) for j in range(3)]; continue
-            a,j,e=(k*1.2,y-.1,z*.9),(k*3.7,y+(2. if kind=='spider' else 1.),z*1.75),(k*4.9,2.1,z*2.3); m.rod(a,j,.46,o.c2,.4); m.ball(j,.54,o.a,n=12); m.rod(j,e,.42,o.c,.34); m.rod(e,(k*5.4,0,z*2.55),.36,o.dk,.05,6)
+                a,e,p=(k*1.5,y,1.8),(k*3.4,y+.2,3.),(k*3.3,y+.1,4.6); m.path([a,e,p],.72,o.c2,.62); m.ball(e,.85,o.a,n=16); m.horn(A(e)+A((0,.5,0)),(k*.4,1,0),1.1,.32,o.c3,5); m.ball((p[0],p[1]+.1,p[2]+.7),1.75,o.c,(.9,.85,1.1),34); m.hull([(p[0]+k*x*1.35,p[1]+v*1.6,p[2]+w*1.12) for x,v,w in((1.,.45,.9),(1.,-.45,.9),(-.1,.45,1.1),(-.1,-.45,1.1),(.95,.2,2.4),(.95,-.2,2.4),(.25,0,3.7),(.0,0,3.2))],o.c); m.hull([(p[0]+k*x*1.35,p[1]+v*1.5,p[2]+w*1.12) for x,v,w in((-.35,.32,1),(-.35,-.32,1),(-1.05,.32,.9),(-1.05,-.32,.9),(-1.05,0,2.),(-.45,0,3.))],o.c2); [m.ball((p[0]+k*x,p[1]+1.35,p[2]+w),.3,o.a,(1,.6,1),9) for x,w in((.5,.4),(-.4,.9),(.6,1.5),(0,-.1))]; [m.horn((p[0]-k*.02,p[1]+.15,p[2]+1.6+.55*j),(-k,0,.2),.5,.2,'#ffffff',4) for j in range(4)]; continue
+            a,j,e=(k*1.2,y-.1,z*.9),(k*3.7,y+(2. if kind=='spider' else 1.),z*1.75),(k*4.9,2.1,z*2.3); m.rod(a,j,.6,o.c2,.5,8); m.ball(j,.68,o.a,n=14); m.horn(A(j)+A((0,.35,0)),(k*.3,1,0),.95,.28,o.c3,5); m.rod(j,e,.55,o.c,.42,8); m.ring(A(j)*.45+A(e)*.55,.56,.12,o.c2,8,A(e)-A(j)); m.ball(e,.48,o.c2,n=11); m.rod(e,(k*5.4,0,z*2.55),.44,o.dk,.05,7)
+            sleeve(m,[A(a)*.75+A(j)*.25,j],(.62,.54),o.c if kind=='spider' else o.c2,o.tip,'fur' if kind=='spider' else 'scale',3,.55,.75); sleeve(m,[j,e],(.6,.46),o.c,o.tip,'fur' if kind=='spider' else None,4,.5,.8)
     q.spine=[((0,top[0]+top[1]*math.sqrt(1-t*t),top[3]+top[2]*t),(0,1,-.2),.8) for t in(.35,0,-.35,-.65)]; q.big=((0,top[0]+top[1],top[3]),(0,1,0),.9*G); q.chest=None
 def snake(q,hood=True,G=1.,hd='lizard',kind='snake'):
     o=q.o; q.act='snake'; b=q('Body'); h=q('Head',(0,3.,.6))
@@ -279,7 +354,7 @@ def snake(q,hood=True,G=1.,hd='lizard',kind='snake'):
     q.spine=[((0,5.6-1.1*i,-1.),(0,.3,-1),.7) for i in range(3)] if kind=='snake' else [((0,3.9,-.5-1.9*i),(0,1,-.2),.75) for i in range(3)]; q.big=((0,4.2,-.9),(0,.2,-1),.8) if kind=='snake' else ((0,4.,-2.4),(0,1,-.1),.9); q.chest=None
 def snail(q,G=1.,hd='none',shell='swirl'):
     o=q.o; q.act='snail'; b=q('Body'); b.ball((0,1.3,-.3),1,o.c,(2.1*G,1.5,4.9),56,low=0); [b.ball((k*1.9*G,.5,3.3-1.6*i),.65,o.c2,(1,.6,1.2),12,low=0) for k in(1,-1) for i in range(5)]
-    c=(0,4.6,-1.3)
+    c=(0,4.6,-1.3); skin(b,'wart',o.c2,lambda p,n:p[1]<.5 or n[1]>.93,30,.75,.8)
     if shell=='swirl':
         b.ball(c,1,o.a,(2.4*G,3.,3.1),70); [b.path([(k*(2.1+.07*i)*G*1.,c[1]+(2.5-.28*i)*S(a),c[2]+(2.5-.28*i)*C(a)) for i,a in ((j/2,40*j) for j in range(16))],.26,o.c2,.2,5) for k in(1,-1)]; coat(b,c,(2.4*G,3.02,3.12),o.a,mix(o.a,'#ffffff',.35),'scale','z',6,1.05,1.05,skip=lambda p,n:abs(n[0])>.62 or n[1]<-.2,span=60)
     elif shell=='cone': [b.rod((0,c[1]-1.6+1.35*i,c[2]-.1*i),(0,c[1]-.2+1.35*i,c[2]-.1*i),2.7-.6*i,o.a if i%2 else o.c2,2.3-.6*i,12) for i in range(4)]; b.horn((0,c[1]+3.6,c[2]-.4),(0,1,-.1),1.5,.4,o.a); [b.horn((2.3*S(a),c[1]-.6,c[2]+2.3*C(a)),(S(a),.4,C(a)),1.1,.4,o.a) for a in range(0,360,60)]
@@ -319,7 +394,7 @@ def floater(q,kind='jelly',G=1.):
     elif kind=='squid':
         b.ball((0,7.,0),1,o.c,(2.5*G,3.6,2.4),72); coat(b,(0,7.,0),(2.53*G,3.65,2.43),o.c,o.tip,'scale','y',6,1.05,1.1,front=58); [b.hull([(k*1.8,9.2,0),(k*1.9,7.6,.2),(k*4.2,10.2,-.4),(k*3.6,8.,-.4)],o.a) for k in(1,-1)]; eyes(h,1.1,6.2,2.05,1.1,o.e,o.dk); q.act='spider'
         for n,k,s in(('FL',1,1),('FR',-1,1),('BL',1,-1),('BR',-1,-1)):
-            m=q(n,(k*1.1,4.2,s*.9)); [m.path([(k*(.7+.7*i),4.4,s*(1.3-.6*i)),(k*(2.+1.*i),2.9,s*(2.2-.7*i)),(k*(2.7+1.2*i),.8,s*(2.8-.6*i)),(k*(3.7+1.2*i),.35,s*(3.5-.8*i)),(k*(4.1+1.2*i),1.3,s*(3.8-.8*i))],.72,o.c2 if i else o.c,.2,8) or [m.ball((k*(2.4+1.*i),1.9-.6*j,s*(2.9-.7*i)+.0),.26,o.a,n=8) for j in(0,1)] for i in(0,1)]
+            m=q(n,(k*1.1,4.2,s*.9)); [m.path([(k*(.7+.7*i),4.4,s*(1.3-.6*i)),(k*(2.+1.*i),2.9,s*(2.2-.7*i)),(k*(2.7+1.2*i),.8,s*(2.8-.6*i)),(k*(3.7+1.2*i),.35,s*(3.5-.8*i)),(k*(4.1+1.2*i),1.3,s*(3.8-.8*i))],.82,o.c2 if i else o.c,.24,8) or [m.ring(A((k*(1.35+.85*i),3.65,s*(1.75-.65*i)))*(1-f)+A((k*(2.7+1.2*i),.8,s*(2.8-.6*i)))*f,.84-.3*f,.13,o.a,9,(k*.45,-1,s*.3)) for f in(.05,.3,.55,.8)] or [m.ball((k*(2.75+1.15*i+.32*j),.95-.12*j,s*(3.1-.62*i+.28*j)),.27,o.a,n=8) for j in(0,1,2)] for i in(0,1)]
         q.hat=((0,10.4,0),1.6); q.J['Head']=(0,6,.8)
 def fishwalk(q,hd='shark',G=1.,L=1.):   # a fish on two legs
     o=q.o; q.act='fish'; b=q('Body'); y=5.4; b.ball((0,y,-.3),1,o.c,(2.1*G,2.*G,3.6*L),68); b.ball((0,y-.55,.1),1,o.c3,(1.85*G,1.65*G,3.3*L),40); coat(b,(0,y,-.3),(2.12*G,2.03*G,3.62*L),o.c,o.tip,'scale','z',8,.95,1.,skip=lambda p,n:p[1]<y-.3 or p[2]>1.8*L)
@@ -333,12 +408,19 @@ def slime(q,kind='blob',G=1.):
     o=q.o; q.act='hop'; b=q('Body'); h=q('Head',(0,3.6,1.5)); f=3.5
     if kind=='blob': b.ball((0,3.6,0),1,o.c,(3.7*G,3.6,3.5*G),76,low=.05); top=7.1
     elif kind=='cube': b.box((0,3.5,0),(6.4*G,6.6,6.2*G),o.c,bev=.8); f=3.15*G; top=6.8; [b.box((x*3.22*G,3.5+y,z),(.16,1.1,1.1),o.c2) for x in(1,-1) for y,z in((1.6,1.5),(-1,0),(1,-1.6),(-1.8,1.8))]; [b.box((x,3.5+y,-3.13*G),(1.1,1.1,.16),o.a) for x,y in((1.6,1.4),(-1.5,.2),(.6,-1.6))]
-    elif kind=='drop': b.hull([(3.6*G*C(a)*w,y,3.4*G*S(a)*w) for a in range(0,360,30) for y,w in((.1,.8),(1.3,1.),(2.7,1.),(4.3,.78),(6.,.45))]+[(0,8.6,-.6)],o.c,var=.05); f=3.1; top=8.4
+    elif kind=='drop': b.hull([(3.6*G*C(a)*w,y,3.4*G*S(a)*w) for a in range(0,360,30) for y,w in((.1,.8),(1.3,1.),(2.7,1.),(4.3,.78),(6.,.45))]+[(0,7.9,-.4)],o.c,var=.07); b.path([(0,6.6,-.2),(0,8.2,-.5),(.25,9.3,-1.2),(.2,9.6,-2.1)],1.25*G,o.c,.12,8); [b.lock((1.5*G*S(a),6.4,1.4*G*C(a)-.2),(S(a)*.55,1,C(a)*.4),(S(a),0,C(a)),2.2,.8,.4,hexc(o.a if i%2 else o.c2),hexc(o.tip),-.3) for i,a in enumerate(range(20,360,52))]; f=3.1; top=8.4
+    if kind=='drop':
+        for i,y0 in enumerate((6.1,5.4,4.7,4.,3.3,2.6,1.9)):
+            w=3.55*G*float(np.interp(y0,(1.3,2.7,4.3,6.,8.6),(1.,1.,.78,.45,.0))); m=max(int(w*6.4),7)
+            for j in range(m):
+                a=(360*(j+.5*(i%2))/m+180)%360-180
+                if abs(a)>(50 if y0<4.8 else 20): b.blade((w*S(a),y0,w*.95*C(a)),(S(a),.35,C(a)),(S(a)*.25,-1,C(a)*.25),.92,1.35+.25*((i+j)%2),hexc(o.c)*SH[(i+2*j)%5],hexc(o.tip if (i+j)%3 else o.a),'scale',.14,.26)
+    elif kind=='twist': [b.ball((.35*S(i*80),1.+1.55*i,.35*C(i*80)),1,o.c if i%2==0 else o.c2,((1.5+.55*i)*G,1.05,(1.45+.52*i)*G),40) for i in range(5)]; [b.path([(1.04*(1.5+.55*i)*C(a),1.4+1.55*i+a/400,1.04*(1.45+.52*i)*S(a)) for a in range(i*70,i*70+200,40)],.3,o.a,.06) for i in range(5)]; [b.horn((k*2.,8.,0),(k*.5,1,0),1.8,.55,o.a) for k in(1,-1)]; f=2.75; top=8.2
     elif kind=='pile': [b.ball((0,1.6+2.*i,0),1,o.c if i%2==0 else o.c2,((3.9-.75*i)*G,1.35,(3.8-.75*i)*G),44) for i in range(4)]; b.horn((0,8.6,0),(.1,1,0),1.8,.8,o.c); f=3.2; top=9.4
     [b.ball((C(a)*3.4*G,.7,S(a)*3.2*G),.95+.25*S(a*3),o.c2,n=16,low=.02) for a in range(0,360,36)]
-    if kind!='cube': [b.gem((x*G,y,z*G),(x,(y-3.6)*.8,z),1.,.42,o.a) if i%2 else b.ball((x*G,y,z*G),.5,o.a,n=12) for i,(x,y,z) in enumerate(((-2.6,5.4,-1.4),(2.7,4.8,-1.6),(.4,4.2,-3.4),(-3.4,3.2,.6),(3.4,2.9,.8),(-1.8,2.6,-3.),(1.9,2.4,-2.9)))]
+    if kind=='blob': [b.gem((x*G,y,z*G),(x,(y-3.6)*.8,z),1.,.42,o.a) if i%2 else b.ball((x*G,y,z*G),.5,o.a,n=12) for i,(x,y,z) in enumerate(((-2.6,5.4,-1.4),(2.7,4.8,-1.6),(.4,4.2,-3.4),(-3.4,3.2,.6),(3.4,2.9,.8),(-1.8,2.6,-3.),(1.9,2.4,-2.9)))]
     if kind=='blob': coat(b,(0,3.6,0),(3.72*G,3.62,3.52*G),o.c,o.tip,'scale','y',5,1.15,1.05,front=62)
-    y=4.6 if kind!='pile' else 4.; eyes(h,1.25,y,f-.1,1.15,o.e,o.dk); mouth(h,y-1.7,f+(.15 if kind!='cube' else .05),2.6,n=5); q.hat=((0,top-.1,0),1.7); q.spine=[]; q.big=((0,4.4,-3.3*G),(0,.2,-1),1.); q.chest=None
+    y={'pile':4.,'drop':4.1,'twist':5.4}.get(kind,4.6); kind!='drop' and skin(b,{'cube':'rivet','blob':'wart'}.get(kind,'bump'),o.c2,lambda p,n:p[1]<1.4 or p[2]>.4 and abs(p[0])<2.9 and y-2.8<p[1]<y+1.5,40,.9,1.15); eyes(h,1.15,y,f-.1,1.1,o.e,o.dk); mouth(h,y-1.7,f+{'cube':.05,'drop':.42,'twist':-.15}.get(kind,.15),2.6,n=5); q.hat=((0,top-.1,0),1.7); q.spine=[]; q.big=((0,4.4,-3.3*G),(0,.2,-1),1.); q.chest=None
 def golem(q,kind='stone',G=1.):
     o=q.o; q.act='golem'; b=q('Body'); h=q('Head',(0,7.8,.2)); bx=lambda m,at,sz,c,r=(0,0,0),bv=.4:m.box(at,sz,c,r,bv)
     if kind=='log': b.rod((0,3.4,0),(0,8.,0),2.5,o.c,2.3,11); [b.box((2.42*S(a),5.7,2.42*C(a)),(.7,4.2,.4),o.c if a%80 else o.c2,(0,a,0),.1) for a in range(20,360,40)]; b.gem((0,6.2,2.4),(0,.1,1),.9,.7,o.e,True)
@@ -353,19 +435,35 @@ def golem(q,kind='stone',G=1.):
         m=q(n,(k*3.2,7.1,0)); m.ball((k*3.4,7.1,0),1.45,o.c2,n=26,var=.08); m.rod((k*3.6,6.8,0),(k*4.1,4.4,.3),.95,o.c,.85); bx(m,(k*4.2,3,.5),(2.3,2.6,2.5),o.c2,(0,0,k*4),.45); [bx(m,(k*4.2+i*.72,1.75,1.2),(.62,.9,1.1),o.c,bv=.15) for i in(-1,0,1)]; m.ring((k*4.1,4.5,.3),1.08,.2,o.g,9)
         [(m.gem if kind in('crystal','stone') else m.horn)((k*(3.6+x),7.9+y,z),(k*(.6+x*.4),1,z*.6),l,.45,o.a) for x,y,z,l in((.1,.3,0,1.5),(.7,-.1,.4,1.2),(.6,-.1,-.6,1.1))]
     for n,k in(('BL',1),('BR',-1)): m=q(n,(k*1.35,3.7,0)); m.rod((k*1.3,3.8,0),(k*1.4,1.4,0),.95,o.c,1.05); bx(m,(k*1.45,.75,.3),(2.1,1.5,2.9),o.c2,bv=.35); m.ring((k*1.38,1.8,0),1.08,.16,o.g,9)
+    keep=lambda p,n:False; skin(b,'rivet' if kind=='robot' else 'bark' if kind=='log' else 'chip',o.c2 if kind!='brick' else o.c,lambda p,n:p[2]>1. and abs(p[0])<1.9,40,.8,1.05); [skin(q.l[n],'rivet' if kind=='robot' else 'chip',mix(o.c,'#ffffff',.12),lambda p,n_:p[1]<1.,12,.85,.95) for n in('FL','FR','BL','BR')]
+    b.path([(2.75*C(a),4.35,1.95*S(a)) for a in range(0,361,30)],.3,o.dk,n=6); b.box((0,4.35,1.98),(1.3,1.05,.35),o.g,bev=.15); b.gem((0,4.35,2.12),(0,0,1),.36,.34,o.a)
     q.hat=((0,10.1,.4),1.45); q.spine=[((0,7.4-1.2*i,-1.7),(0,.5,-1),.8) for i in range(3)]; q.big=((0,6.2,-1.7),(0,.1,-1),1.); q.chest=None
 # ---------- things with a face, arms and legs
 def thing(q,shape,G=1.,arm='mit',**k_):
     o=q.o; q.act='thing'; b=q('Body'); f=SHAPES[shape](b,o,G); y,z,ex,ek,mw,ax,ay,lx,ly,top,hr=f   # face height and depth, eyes apart and size, mouth, arms, legs, top, width for a hat
     h=q('Head',(0,y-1.,0)); eyes(h,ex,y,z,ek,o.e,o.dk,8); mouth(h,y-1.55*ek,z+.12,mw,n=4 if mw<2.4 else 5,k=.95)
+    kd,cl=GRAIN.get(shape,('chip',.8)); skin(b,kd,hx(np.clip(hexc(o.c2 if V%2 or kd=='rivet' else o.c)*cl+.004,0,1)),lambda p,n:p[2]>.3 and abs(p[0])<ex+1.5 and y-1.55*ek-1.<p[1]<y+1.5,46)
+    dk=mix(o.a,'#1a0f1c',.45)
     for n,k in(('FL',1),('FR',-1)):
-        m=q(n,(k*ax,ay,.2)); P=[(k*ax,ay,.2),(k*(ax+1.2),ay-1.,.8),(k*(ax+1.4),ay-1.7,1.9)]; m.path(P,.5,o.c2,.44,8); e=P[-1]; m.ball(e,.95 if arm!='glove' else 1.2,o.a if arm!='claw' else o.c2,(1,.95,1.05),22); m.ring((k*(ax+1.33),ay-1.35,1.45),.62,.17,o.g,9,(0,-.6,1))
-        if arm=='claw': [m.horn((e[0]+i*.42,e[1],e[2]+.7),(i*.25,-.3,1),1.1,.24,IV,5) for i in(-1,0,1)]
-        else: [m.ball((e[0]+i*.5,e[1]-.1,e[2]+.72),.4,o.a,(1,1,1.2),9) for i in(-1,0,1)]
-    for n,k in(('BL',1),('BR',-1)): m=q(n,(k*lx,ly,0)); m.rod((k*lx,ly+.2,0),(k*(lx+.1),.8,.05),.6,o.c2,.55,8); m.ball((k*(lx+.12),.55,.45),1.,o.a,(.95,.62,1.5),20,low=0); m.ring((k*(lx+.08),1.15,.05),.66,.17,o.g,9)
+        m=q(n,(k*ax,ay,.2)); P=[(k*ax,ay,.2),(k*(ax+1.25),ay-1.,.75),(k*(ax+1.4),ay-1.8,1.9)]; m.ball(P[0],.82,o.c2,n=18); m.path(P[:2],.6,o.c2,.52,9); m.ball(P[1],.66,o.c,n=16); m.rod(P[1],P[2],.52,o.c2,.62,9); d=nz(A(P[2])-A(P[1])); e=A(P[2])+d*.35
+        [m.ring(A(P[0])+(A(P[1])-A(P[0]))*f,.62,.12,o.c,9,A(P[1])-A(P[0])) for f in(.35,.62)]
+        m.rod(e-d*.95,e-d*.3,1.02,dk,.86,11); m.ring(e-d*.95,1.0,.18,o.g,11,d)   # the cuff
+        if arm=='claw': m.ball(e,1.,o.c2,(1,.95,1.05),24); [m.horn((e[0]+i*.42,e[1],e[2]+.7),(i*.25,-.3,1),1.3,.27,IV,6) for i in(-1,0,1)]
+        else:
+            m.ball(e,1.08,o.a,(1.05,.95,1.05),28); u=nz(np.cross(d,(0,1,0))); v=np.cross(u,d)
+            for i in range(4): c=e+u*(i-1.5)*.5+d*.72+v*.12; m.ball(c,.42,mix(o.a,'#ffffff',.12),(.95,1,1),12); m.rod(c,c-v*.62-d*.05,.32,o.a,.27,7)   # a fist: knuckles and fingers
+            c=e-u*k*.95+d*.3; m.path([c,c+d*.55-u*-k*.25-v*.2],.36,o.a,.28,7)
+    for n,k in(('BL',1),('BR',-1)):
+        m=q(n,(k*lx,ly,0)); m.ball((k*lx,ly,0),.78,o.c2,n=16); m.rod((k*lx,ly+.2,0),(k*(lx+.1),.9,.05),.68,o.c2,.6,9); x=k*(lx+.12)
+        m.rod((x,.75,.05),(x,1.75,.02),.84,o.a,.92,10); m.ring((x,1.75,.02),.92,.17,o.g,10)
+        m.hull([(x+a*.95*w,h_,z_) for a in(1,-1) for h_,z_,w in((.3,-.85,.8),(1.05,-.8,.7),(.3,.9,1.),(.95,.7,.95),(.3,1.75,.72),(.72,1.7,.62),(.3,2.05,.35))],o.a); m.ball((x,.62,1.42),.72,mix(o.a,'#ffffff',.15),(1.12,.62,.95),18,low=.3)   # the boot, its toe
+        m.hull([(x+a*1.06*w,h_,z_) for a in(1,-1) for h_ in(0,.32) for z_,w in((-.95,.82),(.9,1.02),(1.8,.78),(2.18,.36))],dk); [m.rod((x-.42,.98+.16*i,.78-.17*i),(x+.42,.98+.16*i,.78-.17*i),.09,WHITE,n=5) for i in range(3)]
     q.hat=((0,top,0),hr); q.spine=[]; q.big=((0,y-.3,-z*.96),(0,.05,-1),.9); q.chest=None
 def cyl(b,y0,y1,r0,c,r1=None,n=14,z=0,neon=False): b.rod((0,y0,z),(0,y1,z),r0,c,r1,n,neon)
 SHAPES={}
+GRAIN={}
+for _k,_v in {'rivet .75':'pot pan toaster kettle oven arcade tv gamepad joystick cassette bell chalice minecart lantern anvil robot rocket train drum nutcracker horn trumpet speaker disco harp can furnace toaster globe wateringcan medal','seed 1.45':'pizza coconut pineapple donut bread cupcake muffin cake pancakes cookie burger taco icecream honey croissant pepper popcorn hotdog fries cup','bark .72':'stump log tree barrel broom flower rose','bump 1.25':'brain cloud mitten snowglobe balloon jelly star brainy'}.items():
+    for _n in _v.split(): GRAIN[_n]=(_k.split()[0],float(_k.split()[1]))
 def shape(f): SHAPES[f.__name__[2:]]=f; return f
 def studs(b,c,col,P):   # little balls or gems on the skin
     for p,r in P: b.ball(p,r,col,(1,1,1),12)
@@ -397,7 +495,7 @@ def s_castle(b,o,G): b.box((0,4.4,0),(5.6,5.,4.),o.c,bev=.3); [b.box((x,7.2,z),(
 @shape
 def s_ravioli(b,o,G): b.hull([(x*3.3,5.3+y*3.2,z) for x in(1,-1) for y in(1,-1) for z in(.45,-.45)]+[(x*2.,5.3+y*2.,z) for x in(1,-1) for y in(1,-1) for z in(1.7,-1.7)],o.c); [b.hull([(sx*3.2+q*dx*.0,0,0) for q in(0,)] ,o.c) if 0 else b.horn((3.2*x,5.3+3.1*y,0),(x if abs(x)==1 else 0,y if abs(y)==1 else 0,0),.75,.42,o.c2,5) for x,y in [(i/2.,s_) for s_ in(1,-1) for i in(-2,-1,0,1,2)]+[(s_,i/2.) for s_ in(1,-1) for i in(-1,0,1)]]; b.ball((0,5.3,.6),1,o.c3,(2.2,2.1,1.5),36); [b.ball((x,y,1.5),.3,o.a,(1,1,.5),8) for x,y in((-2.2,7.),(2.3,6.9),(-2.3,3.6),(2.2,3.5))]; return 5.9,1.95,1.05,1.05,2.1,3.1,5.4,1.3,2.4,8.6,1.6
 @shape
-def s_arcade(b,o,G): b.hull([(k*2.7,y,z) for k in(1,-1) for y,z in((1.6,1.6),(1.6,-1.9),(9.2,-1.9),(9.4,1.2),(8.2,1.7),(7.7,.7),(5.,1.4),(4.5,2.7),(3.6,2.5))],o.c); b.box((0,6.4,1.05),(4.4,2.7,.3),INKY,(-14,0,0)); b.box((0,8.75,1.5),(4.6,.95,.35),o.a,neon=True); [b.box((k*2.75,5.4,-.1),(.15,6.8,.35),o.c2) for k in(1,-1)]; b.rod((-1.2,4.7,2.1),(-1.1,5.9,2.4),.17,'#c9ced8'); b.ball((-1.1,6.,2.4),.45,'#ff2a4a',n=14); [b.ball((x,4.85,2.2),.3,c,n=8) for x,c in((.4,o.a),(1.1,'#3aff7a'),(1.8,'#ffd21a'))]; return 6.7,1.3,1.,1.,1.7,2.8,4.8,1.3,2.,9.3,1.6
+def s_arcade(b,o,G): [b.hull([(k*2.7,y,z) for k in(1,-1) for y,z in P],o.c) for P in(((1.6,1.6),(1.6,-1.9),(4.9,-1.9),(4.9,1.4),(4.5,2.7),(3.6,2.5)),((4.7,-1.9),(4.7,1.4),(7.9,.6),(9.2,-1.9)),((7.8,.6),(7.8,-1.9),(9.4,-1.7),(9.4,1.2),(8.2,1.7)))]; b.box((0,6.4,1.05),(4.4,2.7,.3),INKY,(-14,0,0)); b.box((0,8.75,1.5),(4.6,.95,.35),o.a,neon=True); [b.box((k*2.75,5.4,-.1),(.15,6.8,.35),o.c2) for k in(1,-1)]; b.rod((-1.2,4.7,2.1),(-1.1,5.9,2.4),.17,'#c9ced8'); b.ball((-1.1,6.,2.4),.45,'#ff2a4a',n=14); [b.ball((x,4.85,2.2),.3,c,n=8) for x,c in((.4,o.a),(1.1,'#3aff7a'),(1.8,'#ffd21a'))]; return 6.7,1.3,1.,1.,1.7,2.8,4.8,1.3,2.,9.3,1.6
 @shape
 def s_tv(b,o,G): b.box((0,5.6,0),(6.4,5.2,3.2),o.c,bev=.6); b.box((-.5,5.7,1.6),(4.4,3.9,.3),INKY,bev=.3); [b.ball((2.35,6.9-1.1*i,1.65),.38,o.a,n=10) for i in(0,1)]; [b.box((2.35,4.6-.35*i,1.65),(.9,.16,.15),o.dk) for i in range(3)]; [b.path([(0,8.1,0),(k*2.1,10.8,-.2)],.15,'#c9ced8',.1,5) for k in(1,-1)]; [b.ball((k*2.1,10.9,-.2),.38,o.a,n=10) for k in(1,-1)]; return 6.1,1.72,1.05,1.1,2.1,3.3,5.6,1.5,3.1,8.3,1.5
 @shape
@@ -421,7 +519,7 @@ def s_hotdog(b,o,G): b.path([(0,1.9,.3),(0,4.8,.6),(0,8.4,.4)],1.55,o.c,1.5,11);
 @shape
 def s_fries(b,o,G): b.hull([(k*x,y,z) for k in(1,-1) for x,y,z in((1.9,1.7,1.),(1.9,1.7,-1.),(2.9,6.2,1.5),(2.9,7.,-1.5),(0,5.6,1.6))],o.c); b.ball((0,3.2,1.25),1,o.a,(1.1,.9,.4),20); [b.box((x,8.+h,z),(.7,3.6,.7),'#ffd24a' if i%2 else '#ffc02a',(0,0,r),.1) for i,(x,z,h,r) in enumerate(((-2.1,.4,-.2,8),(-1.2,.6,.4,2),(-.3,.5,-.3,-3),(.6,.6,.6,3),(1.5,.4,.1,-6),(2.2,.2,-.4,-10),(-1.6,-.6,.8,5),(-.5,-.7,1.1,0),(.6,-.7,.9,-3),(1.6,-.6,.6,-7)))]; return 5.3,1.6,1.,1.,1.9,2.6,4.9,1.1,2.,9.6,1.3
 @shape
-def s_moon(b,o,G): b.ball((0,5.3,0),1,o.c,(3.3,3.3,3.2),80); [b.ring((3.2*S(a)*q,5.3+3.25*t,3.15*C(a)*q),r,.26,o.c2,10,(S(a)*q,t,C(a)*q)) for a,t,q,r in((60,.45,.87,.75),(140,.1,.99,1.),(215,.4,.9,.8),(290,-.2,.97,.9),(20,.85,.5,.6),(180,-.45,.88,.7))]; b.path([(4.4*C(a),5.3+.9*S(a+20),4.2*S(a)) for a in range(0,361,24)],.22,o.a,n=5); return 5.9,3.,1.1,1.1,2.2,3.1,4.9,1.2,2.4,8.5,1.5
+def s_moon(b,o,G): b.ball((0,5.3,0),1,o.c,(3.3,3.3,3.2),80); [b.ring((3.2*S(a)*q,5.3+3.25*t,3.15*C(a)*q),r,.26,o.c2,10,(S(a)*q,t,C(a)*q)) for a,t,q,r in((60,.45,.87,.75),(140,.1,.99,1.),(215,.4,.9,.8),(290,-.2,.97,.9),(20,.85,.5,.6),(180,-.45,.88,.7))]; b.path([(4.4*C(a),4.9-2.3*S(a),4.2*S(a)) for a in range(0,361,24)],.22,o.a,n=5); return 5.9,3.,1.1,1.1,2.2,3.1,4.9,1.2,2.4,8.5,1.5
 @shape
 def s_ufo(b,o,G): b.ball((0,4.5,0),1,o.c,(4.6,1.35,4.4),64); b.ball((0,5.6,0),1,o.c2,(2.7,2.7,2.6),50,low=5.2); b.ring((0,5.2,0),2.8,.28,o.g,16); [b.ball((4.1*C(a),4.5,3.9*S(a)),.42,o.a,n=10,neon=True) for a in range(15,375,45)]; b.rod((0,8.1,0),(0,9.6,0),.14,'#c9ced8'); b.ball((0,9.8,0),.42,o.a,n=10,neon=True); return 6.7,2.4,.95,1.,1.8,4.3,4.6,1.3,3.7,8.3,1.3
 @shape
@@ -475,7 +573,7 @@ def s_chest(b,o,G): b.box((0,3.9,0),(6.2,3.8,4.4),o.c,bev=.2); b.hull([(k*3.1,6.
 @shape
 def s_jar(b,o,G): b.ball((0,4.8,0),1,o.c,(3.1,3.2,3.),66,low=1.8); b.rod((0,7.4,0),(0,8.6,0),1.7,o.c2,2.1,14); b.ring((0,8.6,0),2.1,.26,o.g,14); [b.ring((0,y,0),r,.2,o.a,18) for y,r in((3.1,2.72),(6.8,2.45))]; [b.path([(k*1.8,8.1,0),(k*3.3,7.8,0),(k*2.9,6.,0)],.3,o.c2) for k in(1,-1)]; return 5.3,2.95,1.1,1.05,2.1,3.,4.4,1.2,2.,8.8,1.4
 @shape
-def s_tombstone(b,o,G): b.hull([(k*x,y,z) for z in(1.1,-1.1) for k in(1,-1) for x,y in((2.8,1.7),(2.8,6.6),(2.1,8.3),(.8,9.2))],o.c); b.box((0,1.9,0),(6.8,1.,3.4),o.c2); b.box((0,7.9,1.1),(.45,1.5,.25),o.a); b.box((0,8.1,1.1),(1.2,.4,.25),o.a); [b.ball((x,2.5,1.5),.6,'#5fae3a',(1,.6,1),10) for x in(-2.7,2.8,-1.9)]; return 5.8,1.2,1.05,1.05,2.1,2.8,5.4,1.4,1.7,9.2,1.3
+def s_tombstone(b,o,G): b.hull([(k*x,y,z) for z in(1.1,-1.1) for k in(1,-1) for x,y in((2.8,1.7),(2.8,6.6),(2.1,8.3),(.8,9.2))],o.c); b.box((0,1.9,0),(6.8,1.,3.4),o.c2); b.gem((0,7.9,1.05),(0,.1,1),.55,.55,o.a); [b.ball((x,2.5,1.5),.6,'#5fae3a',(1,.6,1),10) for x in(-2.7,2.8,-1.9)]; return 5.8,1.2,1.05,1.05,2.1,2.8,5.4,1.4,1.7,9.2,1.3
 @shape
 def s_anvil(b,o,G): b.hull([(k*x,y,z) for k in(1,-1) for z in(1.9,-1.9) for x,y in((2.9,2.),(2.6,2.9),(1.6,4.))],o.c2); b.box((0,4.6,0),(3.4,1.6,3.),o.c2,bev=.2); b.box((0,6.8,0),(6.4,3.2,3.8),o.c,bev=.35); b.horn((3.1,7.4,0),(1,.12,0),2.7,1.3,o.c,9,tip=o.c2); b.box((-3.6,7.7,0),(1.6,1.3,3.),o.c); [b.path(P,.15,o.e,n=5,neon=True) for P in([(2.2,8.,1.95),(1.8,7.2,1.98),(2.3,6.4,1.95)],[(-2.4,7.8,1.95),(-2.,7.,1.98),(-2.5,6.3,1.95)])]; return 7.,1.98,1.,1.,1.8,3.1,6.2,1.4,2.2,8.4,1.7
 @shape
@@ -515,7 +613,7 @@ def s_cake(b,o,G): cyl(b,1.9,4.6,3.5,o.c,3.4,18); cyl(b,4.6,7.2,2.6,o.c2,2.5,16)
 @shape
 def s_trumpet(b,o,G): b.rod((0,1.8,0),(0,6.4,0),1.1,o.c,1.,12); b.rod((0,6.4,0),(0,9.6,0),1.,o.c,3.3,16); b.ring((0,9.6,0),3.3,.3,o.c2,18); b.rod((0,9.3,0),(0,9.65,0),2.7,INKY,2.9,16); b.path([(1.,3.,0),(2.6,3.4,0),(2.7,5.6,0),(1.,6.,0)],.4,o.c2); [b.rod((-1.6,3.1+1.2*i,.2),(-.8,3.1+1.2*i,.2),.4,o.a,.4,9) for i in range(3)]; b.ball((0,5.3,.2),1.9,o.c,n=40); return 5.6,2.,.85,.92,1.6,1.7,4.5,.9,2.1,10.,1.4
 @shape
-def s_bell(b,o,G): b.hull([(r*C(a),y,r*S(a)) for y,r in((2.2,3.5),(3.2,3.1),(5.6,2.6),(7.6,1.9),(8.4,.9)) for a in range(0,360,24)],o.c,var=.04); b.ring((0,2.3,0),3.5,.35,o.c2,20); b.ring((0,6.9,0),2.25,.2,o.a,16); b.ring((0,9.1,0),.75,.26,o.c2,10,(0,0,1)); b.ball((0,1.6,0),.9,o.dk,n=18); return 5.3,2.55,1.,1.05,2.,2.8,4.6,1.2,2.2,9.6,1.
+def s_bell(b,o,G): b.hull([(r*C(a),y,r*S(a)) for y,r in((2.2,3.5),(3.2,3.1),(5.6,2.6),(7.6,1.9),(8.4,.9)) for a in range(0,360,24)],o.c,var=.04); b.ring((0,2.3,0),3.5,.35,o.c2,20); b.ring((0,6.9,0),2.25,.2,o.a,16); b.ring((0,9.1,0),.75,.26,o.c2,10,(0,0,1)); b.ball((0,1.6,0),.9,o.dk,n=18); return 5.3,2.85,1.,1.05,2.,2.8,4.6,1.2,2.2,9.6,1.
 @shape
 def s_column(b,o,G): cyl(b,2.6,8.,2.1,o.c,1.9,16); [b.rod((2.05*S(a),2.6,2.05*C(a)),(1.9*S(a),8.,1.9*C(a)),.24,o.c3,.24,6) for a in range(45,340,36)]; b.box((0,2.1,0),(5.2,1.1,5.),o.c2,bev=.2); b.box((0,8.9,0),(5.6,.9,5.),o.c2,bev=.2); [b.ring((k*2.4,8.4,1.6),.62,.25,o.g,10,(0,0,1)) for k in(1,-1)]; [b.ball((k*2.4,8.4,1.6),.3,o.a,n=8) for k in(1,-1)]; return 6.,2.05,.9,.98,1.7,2.1,5.2,1.2,1.8,9.4,1.4
 @shape
@@ -526,3 +624,150 @@ def s_book(b,o,G): b.box((0,5.3,0),(5.4,6.8,2.4),o.c3,bev=.1); [b.box((0,5.3,z),
 def s_pumpkin(b,o,G): [b.ball((1.6*S(a),4.7,1.5*C(a)),1,o.c if i%2 else o.c2,(1.75,2.9,1.75),34) for i,a in enumerate(range(0,360,45))]; b.path([(0,7.3,0),(.2,8.5,0),(1.1,9.2,0)],.6,o.a,.4); [b.lock((0,7.5,0),(S(a),.15,C(a)),(0,1,0),1.8,1.,.3,hexc(o.a),hexc(o.a)*1.6) for a in(60,180,300)]; return 5.2,3.15,1.15,1.1,2.3,3.1,4.6,1.2,2.1,8.,1.4
 @shape
 def s_egg(b,o,G): b.ball((0,5.2,0),1,o.c,(2.9,3.7,2.8),76); [b.ring((0,y,0),r,.24,o.a,18) for y,r in((3.3,2.55),(7.3,2.35))]; [b.ball((2.85*q*S(a),5.2+3.7*t,2.75*q*C(a)),.5,o.c2,(1,1,1),12) for a,t,q in((80,.1,.99),(130,.2,.98),(190,0,1.),(240,.25,.97),(290,.05,1.),(60,-.35,.94),(160,-.25,.97),(320,-.35,.94))]; return 5.7,2.72,1.05,1.05,2.,2.7,4.7,1.1,2.1,8.8,1.3
+# ---------- hats: h the head's Soup, p the top of the head, r how wide the head is there
+HATS={}
+def hat(f): HATS[f.__name__[2:]]=f; return f
+def rim(h,p,r,R,c,y=0.): h.rod(p+A((0,y-.12,0)),p+A((0,y+.14,0)),R*r,c,R*r*.96,14)
+@hat
+def h_cap(h,p,r,o): h.ball(p,r,o.a,(1,.85,1),26,low=p[1]-.15); h.box(p+A((0,.05,r*1.15)),(r*1.5,.22,r*1.1),o.c2,(8,0,0),.1); h.ball(p+A((0,r*.85,0)),.2,o.g,n=8)
+@hat
+def h_tophat(h,p,r,o): rim(h,p,r,1.35,INKY); h.rod(p,p+A((0,2.1,0)),r*.85,INKY,r*.95,12); h.ring(p+A((0,.4,0)),r*.88,.2,o.a,12)
+@hat
+def h_crown(h,p,r,o): h.rod(p-A((0,.15,0)),p+A((0,.7,0)),r*.95,GOLD,r*1.05,12); [h.horn(p+A((S(a)*r*.95,.6,C(a)*r*.95)),(S(a)*.2,1,C(a)*.2),1.1,.32,GOLD,5) for a in range(0,360,60)]; [h.gem(p+A((S(a)*r*.98,.3,C(a)*r*.98)),(S(a),.1,C(a)),.4,.26,o.a) for a in range(0,360,60)]
+@hat
+def h_chef(h,p,r,o): h.rod(p-A((0,.1,0)),p+A((0,1.1,0)),r*.85,WHITE,r*.9,12); [h.ball(p+A((S(a)*r*.6,1.6,C(a)*r*.6)),r*.62,WHITE,(1,.85,1),18) for a in range(0,360,72)]; h.ball(p+A((0,2.1,0)),r*.6,WHITE,n=16); h.ring(p+A((0,.2,0)),r*.9,.17,o.a,12)
+@hat
+def h_cone(h,p,r,o): rim(h,p,r,1.1,o.dk); [h.rod(p+A((0,.75*i,0)),p+A((0,.75*i+.8,0)),r*(.85-.2*i),o.a if i%2==0 else WHITE,r*(.65-.2*i),10) for i in range(4)]
+@hat
+def h_party(h,p,r,o): h.rod(p-A((0,.1,0)),p+A((0,2.6,0)),r*.8,o.a,.08,10); [h.ball(p+A((S(a)*r*(.75-.2*i),.3+.7*i,C(a)*r*(.75-.2*i))),.24,o.e if i%2 else WHITE,n=8) for i in range(3) for a in(20+50*i,140+50*i,260+50*i)]; h.ball(p+A((0,2.7,0)),.45,WHITE,n=12)
+@hat
+def h_flower(h,p,r,o): h.rod(p-A((0,.2,0)),p+A((.2,1.1,0)),.17,'#2f9a3c',.14,6); [h.ball(p+A((.2+S(a)*.68,1.5+C(a)*.68,.05)),.46,o.a,(1,1,.55),12) for a in range(0,360,60)]; h.ball(p+A((.2,1.5,.2)),.42,'#ffd23a',(1,1,.7),12); h.lock(p,(1,.5,.2),(0,1,0),1.2,.6,.2,hexc('#2f9a3c'),hexc('#7ade5a'))
+@hat
+def h_leaf(h,p,r,o): [h.lock(p-A((0,.1,0)),(S(a)*.8,.8,C(a)*.8),(0,1,0),1.7,.85,.25,hexc('#2f9a3c')*SH[i],hexc('#8be04a'),-.15) for i,a in enumerate((10,130,250))]; h.rod(p,p+A((0,.9,0)),.2,'#6a4a22',.14,6)
+@hat
+def h_shroom(h,p,r,o): h.rod(p-A((0,.1,0)),p+A((0,.8,0)),r*.45,IV,r*.4,9); h.ball(p+A((0,.8,0)),r*1.3,o.a,(1,.8,1),34,low=p[1]+.7); [h.ball(p+A((S(a)*r*.95,1.1+.4*(i%2),C(a)*r*.95)),.3,WHITE,(1,.7,1),9) for i,a in enumerate(range(0,360,60))]
+@hat
+def h_miner(h,p,r,o): h.ball(p,r*1.05,'#ffb81c',(1,.8,1.05),28,low=p[1]-.1); rim(h,p,r,1.22,'#d98e10'); h.rod(p+A((0,.45,r*.8)),p+A((0,.5,r*1.3)),.45,IRON,.5,9); h.rod(p+A((0,.5,r*1.3)),p+A((0,.5,r*1.38)),.38,'#fff2a0',.36,9,neon=True)
+@hat
+def h_viking(h,p,r,o): h.ball(p,r*1.02,IRON,(1,.85,1),28,low=p[1]-.1); h.ring(p+A((0,.05,0)),r*1.02,.2,GOLD,12); [h.path([p+A((k*r*.8,.4,0)),p+A((k*(r+.8),.8,0)),p+A((k*(r+1.),1.9,.2))],.38,IV,.06) for k in(1,-1)]
+@hat
+def h_wizard(h,p,r,o): rim(h,p,r,1.5,o.c2); h.path([p,p+A((0,1.3,0)),p+A((.3,2.4,-.2)),p+A((1.,3.,-.3))],r*.9,o.a,.12,9); h.ring(p+A((0,.3,0)),r*.85,.18,GOLD,12); h.gem(p+A((0,.6,r*.72)),(0,.2,1),.35,.3,'#ffe060')
+@hat
+def h_halo(h,p,r,o): h.ring(p+A((0,1.1,0)),r*.85,.19,'#ffd84a',16,neon=True); [h.horn(p+A((S(a)*r*.85,1.15,C(a)*r*.85)),(S(a)*.4,1,C(a)*.4),.7,.18,GOLD,5) for a in range(0,360,60)]
+@hat
+def h_antenna(h,p,r,o): [(h.path([p+A((k*.35,-.1,0)),p+A((k*.7,1.,0)),p+A((k*1.1,1.9,.2))],.14,IRON,.11,5),h.ball(p+A((k*1.1,2.05,.2)),.34,o.a,n=12,neon=True)) for k in(1,-1)]
+@hat
+def h_propeller(h,p,r,o): h.ball(p,r*.95,o.a,(1,.7,1),24,low=p[1]-.1); h.rod(p+A((0,.6,0)),p+A((0,1.3,0)),.14,IRON,.12,6); [h.box(p+A((k*.85,1.35,0)),(1.6,.12,.55),o.c2 if k>0 else WHITE,(k*14,0,0),.05) for k in(1,-1)]; h.ball(p+A((0,1.4,0)),.25,GOLD,n=9)
+@hat
+def h_phones(h,p,r,o): h.path([p+A((r*1.15*S(a),-1.1+1.35*C(a),0)) for a in range(-90,91,30)],.24,INKY,n=6); [(h.rod(p+A((k*r*1.05,-1.2,0)),p+A((k*r*1.5,-1.2,0)),.8,o.a,.7,11),h.rod(p+A((k*r*1.5,-1.2,0)),p+A((k*r*1.56,-1.2,0)),.4,o.e,.4,9,neon=True)) for k in(1,-1)]
+@hat
+def h_cowboy(h,p,r,o): h.hull([p+A((S(a)*r*1.7,.25*abs(S(a)),C(a)*r*1.25))+A((0,e,0)) for a in range(0,360,30) for e in(-.1,.12)],o.a); h.ball(p+A((0,.6,0)),r*.8,o.a,(1,1.05,1),24,low=p[1]); h.ring(p+A((0,.3,0)),r*.84,.16,o.g,12)
+@hat
+def h_beret(h,p,r,o): h.ball(p+A((.3,.15,0)),r*1.2,o.a,(1.1,.42,1),26); h.rod(p+A((.3,.5,0)),p+A((.35,1.,0)),.13,o.a,.1,5)
+@hat
+def h_fez(h,p,r,o): h.rod(p-A((0,.1,0)),p+A((0,1.4,0)),r*.8,o.a,r*.6,12); h.path([p+A((0,1.45,0)),p+A((r*.75,1.35,0)),p+A((r*.95,.5,0))],.09,GOLD,n=5); h.ball(p+A((r*.95,.35,0)),.24,GOLD,(1,1.6,1),9)
+@hat
+def h_beanie(h,p,r,o): h.ball(p,r*1.02,o.a,(1,.95,1),30,low=p[1]-.1); h.ring(p,r*1.02,.32,o.c2 if o.c2!=o.a else WHITE,13); h.ball(p+A((0,r*1.05,0)),.5,WHITE,n=16)
+@hat
+def h_bow(h,p,r,o): [h.hull([p+A((k*x,y,z)) for x,y,z in((0,.3,.25),(0,.7,.25),(1.4,1.15,0),(1.5,-.05,0),(1.3,.5,.45),(1.3,.5,-.35))],o.a) for k in(1,-1)]; h.ball(p+A((0,.5,.2)),.4,o.g,n=12)
+@hat
+def h_candle(h,p,r,o): [(h.rod(p+A((x,-.1,z)),p+A((x,l,z)),.34,IV,.3,8),h.gem(p+A((x,l,z)),(0,1,0),.85,.26,'#ff9a1a',True)) for x,z,l in((0,.1,1.4),(.85,-.2,.9),(-.85,-.2,1.))]
+@hat
+def h_flame(h,p,r,o): [h.lock(p-A((0,.1,0)),(S(a)*.45,1,C(a)*.35-.1),(0,0,-1),l,.95,.5,hexc('#ff4a10'),hexc('#ffd23a')) for a,l in((0,2.3),(72,1.6),(144,1.9),(216,1.8),(288,1.6))]; h.gem(p,(0,1,0),1.2,.42,'#ffb020',True)
+@hat
+def h_bucket(h,p,r,o): h.rod(p-A((0,.1,0)),p+A((0,1.7,0)),r*.95,o.a,r*.7,12); h.ring(p,r*.97,.17,IRON,12); h.path([p+A((r*S(a),.2+1.*C(a)*.5,r*.6)) for a in range(-90,91,45)],.1,IRON,n=5)
+@hat
+def h_pirate(h,p,r,o): h.hull([p+A((x*r,y,z)) for x,y in((-1.7,.2),(1.7,.2),(-1.2,1.1),(1.2,1.1),(0,1.8)) for z in(.45,-.35)],INKY); h.path([p+A((x*r,y,.5)) for x,y in((-1.65,.25),(-1.15,1.1),(0,1.75),(1.15,1.1),(1.65,.25))],.11,GOLD,n=5); h.ball(p+A((0,.85,.5)),.38,WHITE,(1,1,.5),14); [h.ball(p+A((k*.15,.9,.7)),.1,INKY,n=6) for k in(1,-1)]
+@hat
+def h_straw(h,p,r,o): rim(h,p,r,1.8,'#e8c35a'); h.ball(p+A((0,.15,0)),r*.9,'#f2d478',(1,.8,1),24,low=p[1]); h.ring(p+A((0,.25,0)),r*.92,.17,o.a,12)
+@hat
+def h_jester(h,p,r,o): [(h.path([p+A((0,-.05,0)),p+A((S(a)*.9,1.2,C(a)*.5)),p+A((S(a)*2.,1.,C(a)*1.))],r*.62,o.a if i%2 else o.c2,.16,8),h.ball(p+A((S(a)*2.1,.8,C(a)*1.05)),.34,GOLD,n=12)) for i,a in enumerate((90,180,270))]
+@hat
+def h_shell(h,p,r,o): h.hull([p+A((S(a)*1.35,1.35*C(a)+.2,z)) for a in range(-100,101,25) for z in(.2,-.2)]+[p+A((0,-.2,z)) for z in(.35,-.35)],o.a); [h.path([p+A((0,-.1,.3)),p+A((S(a)*1.25,1.25*C(a)+.2,.25))],.1,WHITE,n=5) for a in(-70,-35,0,35,70)]
+@hat
+def h_star(h,p,r,o): h.rod(p-A((0,.2,0)),p+A((0,.7,0)),.14,GOLD,.12,6); [h.gem(p+A((0,1.5,0)),(S(a),C(a),0),1.25,.42,'#ffd23a') for a in range(0,360,72)]
+@hat
+def h_cherry(h,p,r,o): [(h.path([p+A((0,1.5,0)),p+A((k*.5,1.1,0)),p+A((k*.7,.5,.1))],.1,'#3a8a2a',n=5),h.ball(p+A((k*.75,.3,.1)),.55,'#e8182a',n=18)) for k in(1,-1)]; h.lock(p+A((0,1.5,0)),(1,.3,0),(0,1,0),1.,.5,.15,hexc('#2f9a3c'),hexc('#7ade5a'))
+@hat
+def h_gear(h,p,r,o): h.rod(p+A((0,1.2,-.2)),p+A((0,1.2,.25)),1.,IRON,1.,14); [h.box(p+A((S(a)*1.1,1.2+C(a)*1.1,0)),(.45,.5,.42),IRON,(0,0,-a),.08) for a in range(0,360,45)]; h.rod(p+A((0,1.2,.25)),p+A((0,1.2,.4)),.4,o.a,.36,9)
+@hat
+def h_laurel(h,p,r,o): [h.lock(p+A((k*r*S(a),.1,r*C(a))),(k*C(a)*.7,.8,-S(a)*.7),(k*S(a),0,C(a)),.95,.42,.14,hexc(GOLD),hexc('#ffe680')) for k in(1,-1) for a in(18,48,78,108,138)]
+@hat
+def h_ice(h,p,r,o): [h.gem(p+A((S(a)*d,-.15,C(a)*d)),(S(a)*.3*d,1,C(a)*.3*d),l,.42,'#a8ecff') for a,d,l in((0,0,2.1),(60,.75,1.4),(180,.75,1.5),(300,.75,1.3))]
+@hat
+def h_egg(h,p,r,o): h.ball(p+A((0,0,0)),r*1.05,'#fffaf0',(1,.9,1),24,low=p[1]-.1); [h.horn(p+A((S(a)*r*.98,-.1,C(a)*r*.98)),(S(a)*.3,-1,C(a)*.3),.5,.35,'#fffaf0',4) for a in range(0,360,45)]
+@hat
+def h_nest(h,p,r,o): [h.ring(p+A((0,.15*i,0)),r*(.95+.08*i),.22,('#9a6a2a','#c08a3a')[i%2],11) for i in range(3)]; [h.ball(p+A((S(a)*.45,.6,C(a)*.45)),.42,WHITE,(1,1.25,1),14) for a in(0,120,240)]
+# ---------- what stands on the back: spine = five places from the neck to the tail, big = one place for one big thing
+BACK={}
+def back(f): BACK[f.__name__[2:]]=f; return f
+def row(q,f):
+    for i,(p,d,k) in enumerate(q.spine): f(i,A(p),nz(d),k)
+@back
+def b_spikes(q,b,o): row(q,lambda i,p,d,k:b.horn(p-d*.2,d,1.9*k,.55*k,o.a,6))
+@back
+def b_gems(q,b,o): row(q,lambda i,p,d,k:[b.gem(p-d*.2+A((x*.7*k,0,0)),d+A((x*.55,0,0)),(1.7-.5*abs(x))*k,.42*k,o.a) for x in(-1,0,1)])
+@back
+def b_plates(q,b,o): row(q,lambda i,p,d,k:b.hull([p+A((x*.16,0,0))+d*y*k+A((0,0,z*k)) for x in(1,-1) for y,z in((-.3,.8),(-.3,-.8),(1.,.9),(1.2,-.7),(1.9,0))],o.a if i%2 else o.c2))
+@back
+def b_shrooms(q,b,o): row(q,lambda i,p,d,k:(b.rod(p-d*.3,p+d*.7*k,.28,IV,.24,7),b.ball(p+d*.75*k,.85*k,o.a,(1,.7,1),20),b.ball(p+d*1.25*k,.22,WHITE,n=7)))
+@back
+def b_flowers(q,b,o): row(q,lambda i,p,d,k:([b.ball(p+d*.35+A((S(a)*.5,0,C(a)*.5))*k,.36*k,(o.a,o.c3,o.c2)[i%3],(1,.6,1),9) for a in range(0,360,72)],b.ball(p+d*.5,.32*k,'#ffd23a',n=9)))
+@back
+def b_flames(q,b,o): row(q,lambda i,p,d,k:[b.lock(p-d*.2+A((x*.5,0,0)),d+A((x*.35,0,-.35)),(0,.2,-1),(2.-.5*abs(x))*k,.8*k,.4,hexc('#ff4a10'),hexc('#ffd23a')) for x in(-1,0,1)])
+@back
+def b_ice(q,b,o): row(q,lambda i,p,d,k:[b.gem(p-d*.2+A((x*.65*k,0,0)),d+A((x*.5,0,0)),(1.9-.7*abs(x))*k,.4*k,'#a8ecff') for x in(-1,0,1)])
+@back
+def b_candles(q,b,o): row(q,lambda i,p,d,k:(b.rod(p-d*.2,p+d*1.1*k,.34*k,IV,.3*k,8),b.gem(p+d*1.1*k,d,.75*k,.24*k,'#ff9a1a',True)))
+@back
+def b_coins(q,b,o): row(q,lambda i,p,d,k:b.rod(p+d*.75*k-A((0,0,.14)),p+d*.75*k+A((0,0,.14)),.85*k,GOLD,.85*k,12))
+@back
+def b_bones(q,b,o): row(q,lambda i,p,d,k:(b.rod(p-d*.2,p+d*1.1*k,.26*k,IV,.2*k,6),[b.ball(p+d*1.2*k+A((x*.24*k,0,0)),.3*k,IV,n=9) for x in(1,-1)]))
+@back
+def b_drops(q,b,o): row(q,lambda i,p,d,k:[b.ball(p+A((x*.75*k,0,.1*x)),.5*k,(o.a,o.c3,WHITE)[(i+x)%3],(1,.6,1),12) for x in(-1,0,1)])
+@back
+def b_strands(q,b,o): row(q,lambda i,p,d,k:[b.path([p+A((x*.5,-.1,.4)),p+d*.6+A((x*.9,0,0)),p+A((x*1.6,-.2,-.3)),p+A((x*2.1,-1.1,.1))],.24*k,o.a if x>0 else o.c3,.2*k,6) for x in(-1,1)])
+def big(q): p,d,k=q.big; return A(p,float),nz(d),k
+@back
+def b_shell(q,b,o):
+    p,d,k=big(q); b.ball(p,2.1*k,o.a,(1,.85,1),44); [b.ball(p+A(v)*2.*k*A((1,.85,1)),.6*k,o.c2,(1,.7,1),12) for v in map(nz,((0,1,0),(.8,.6,.3),(-.8,.6,.3),(0,.7,-.8),(.6,.2,-.8),(-.6,.2,-.8),(0,.6,.8)))]
+@back
+def b_barrel(q,b,o): p,d,k=big(q); c=p+d*.9*k; b.rod(c-A((1.7*k,0,0)),c+A((1.7*k,0,0)),1.25*k,'#9a5a22',1.25*k,12); [b.ring(c+A((x*k,0,0)),1.28*k,.16,IRON,12,(1,0,0)) for x in(-1.2,0,1.2)]
+@back
+def b_chest(q,b,o): p,d,k=big(q); c=p+d*.8*k; b.box(c,(2.7*k,1.5*k,1.8*k),'#9a5a22'); b.rod(c+A((-1.35*k,.7*k,0)),c+A((1.35*k,.7*k,0)),.9*k,'#b8702e',.9*k,10); [b.box(c+A((x*k,.2*k,0)),(.25,2.1*k,1.95*k),GOLD) for x in(-.95,.95)]; b.box(c+A((0,.4*k,.95*k)),(.55*k,.6*k,.2),GOLD)
+@back
+def b_tank(q,b,o): p,d,k=big(q); [(b.rod(p+d*.7*k+A((x*.75*k,-1.1*k,0)),p+d*.7*k+A((x*.75*k,1.1*k,0)),.62*k,o.a,.62*k,10),b.ball(p+d*.7*k+A((x*.75*k,1.15*k,0)),.6*k,IRON,n=14)) for x in(1,-1)]; b.ring(p+d*.7*k,1.45*k,.14,IRON,12,sq=(1,.55))
+@back
+def b_rocket(q,b,o): p,d,k=big(q); [(b.rod(p+d*.7*k+A((x*.85*k,0,-1.1*k)),p+d*.7*k+A((x*.85*k,0,1.1*k)),.55*k,WHITE,.55*k,10),b.horn(p+d*.7*k+A((x*.85*k,0,1.1*k)),(0,0,1),1.*k,.55*k,o.a,8),b.gem(p+d*.7*k+A((x*.85*k,0,-1.1*k)),(0,0,-1),1.1*k,.4*k,'#ffa020',True)) for x in(1,-1)]
+@back
+def b_speaker(q,b,o): p,d,k=big(q); c=p+d*1.*k; b.box(c,(2.7*k,2.2*k,1.5*k),INKY); [(b.rod(c+A((x*.65*k,0,s*.75*k)),c+A((x*.65*k,0,s*.85*k)),.55*k,o.a,.5*k,11),b.rod(c+A((x*.65*k,0,s*.85*k)),c+A((x*.65*k,0,s*.9*k)),.25*k,o.e,.22*k,8,neon=True)) for x in(1,-1) for s in(1,-1)]
+@back
+def b_cake(q,b,o): p,d,k=big(q); [b.rod(p+d*(.1+.75*i)*k,p+d*(.8+.75*i)*k,(1.6-.4*i)*k,(o.a,WHITE,o.c3)[i],(1.55-.4*i)*k,14) for i in range(3)]; b.ball(p+d*2.6*k,.45*k,'#e8182a',n=14)
+@back
+def b_umbrella(q,b,o): p,d,k=big(q); b.rod(p,p+d*3.*k,.14,IV,.12,6); t=p+d*3.2*k; [b.hull([t,t+A((0,-.15,0))]+[t+A((S(a+e)*2.2*k,-.8*k,C(a+e)*2.2*k)) for e in(-22.5,22.5)],o.a if i%2 else WHITE) for i,a in enumerate(range(0,360,45))]
+@back
+def b_house(q,b,o): p,d,k=big(q); c=p+d*.8*k; b.box(c,(1.9*k,1.6*k,1.8*k),IV); b.hull([c+A((x*1.3*k,.75*k,z*1.15*k)) for x in(1,-1) for z in(1,-1)]+[c+A((0,1.9*k,z*1.1*k)) for z in(1,-1)],o.a); b.box(c+A((0,0,.95*k)),(.6*k,.6*k,.12),'#ffe08a',neon=True)
+@back
+def b_nest(q,b,o): p,d,k=big(q); [b.ring(p+d*(.15+.25*i)*k,(1.2+.12*i)*k,.28,('#9a6a2a','#c08a3a')[i%2],12) for i in range(3)]; [b.ball(p+d*.7*k+A((S(a)*.55,0,C(a)*.55))*k,.5*k,o.a,(1,1.25,1),16) for a in(0,120,240)]
+@back
+def b_anvil(q,b,o): p,d,k=big(q); b.box(p+d*.35*k,(1.5*k,.8*k,1.1*k),IRON); b.box(p+d*1.1*k,(2.6*k,.75*k,1.4*k),IRON); b.horn(p+d*1.1*k+A((1.2*k,0,0)),(1,.1,0),1.3*k,.45*k,IRON,7)
+@back
+def b_cannon(q,b,o): p,d,k=big(q); c=p+d*.9*k; b.rod(c-A((0,0,1.3*k)),c+A((0,.3*k,1.7*k)),.8*k,IRON,.6*k,11); b.ring(c+A((0,.3*k,1.7*k)),.62*k,.16,GOLD,11,(0,0,1)); [b.rod(c+A((x*.95*k,-.4*k,-.3*k)),c+A((x*1.2*k,-.4*k,-.3*k)),.8*k,'#9a5a22',.8*k,11) for x in(1,-1)]
+@back
+def b_cape(q,b,o): p,d,k=big(q); b.hull([p+A((x*w*k,y*k,z*k)) for x in(1,-1) for w,y,z in((1.2,1.6,.1),(1.8,-1.5,-1.1),(1.7,-1.5,-.8),(1.2,1.6,.35))],o.a); b.ring(p+A((0,1.6*k,.6*k)),1.1*k,.24,o.g,12)
+@back
+def b_key(q,b,o): p,d,k=big(q); b.rod(p,p+d*1.4*k,.24,GOLD,.24,7); [b.ring(p+d*1.9*k+A((x*.62*k,0,0)),.62*k,.2,GOLD,10,(0,.3,1) if abs(d[1])>.5 else (1,0,0)) for x in(1,-1)]
+@back
+def b_books(q,b,o): p,d,k=big(q); [(b.box(p+d*(.35+.62*i)*k,((2.3-.2*i)*k,.55*k,1.6*k),(o.a,o.c2,o.e)[i],(0,14*i-10,0),.08),b.box(p+d*(.35+.62*i)*k+A((.1,0,.1)),((2.3-.2*i)*k,.38*k,1.6*k),IV,(0,14*i-10,0),.04)) for i in range(3)]
+@back
+def b_harp(q,b,o): p,d,k=big(q); P=[p+A((-1.1*k,0,0)),p+A((-1.4*k,2.*k,0)),p+A((-.4*k,2.9*k,0)),p+A((.6*k,2.2*k,0)),p+A((1.4*k,2.8*k,0))]; b.path(P,.25,GOLD); b.rod(p+A((-1.1*k,0,0)),p+A((1.4*k,2.8*k,0)),.25,GOLD); [b.rod(p+A(((-1.1+x)*k,1.1*x*k,0)),p+A(((-1.1+x)*k,2.3*k,0)),.06,WHITE,n=4) for x in(.4,.8,1.2)]
+@back
+def b_gift(q,b,o): p,d,k=big(q); c=p+d*.9*k; b.box(c,(2.1*k,1.9*k,2.1*k),o.a); b.box(c,(.45*k,2.*k,2.2*k),WHITE); b.box(c,(2.2*k,2.*k,.45*k),WHITE); [b.ball(c+A((x*.45*k,1.15*k,0)),.48*k,WHITE,(1,.7,.5),12) for x in(1,-1)]
+@back
+def b_dish(q,b,o): p,d,k=big(q); b.rod(p,p+d*1.*k,.25,IRON); n=nz((.3,.8,.5)); c=p+d*1.2*k; b.rod(c,c+n*.7*k,.35*k,o.a,1.7*k,14); b.rod(c+n*.6*k,c+n*1.7*k,.1,IRON); b.ball(c+n*1.75*k,.3*k,o.e,n=12,neon=True)
+# ---------- one line of foes300.py -> layers and joints
+def make(body,pal,hat_='',back_=''):
+    global V; V=zlib.crc32((body+pal+hat_).encode())%99991; q=Foe(Pal(pal)); eval(body.replace('(','(q,',1),dict(globals(),q=q))
+    if hat_ and q.hat: p,r=q.hat; m=q.l['Head'] if 'Head' in q.l else q('Body'); HATS[hat_](m,A(p,float),r,q.o)
+    if back_ and (q.big if back_ in('shell','barrel','chest','tank','rocket','speaker','cake','umbrella','house','nest','anvil','cannon','cape','key','books','harp','gift','dish') else q.spine): BACK[back_](q,q('Body'),q.o)
+    return q

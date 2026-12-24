@@ -11,6 +11,11 @@ export type Model = { items: { Item }, rig: { any }?, kind: string?, size: Vecto
 local Assets = RS:WaitForChild("Assets")
 local cache: { [string]: Model } = {}
 local busy: { [string]: { thread } } = {}
+M.fetch = nil :: ((string) -> string?)? -- asks the server for the model of an enemy, see Main
+local sent: { [string]: { Value: string } } = {} -- what has come from the server
+function M.has(folder: string, name: string): boolean return cache[folder .. "/" .. name] ~= nil end
+function M.sent(name: string): boolean return sent[name] ~= nil end
+function M.store(name: string, text: string) sent[name] = { Value = text } end
 M.broken = nil :: string? -- reason why real meshes are not available
 M.built = 0
 -- Models and pictures made on the device live only as long as something in the world uses them: the engine throws unused ones away,
@@ -47,6 +52,7 @@ function M.sweep(need: (string, string) -> boolean)
 			for _, it in m.items do it.part:Destroy(); if it.rest then it.rest:Destroy() end end
 		end
 	end
+	for name in sent do if not need("Props", name) then sent[name] = nil end end
 	M.broken = nil -- memory is free again
 end
 
@@ -373,7 +379,7 @@ local function dress(p: BasePart, neon: boolean)
 	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 end
 -- folder: Pets, Props, Ground, Eggs. collide: the shape the physics feels, all: its glowing pieces too
-local function make(key: string, src: StringValue, folder: string, name: string, collide: Enum.CollisionFidelity?, all: boolean?): Model
+local function make(key: string, src: any, folder: string, name: string, collide: Enum.CollisionFidelity?, all: boolean?): Model
 	local base, mut = string.match(name, "^(.-)#(%a+)$") -- "Pet#Ruby": the same model in the colours of a mutation
 	local plain, hex = string.match(name, "^(.-)@(%x+)$") -- "CubeCoin@ffb42c": the model in one colour, because a part with a picture cannot be painted
 	local head, layers = Pack.read(src.Value, function(s) return Http:JSONDecode(s) end)
@@ -468,13 +474,20 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?, a
 	end
 	busy[key] = {}
 	local file = string.match(name, "^[^#@]+") :: string
-	local function find(): Instance?
+	local function find(): any
 		local dir = Assets:FindFirstChild(folder)
-		return dir and dir:FindFirstChild(file)
+		return dir and dir:FindFirstChild(file) or sent[file]
 	end
 	local src = find()
+	if not src and Foes.Home[file] and M.fetch then
+		for try = 1, 4 do
+			if pcall(M.fetch, file) and sent[file] then break end
+			task.wait(0.6 * try)
+		end
+		src = find()
+	end
 	-- the player is in the game before everything has arrived: a model that is not here yet comes in a moment. Without this some slots stayed empty
-	while not src and not game:IsLoaded() do
+	while not src and not Foes.Home[file] and not game:IsLoaded() do
 		task.wait(0.1)
 		src = find()
 	end

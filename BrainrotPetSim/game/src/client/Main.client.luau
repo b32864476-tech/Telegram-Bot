@@ -8,6 +8,7 @@ local Data = require(RS:WaitForChild("Data"):WaitForChild("Data") :: ModuleScrip
 L.init(Data)
 local C = script.Parent
 local Mesh, Fx, World, Pets, Puppet, Hatch, Travel, Tutorial = require(C.Mesh), require(C.Fx), require(C.World), require(C.Pets), require(C.Puppet), require(C.Hatch), require(C.Travel), require(C.Tutorial)
+local Foes = require(C.Parent.Shared.Foes)
 local Meteor, Sky = require(C.Meteor), require(C.Sky)
 local Cam, Tour = require(C.Cam), require(C.Tour)
 local Fuse = require(C.Fuse)
@@ -545,6 +546,18 @@ local function ambience()
 end
 local bossHere: (any) -> ()
 local late = false -- a boss has landed while this world was still being built: the chat tells it as soon as the player is there
+local herds: { [string]: boolean } = {} -- which zone is on its way
+Mesh.fetch = function(name: string): string?
+	local h = Foes.Home[name]
+	local key = h[1] .. "." .. h[2]
+	while herds[key] do task.wait(0.05) end
+	if Mesh.sent(name) then return end
+	herds[key] = true
+	local fine, ok, _, pack = pcall(function() return Act:InvokeServer("Herd", h[1], h[2]) end)
+	if fine and ok then for n, text in pack do Mesh.store(n, text) end end
+	herds[key] = nil
+	return nil
+end
 local function enter(w: number, soon: number?): boolean -- builds a world and waits until its centre is ready
 	World.id, late = 0, false
 	Pets.clearStands()
@@ -813,7 +826,7 @@ local function nearest(range: number, foe: boolean?): any
 	if not root or not s then return nil end
 	local best, bd = nil, range
 	for _, b in World.breaks do
-		if b.alive and (not foe or b.foe and not b.boss) and s.unlocked[World.id .. "" .. b.zone] then
+		if b.alive and (b.parts or not b.foe) and (not foe or b.foe and not b.boss) and s.unlocked[World.id .. "" .. b.zone] then
 			local d = (b.cf.Position - root.Position).Magnitude
 			if d < bd then best, bd = b, d end
 		end

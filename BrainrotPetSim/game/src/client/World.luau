@@ -145,14 +145,49 @@ local function sign(kind: string, cf: CFrame, sc: Vector3, only: number?): (any,
 	return last, second
 end
 
+-- the models of the enemies are built one by one while the player is already in the game: the nearest first
+local late: { [any]: number } = {}
+local bringing = false
+local function bring()
+	if bringing then return end
+	bringing = true
+	task.spawn(function()
+		while next(late) do
+			local ch = game:GetService("Players").LocalPlayer.Character
+			local root = ch and ch:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local eye = if root and root.Position.Y > -200 then root.Position else workspace.CurrentCamera.CFrame.Position
+			local best: any, bd = nil, math.huge
+			for b in late do
+				if W.breaks[b.i] ~= b or not b.alive then late[b] = nil continue end
+				local d = (b.cf.Position - eye).Magnitude
+				if d < bd then best, bd = b, d end
+			end
+			if not best then break end
+			local tries = late[best]
+			late[best] = nil
+			local ok = Mesh.get("Props", if best.mut then best.model .. "#" .. best.mut else best.model)
+			if W.breaks[best.i] == best and best.alive and not best.parts then
+				if ok then W.breakable(best.i, true, bd > 110) elseif tries < 3 then late[best] = tries + 1; task.wait(1) end
+			end
+			task.wait(if bd < 160 then 0 else 0.05)
+		end
+		bringing = false
+	end)
+end
 function W.breakable(i: number, alive: boolean, quick: boolean?)
 	local b = W.breaks[i]
 	if not b then return end
 	b.alive = alive
+	b.i = b.i or i
 	if b.wall then b.wall.CanCollide = alive end
 	if alive then
 		b.hp = 1
 		local look = if b.foe and not b.boss then Mut.get(b.mut) else nil
+		if Foes.Home[b.model] and not Mesh.has("Props", if look then b.model .. "#" .. look.id else b.model) then
+			late[b] = 0
+			bring()
+			return
+		end
 		local m = Mesh.get("Props", if look then b.model .. "#" .. look.id else b.model or b.kind)
 		if not m or b.parts then return end
 		b.high = math.clamp(m.center.Y + m.size.Y / 2 + 2.4, 12.6, 19) -- where its name hangs: above a halo too, see Plates
@@ -164,7 +199,7 @@ function W.breakable(i: number, alive: boolean, quick: boolean?)
 		if b.aura then b.aura:Destroy(); b.aura = nil end
 		if look then b.aura, b.auraAt = Puppet.shell(m, look, b.s, W.folder), CFrame.new(m.center * b.s); b.aura.CFrame = b.cf * b.auraAt end
 		if not b.wall then -- nobody walks through it while it stands there
-			local wide = if b.foe and (b.foe.act == "bird" or b.foe.act == "spider") then 0.5 else 0.8 -- wings and long legs are no wall
+			local wide = if b.foe and string.find("bird spider scorpion fly", b.foe.act) then 0.5 else 0.8 -- wings and long legs are no wall
 			local size = m.size * b.s * Vector3.new(wide, 0.94, wide)
 			local cf = b.cf * CFrame.new(m.center * b.s)
 			b.wall, b.wallAt = solid(size, cf), CFrame.new(m.center * b.s)

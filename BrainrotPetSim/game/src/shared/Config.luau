@@ -37,7 +37,7 @@ return {
 	Special = { Legendary = { every = 12, hit = 2.2, mult = 8 }, Secret = { every = 16, hit = 3, mult = 15 }, gap = 3 } :: any,
 	-- how tough the enemies of every zone are: times the health of Breakables, and the coins grow with it. An average team needs 5 to 10 seconds for one;
 	-- first: the enemies a new player beats before the usual health counts. mut: how often one comes back mutated; tough: how much of the strength of a mutation goes into its health
-	Foe = { k = { { 2.5, 4, 5, 5.5 }, { 5.5, 6, 6, 6.5 }, { 6.5, 6.5, 7, 7 }, { 4.4, 4.4, 4.4, 4.4 }, { 3.5, 3.4, 3.2, 3.1 } }, first = 3, mut = 0.09, tough = 0.35 },
+	Foe = { k = { { 2.5, 4, 5, 5.5 }, { 5.5, 6, 6, 6.5 }, { 6.5, 6.5, 7, 7 }, { 4.4, 4.4, 4.4, 4.4 }, { 3.5, 3.4, 3.2, 3.1 } }, first = 3, hits = 9, bonus = 0.6, mut = 0.09, tough = 0.35 },
 	GemChance = 0.05,
 	-- everything here costs coins; the price of the next level is `grow` times higher
 	Upgrades = {

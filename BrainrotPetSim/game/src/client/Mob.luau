@@ -211,7 +211,32 @@ ACTS.Spin = { hit = 0.52, long = 1.5, f = function(x: number, c: any, _t: number
 	c.turn = Fx.smooth(clamp((x - 0.1) / 0.76, 0, 1)) * math.pi * 4
 	c.flz += 0.9 * k; c.frz -= 0.9 * k; c.fl -= 1.2 * k; c.fr -= 1.2 * k; c.z += 2.6 * bump(x, 0.25, 0.54, 0.95); c.y += 0.5 * k; c.roll += 0.12 * k
 end }
+-- the third animals (gen/foes300.py): snakes, snails, walking fish, flyers, scorpions, apes and things with a face
+ACTS.Lash = { hit = 0.44, long = 1.25, f = function(x: number, c: any, t: number) -- a snake sways, draws itself back and strikes
+	local back, hit = bump(x, 0, 0.3, 0.44), bump(x, 0.33, 0.45, 0.85)
+	c.hx += -0.6 * back + 0.75 * hit; c.hy += 0.35 * sin(t * 9) * back; c.nod += -0.12 * back + 0.2 * hit
+	c.z += -0.7 * back + 3 * hit; c.tail += 0.5 * back + 0.12 * sin(t * 40) * back; c.y += 0.3 * back
+end }
+ACTS.Flop = { hit = 0.55, long = 1.5, ring = true, f = function(x: number, c: any, t: number) -- up into the air and down on the belly
+	local low, fly = bump(x, 0, 0.18, 0.3), bump(x, 0.22, 0.4, 0.57)
+	c.y += -0.6 * low + 4.6 * fly - 0.9 * bump(x, 0.54, 0.6, 0.85); c.z += 3 * bump(x, 0.22, 0.56, 1)
+	c.nod += -0.3 * bump(x, 0.2, 0.32, 0.46) + 0.45 * bump(x, 0.4, 0.57, 0.9); c.sq += 0.2 * low + 0.3 * bump(x, 0.54, 0.6, 0.85)
+	c.fl -= 1.1 * fly; c.fr -= 1.1 * fly; c.bl += 0.9 * fly; c.br += 0.9 * fly; c.tail += 0.5 * fly * sin(t * 24)
+end }
+ACTS.Sting = { hit = 0.46, long = 1.3, f = function(x: number, c: any, _t: number) -- the tail goes back and shoots over the head
+	local back, hit = bump(x, 0, 0.3, 0.45), bump(x, 0.34, 0.47, 0.85)
+	c.tail += -0.45 * back + 0.75 * hit; c.nod += -0.1 * back + 0.24 * hit; c.y += -0.4 * back + 0.5 * hit
+	c.z += -0.9 * back + 2.5 * hit; c.fl -= 0.3 * back; c.fr -= 0.3 * back; c.hx += 0.2 * back - 0.2 * hit
+end }
+ACTS.Flurry = { hit = 0.6, long = 1.5, f = function(x: number, c: any, _t: number) -- left, right, left and one big one
+	local k, last = bump(x, 0, 0.25, 0.56), bump(x, 0.46, 0.61, 0.95)
+	local w = sin(clamp(x / 0.5, 0, 1) * math.pi * 4)
+	c.fl -= (0.9 + 0.9 * w) * k - 0.4 * last; c.fr -= (0.9 - 0.9 * w) * k + 1.8 * last
+	c.turn += 0.28 * w * k - 0.45 * last; c.z += 1.4 * k + 2.8 * last; c.nod += 0.08 * k + 0.12 * last; c.y += 0.25 * abs(w) * k
+end }
 local STYLE: { [string]: { string } } = {
+	ape = { "Hammer", "Punch", "Claw", "Stomp" }, thing = { "Flurry", "Spin", "Bounce", "Punch" }, snake = { "Lash", "Spit", "Lash", "Whip" }, snail = { "Ram", "Spit", "Flop" },
+	fish = { "Bite", "Flop", "Whip" }, fly = { "Swoop", "Fright", "Gust" }, scorpion = { "Sting", "Snap", "Sting", "Jab" },
 	hop = { "Leap", "Spit", "Bounce" }, bird = { "Swoop", "Peck", "Gust" }, spider = { "Jab", "Web", "Pounce" }, ghost = { "Fright", "Drill", "Claw" }, golem = { "Hammer", "Punch", "Throw", "Stomp" }, shroom = { "Spores", "Ram", "Spin" },
 	pig = { "Ram", "Stomp", "Kick" }, bull = { "Charge", "Stomp", "Butt", "Charge" }, goat = { "Butt", "Kick", "Ram" }, crab = { "Snap", "Slam", "Pinch" },
 	rat = { "Bite", "Pounce", "Whip" }, turtle = { "Shell", "Ram", "Stomp" }, lizard = { "Whip", "Bite", "Pounce" }, wolf = { "Pounce", "Claw", "Bite" },
@@ -243,6 +268,7 @@ end
 -- every kind of enemy has a voice of its own when it strikes; quiet, only near, and never two at once
 local VOICE: { [string]: { any } } = {
 	pig = { "grunt5", 1.5, 0.4 }, bull = { "steam", 1.1, 0.5 }, goat = { "grunt4", 1.7, 0.4 }, crab = { "crack", 1.5, 0.5 }, rat = { "grunt2", 2, 0.35 }, turtle = { "stones", 1.6, 0.5 }, lizard = { "steam", 1.9, 0.5 }, wolf = { "grunt3", 1.3, 0.5 }, drake = { "flame", 1.4, 0.5 }, bear = { "grunt1", 1.1, 0.45 },
+	ape = { "grunt1", 1.5, 0.4 }, thing = { "pop", 0.8, 0.9 }, snake = { "steam", 2.1, 0.5 }, snail = { "splash", 1.5, 0.4 }, fish = { "splash", 1.1, 0.5 }, fly = { "grunt2", 2.8, 0.3 }, scorpion = { "rattle", 1.3, 0.6 },
 	hop = { "jump", 0.75, 0.6 }, bird = { "grunt2", 2.5, 0.35 }, spider = { "rattle", 1.7, 0.6 }, ghost = { "howl", 1.7, 0.4 }, golem = { "stones", 0.8, 0.8 }, shroom = { "pop", 0.6, 1 },
 }
 local spoke = 0
@@ -350,7 +376,16 @@ local function pose(b: any, dt: number, t: number)
 	-- calm: now and then it scrapes the ground with a hoof and sniffs; a crab steps from side to side and snaps
 	local q = (t * 0.13 + seed) % 1
 	local kind = b.foe.act
-	if kind == "hop" then c.sq += 0.045 * sin(t * 3.1 + seed); c.y = 0; c.hx *= 0.5; c.hy *= 0.5 -- a blob wobbles and never leaves the ground
+	local crawl = kind == "spider" or kind == "scorpion"
+	if kind == "thing" then c.sq += 0.03 * sin(t * 2.7 + seed); c.fl -= 0.12 + 0.1 * sin(t * 2.1 + seed); c.fr -= 0.12 + 0.1 * sin(t * 2.1 + seed + 1.6); c.hy *= 0.25; c.roll += 0.03 * sin(t * 1.4 + seed)
+	elseif kind == "ape" then c.fl += 0.1 * sin(t * 1.7 + seed); c.fr -= 0.1 * sin(t * 1.7 + seed); c.sq = 0
+	elseif kind == "snake" then c.y = 0; c.hy += 0.22 * sin(t * 1.9 + seed); c.hz += 0.1 * sin(t * 1.3 + seed); ty *= 0.8
+	elseif kind == "snail" then c.y = 0; c.sq += 0.035 * sin(t * 2 + seed); ty = 0
+	elseif kind == "fish" then ty *= 1.3; c.roll += 0.04 * sin(t * 2 + seed)
+	elseif kind == "scorpion" then ty *= 0.35; tz *= 0.5; c.y *= 0.5
+	elseif kind == "fly" then -- always in the air
+		c.y += 1.3 + 0.55 * sin(t * 2.2 + seed); c.wing = 0.12 + 0.62 * sin(t * 15 + seed); c.nod += 0.14 * math.min(pace, 2); c.roll += 0.05 * sin(t * 1.7 + seed)
+	elseif kind == "hop" then c.sq += 0.045 * sin(t * 3.1 + seed); c.y = 0; c.hx *= 0.5; c.hy *= 0.5 -- a blob wobbles and never leaves the ground
 	elseif kind == "shroom" then c.sq += 0.03 * sin(t * 2.4 + seed); c.hz *= 1.6; c.hy = 0
 	elseif kind == "ghost" then -- hangs in the air, leans into its way
 		c.y += 0.9 + 0.5 * sin(t * 1.9 + seed); c.nod += 0.16 * math.min(pace, 2); c.fl -= 0.35 + 0.22 * sin(t * 2.2 + seed); c.fr -= 0.35 + 0.22 * sin(t * 2.2 + seed + 1.3); c.tail += 0.2 * sin(t * 2.6 + seed) - 0.25 * math.min(pace, 2)
@@ -368,7 +403,15 @@ local function pose(b: any, dt: number, t: number)
 		if kind == "hop" then -- blobs: whole jumps, stretched in the air and flat on the ground
 			local up = abs(sin(m.gait * 0.6))
 			c.y += (1.7 + 1.2 * run) * up * k; c.nod += (0.1 - 0.2 * up) * k; c.sq += (0.26 - 0.42 * up) * k
-		elseif kind == "spider" then -- the legs swing on the sides, see below
+		elseif kind == "snake" then -- winds its way
+			c.turn += 0.2 * w * k; c.hy -= 0.3 * w * k; c.z += 0.25 * sin(m.gait * 2) * k; c.sq += 0.04 * sin(m.gait * 2) * k
+		elseif kind == "snail" then -- long, short, long
+			c.sq += (0.02 - 0.11 * sin(m.gait * 0.9)) * k; c.hx += 0.08 * sin(m.gait * 0.9 + 1) * k
+		elseif kind == "fly" then c.roll += 0.09 * w * k
+		elseif kind == "thing" then -- a waddle with swinging arms
+			c.fl += 1.1 * wide * w; c.fr -= 1.1 * wide * w; c.br += 1.2 * wide * w; c.bl -= 1.2 * wide * w
+			c.y += (0.3 + 0.35 * run) * abs(w) * k; c.roll += 0.09 * w * k; c.sq += (0.05 - 0.1 * abs(w)) * k; c.nod += 0.08 * run
+		elseif crawl then -- the legs swing on the sides, see below
 			c.y += 0.14 * abs(w) * k; c.roll += 0.03 * w * k; c.hx += 0.05 * sin(m.gait * 2) * k
 		elseif kind == "ghost" then c.roll += 0.07 * w * k
 		elseif kind == "bird" and (m.air or 0) > 0.5 then c.roll += 0.06 * w * k
@@ -380,7 +423,7 @@ local function pose(b: any, dt: number, t: number)
 		if crab then c.roll += 0.06 * w * k; c.y += 0.12 * abs(w) * k end
 		ty *= 1 + 0.6 * k
 		local foot = math.floor(m.gait / math.pi)
-		if foot ~= m.foot and run > 0.25 and b.hunt and kind ~= "ghost" and kind ~= "bird" then -- one hears it coming
+		if foot ~= m.foot and run > 0.25 and b.hunt and not string.find("ghost bird fly snake snail", kind) then -- one hears it coming
 			local near = clamp(1 - (workspace.CurrentCamera.CFrame.Position - b.cf.Position).Magnitude / 70, 0, 1)
 			if near > 0.1 then Fx.sound("thump", 0.9, 0.7 * near) end
 			dust(b.cf.Position + Vector3.new(0, 0.4, 0), 2)
@@ -391,7 +434,7 @@ local function pose(b: any, dt: number, t: number)
 		c.y += 0.12 * sin(t * 4 + seed); c.roll += 0.05 * sin(t * 2 + seed) * m.calm
 		c.fl -= 0.25 + 0.2 * sin(t * 1.9 + seed); c.fr -= 0.25 + 0.2 * sin(t * 1.9 + seed + 1.4)
 		c.hy *= 0.4
-	elseif q > 0.8 and kind ~= "hop" and kind ~= "ghost" and kind ~= "spider" then
+	elseif q > 0.8 and not string.find("hop ghost spider scorpion snake snail fly", kind) then
 		local k = bump(q, 0.8, 0.86, 1) * m.calm * clamp(1 - pace * 2, 0, 1)
 		c.hx += 0.42 * k + 0.06 * sin(t * 15) * k
 		c.fr -= (0.35 + 0.4 * sin(t * 9)) * k
@@ -465,7 +508,7 @@ local function pose(b: any, dt: number, t: number)
 	local limb = { Head = A(c.hx, c.hy, c.hz), Tail = A(tz + c.tail, ty, 0), FL = A(c.fl, c.flz, 0), FR = A(c.fr, c.frz, 0), BL = A(c.bl, 0, 0), BR = A(c.br, 0, 0), WL = A(0, 0.25 * c.wing, c.wing), WR = A(0, -0.25 * c.wing, -c.wing) }
 	if crab then -- the legs of a crab go up and down on the sides
 		limb.BL, limb.BR = A(c.bl, 0, 0.07 * sin(t * 8 + seed)), A(c.br, 0, 0.07 * sin(t * 8 + seed + 2))
-	elseif kind == "spider" then -- its legs reach forward, press down and pull, two and two
+	elseif crawl then -- its legs reach forward, press down and pull, two and two
 		local k = math.min(pace, 1)
 		local function leg(side: number, ph: number, x: number, z: number): CFrame
 			local w = (m.gait or 0) * 1.4 + ph
@@ -581,7 +624,7 @@ function M.step(dt: number, t: number, eye: Vector3, parts: { BasePart }, frames
 			local root, limb = pose(b, dt, t)
 			local k: any = 1
 			local act_ = b.foe.act
-			if act_ == "hop" or act_ == "ghost" or act_ == "shroom" then -- soft bodies: flat and wide or thin and tall
+			if string.find("hop ghost shroom thing snake snail fish", act_) then -- soft bodies: flat and wide or thin and tall
 				if b.fullOf ~= b.parts then
 					b.fullOf, b.full, b.flat = b.parts, {}, 0
 					for i, p in b.parts do b.full[i] = p.Size end

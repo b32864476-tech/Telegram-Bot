@@ -27,9 +27,35 @@ local SECOND = {
 	{ "ShroomStud", "SlimeMeatball", "GhostArcade", "GolemMagma" }, { "SlimeBurger", "SpiderMeteor", "GhostDisco", "GolemVoid" }, { "GolemSnow", "SpiderIce", "SlimeGift", "BirdAurora" },
 	{ "BirdAsh", "SpiderBone", "GolemAnvil", "GhostFire" }, { "SlimeCloud", "ShroomHarp", "GolemDonut", "BirdHalo" },
 }
--- every zone has its own two animals; now and then a guest from another zone of the same world walks in
-function M.of(world: number, zone: number, i: number): string
-	local list = if i * 7 % 5 < 2 then D.zones[world] else SECOND[world]
-	return if i % 8 == 0 then list[i // 8 % 4 + 1] else list[zone]
+-- 15 more for every zone, 300 in all, made by gen/foes300.py (data/Foes2.json). Their models are sent to a player only for the world he is in
+local E: any = require(game:GetService("ReplicatedStorage"):WaitForChild("Data"):WaitForChild("Foes2") :: ModuleScript)
+M.Home = {} :: { [string]: { number } } -- name -> world and zone
+for name, k in E.kinds do M.Kinds[name] = k end
+for w = 1, 5 do for z = 1, 4 do for _, name in E.zones[w .. "." .. z] do M.Home[name] = { w, z } end end end
+function M.list(world: number, zone: number): { string }
+	local list = table.clone(E.zones[world .. "." .. zone])
+	table.insert(list, 4, D.zones[world][zone])
+	table.insert(list, 11, SECOND[world][zone])
+	return list
+end
+-- who lives at place i of a world: every kind of the zone once, then again from the start; neighbours are never the same
+local living: { [number]: { [number]: string } } = {}
+function M.of(world: number, _zone: number, i: number): string
+	local by = living[world]
+	if not by then
+		by = {}
+		living[world] = by
+		local data: any = require(game:GetService("ReplicatedStorage"):WaitForChild("Data"):WaitForChild("World" .. world) :: ModuleScript)
+		local n, lists = { 0, 0, 0, 0 }, {}
+		for z = 1, 4 do lists[z] = M.list(world, z) end
+		for q, b in data.br do
+			if b[1] == "PiggyBank" then
+				local list = lists[b[6]]
+				by[q] = list[n[b[6]] * 7 % #list + 1]
+				n[b[6]] += 1
+			end
+		end
+	end
+	return by[i]
 end
 return M
