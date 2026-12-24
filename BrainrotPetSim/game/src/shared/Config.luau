@@ -9,7 +9,8 @@ return {
 	Speed = { base = 26, step = { 2, 3, 4, 5, 6 }, max = 1500, gain = 150, bend = 0.6, top = 200 },
 	-- how long the way through the game is. coins: every fight pays so many times more; zone: part of the price of a gate from the data; world: price of a whole world.
 	-- With these numbers a zone takes about 6 to 40 minutes and a world 40 to 60 (before it was up to 11 hours)
-	Ease = { coins = 1.5, zone = 0.6, world = { 0, 4e7, 2.2e11, 1.3e15, 8e18 } },
+	-- gift: the same for everything that is not a fight (presents, treadmills, quests, wheel, codes, packs, coins after a break)
+	Ease = { coins = 3, gift = 2, zone = 0.6, world = { 0, 4e7, 2.2e11, 1.3e15, 8e18 } },
 	CritMult = 3, EventEvery = 480, EventTime = 60, EventMult = 2,
 	RebirthBase = 1e7, RebirthStep = 30, RebirthBonus = 0.5,
 	Tiers = { { name = "Normal", mult = 1 }, { name = "Golden", mult = 3 }, { name = "Rainbow", mult = 8 } }, FuseCount = 5,
@@ -131,7 +132,7 @@ return {
 	Return = { rate = 1, secret = 0.03, away = 10 * 3600, most = 12 * 3600 },
 	-- only inside Roblox Studio, where nobody ever comes back: what every start shows. "secret" = the meteor, "coins" = the card with coins, "" = neither
 	StudioReturn = "secret",
-	-- the starter pack shows itself once per visit after this many seconds of playing (0 = never), and never to someone who has it
+	-- the starter pack shows itself once in a life, on the first visit of a new player after this many seconds (0 = never)
 	StarterOffer = 120,
 	-- how big the players are (1 = the usual Roblox size)
 	BodyScale = 1.5,

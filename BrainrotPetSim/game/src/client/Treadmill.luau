@@ -413,7 +413,7 @@ local function open(parent: Instance, x: any, s: any)
 	chip("Coin", "+" .. L.fmt(coins), Color3.fromRGB(255, 200, 36), 16, 97, 122)
 	chip("Boot", if more > 0 then "+" .. more else "MAX", Color3.fromRGB(140, 176, 255), 146, 97, 94)
 	local bar = Kit.bar(0, Theme.Green, "", { Size = UDim2.fromOffset(208, 36), Position = UDim2.fromOffset(250, 97), ZIndex = 3, Parent = plate })
-	Kit.button("STEP OFF", Theme.Red, { Size = UDim2.fromOffset(136, 42), Position = UDim2.fromOffset(468, 93), TextSize = 18, ZIndex = 4, Parent = plate }, function() leave = true end)
+	Kit.button("STEP OFF", Theme.Red, { Name = "Off", Size = UDim2.fromOffset(136, 42), Position = UDim2.fromOffset(468, 93), TextSize = 18, ZIndex = 4, Parent = plate }, function() leave = true end)
 	if Kit.touch then -- a finger is wider than the button: around it counts too
 		Kit.click(Kit.new("TextButton", { Name = "Finger", Text = "", BackgroundTransparency = 1, Size = UDim2.fromOffset(180, 84), Position = UDim2.fromOffset(446, 72), ZIndex = 3, Parent = plate }), function() leave = true end)
 	end

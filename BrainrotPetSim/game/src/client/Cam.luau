@@ -23,6 +23,9 @@ local function dry(cf: CFrame, focus: Vector3, dt: number): CFrame
 	local dir, free = way / far, far
 	if World.sea and focus.Y > World.sea + SEA and dir.Y < 0 then free = math.min(free, (focus.Y - World.sea - SEA) / -dir.Y) end
 	ray.FilterDescendantsInstances = { World.folder }
+	local char = Players.LocalPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local runs = root ~= nil and root.Anchored -- on a treadmill: it stands around him
 	local from = 0
 	for _ = 1, 24 do -- names and thin models are passed by: only the ground, stairs, bridges and caves count, the rest is known to Block
 		if from >= free + 3 then break end
@@ -30,7 +33,7 @@ local function dry(cf: CFrame, focus: Vector3, dt: number): CFrame
 		if not r then break end
 		from += r.Distance + 0.05
 		local hit = r.Instance
-		if hit.Name == "Sand" or hit.CanCollide and hit.Name ~= "Treadmill" then
+		if hit.Name == "Sand" or hit.CanCollide and not (runs and hit.Name == "Treadmill") then
 			free = math.min(free, from - AIR / math.max(math.abs(dir:Dot(r.Normal)), 0.3))
 			break
 		end

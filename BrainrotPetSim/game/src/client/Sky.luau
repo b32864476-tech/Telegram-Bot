@@ -311,28 +311,29 @@ function M.set(w: number, fast: boolean?)
 		end
 	end)
 end
--- a small picture of a world for the cards of its pets: a real view of it, with its trees and its ground (made by gen/views.js)
-local scenes: { any } = {}
-function M.scene(w: number): any
-	while scenes[w] == true do task.wait() end
-	if scenes[w] ~= nil then return scenes[w] end
-	scenes[w] = true
-	local n = 256
+-- the soft light behind the pictures of the pets: nearly white in the middle, a calm blue at the edges
+local lamp: any = nil
+function M.lamp(): any
+	if lamp ~= nil then return lamp end
+	local n = 96
 	local ok, res = pcall(function()
-		local E = game:GetService("EncodingService")
-		local v = E:DecompressBuffer(E:Base64Decode(buffer.fromstring(require(script.Parent.Views)[w])), Enum.CompressionAlgorithm.Zstd)
-		local b, pal = buffer.create(n * n * 4), {}
-		for i = 0, 255 do pal[i] = buffer.readu8(v, i * 3) + buffer.readu8(v, i * 3 + 1) * 256 + buffer.readu8(v, i * 3 + 2) * 65536 + 0xFF000000 end
-		for i = 0, n * n - 1 do buffer.writeu32(b, i * 4, pal[buffer.readu8(v, 768 + i)]) end
+		local b = buffer.create(n * n * 4)
+		for i = 0, n * n - 1 do
+			local x, y = (i % n + 0.5) / n - 0.5, (i // n + 0.5) / n - 0.44
+			local k = math.clamp(math.sqrt(x * x + y * y) / 0.68, 0, 1)
+			k = k * k * (3 - 2 * k)
+			local r, g, u = 246 - 122 * k, 250 - 92 * k, 255 - 33 * k
+			buffer.writeu32(b, i * 4, 0xFF000000 + math.round(u) * 65536 + math.round(g) * 256 + math.round(r))
+		end
 		local img = AssetService:CreateEditableImage({ Size = Vector2.new(n, n) })
 		img:WritePixelsBuffer(Vector2.zero, Vector2.new(n, n), b)
 		local c = Content.fromObject(img)
 		local ok2, r, light = pcall(function() return AssetService:CreateDataModelContentAsync(c) end)
 		return if ok2 and r == Enum.CreateContentResult.Success then light else c
 	end)
-	if not ok then warn("Sky.scene", w, res) end
-	scenes[w] = if ok then res else false
-	return scenes[w]
+	if not ok then warn("Sky.lamp", res) end
+	lamp = if ok then res else false
+	return lamp
 end
 function M.done(w: number): boolean return shown == w end
 return M

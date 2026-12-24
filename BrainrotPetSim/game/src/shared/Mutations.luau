@@ -5,14 +5,15 @@ export type Mutation = {
 	id: string, name: string, chance: number, mult: number, -- chance per hatch without luck; how much stronger it is on a Rare pet
 	top: Color3, low: Color3, accent: Color3, -- the body runs from low (feet) to top (head), the other parts get the accent
 	fx: string, rate: number, light: number, glow: Color3?, -- particles (Puppet); how strong and in which colour it shines
+	eye: Color3?, -- the glowing parts, the eyes too, when the accent is too dark for them: a dark eye between black lids looks closed
 }
 local rgb = Color3.fromRGB
 -- from usual to nearly impossible
 M.List = {
-	{ id = "Silver", name = "SILVER", chance = 1 / 14, mult = 1.5, top = rgb(240, 246, 255), low = rgb(142, 158, 190), accent = rgb(86, 102, 140), fx = "glint", rate = 3, light = 0 },
+	{ id = "Silver", name = "SILVER", chance = 1 / 14, mult = 1.5, top = rgb(240, 246, 255), low = rgb(142, 158, 190), accent = rgb(86, 102, 140), eye = rgb(96, 224, 255), fx = "glint", rate = 3, light = 0 },
 	{ id = "Candy", name = "CANDY", chance = 1 / 22, mult = 2, top = rgb(255, 132, 206), low = rgb(110, 216, 255), accent = rgb(255, 240, 150), fx = "stud", rate = 3, light = 0 },
-	{ id = "Toxic", name = "TOXIC", chance = 1 / 35, mult = 2.5, top = rgb(190, 255, 40), low = rgb(24, 160, 52), accent = rgb(132, 48, 226), fx = "bubble", rate = 5, light = 0 },
-	{ id = "Frozen", name = "FROZEN", chance = 1 / 55, mult = 3, top = rgb(214, 250, 255), low = rgb(52, 160, 255), accent = rgb(24, 92, 214), fx = "snow", rate = 6, light = 0.6 },
+	{ id = "Toxic", name = "TOXIC", chance = 1 / 35, mult = 2.5, top = rgb(190, 255, 40), low = rgb(24, 160, 52), accent = rgb(132, 48, 226), eye = rgb(238, 112, 255), fx = "bubble", rate = 5, light = 0 },
+	{ id = "Frozen", name = "FROZEN", chance = 1 / 55, mult = 3, top = rgb(214, 250, 255), low = rgb(52, 160, 255), accent = rgb(24, 92, 214), eye = rgb(236, 253, 255), fx = "snow", rate = 6, light = 0.6 },
 	{ id = "Ruby", name = "RUBY", chance = 1 / 90, mult = 4, top = rgb(255, 66, 128), low = rgb(190, 6, 56), accent = rgb(255, 190, 212), fx = "ruby", rate = 6, light = 0.8 },
 	{ id = "Magma", name = "MAGMA", chance = 1 / 180, mult = 6, top = rgb(196, 26, 10), low = rgb(255, 132, 10), accent = rgb(255, 206, 40), fx = "ember", rate = 10, light = 1.4 },
 	{ id = "Electric", name = "ELECTRIC", chance = 1 / 400, mult = 8, top = rgb(255, 238, 50), low = rgb(20, 170, 255), accent = rgb(255, 255, 255), fx = "bolt", rate = 5, light = 1.6 },
@@ -21,7 +22,7 @@ M.List = {
 } :: { Mutation }
 -- the pets of the Fusion Lab wear their colours in the same way
 M.Tier = {
-	[2] = { id = "Golden", name = "GOLDEN", chance = 0, mult = 1, top = rgb(255, 226, 70), low = rgb(244, 150, 8), accent = rgb(196, 96, 6), fx = "glint", rate = 5, light = 0 },
+	[2] = { id = "Golden", name = "GOLDEN", chance = 0, mult = 1, top = rgb(255, 226, 70), low = rgb(244, 150, 8), accent = rgb(196, 96, 6), eye = rgb(255, 92, 40), fx = "glint", rate = 5, light = 0 },
 	[3] = { id = "Rainbow", name = "RAINBOW", chance = 0, mult = 1, top = rgb(255, 90, 200), low = rgb(90, 200, 255), accent = rgb(255, 255, 255), fx = "glint", rate = 7, light = 0.8 },
 } :: { [number]: Mutation }
 local BY: { [string]: Mutation } = {}
@@ -208,12 +209,33 @@ function M.paint(id: string, layers: { any }): { any }
 	-- a second colour that covers a lot of the body is body too
 	local family: { [number]: number } = {}
 	for _, q in area do if q.kind == "hue" then local k = math.floor(q.h * 12 + 0.5) % 12; family[k] = (family[k] or 0) + q.n end end
-	for _, q in area do
+	-- shades of one thing get one role: before, a small shade of a red brick stayed red on a silver pet
+	local order: { any } = {}
+	for hex, q in area do q.hex = hex; table.insert(order, q) end
+	table.sort(order, function(x, y) return if x.n ~= y.n then x.n > y.n else x.hex < y.hex end)
+	local heads: { any } = {}
+	for _, q in order do
+		q.all = q.n
+		if q.line then continue end
+		for _, o in heads do
+			if o.kind == q.kind and math.abs(o.v - q.v) < (if o.v < 0.42 then 0.12 else 0.25) and (q.kind ~= "hue" or math.abs((o.h - q.h + 0.5) % 1 - 0.5) < 0.04 and math.abs(o.s - q.s) < 0.25) then q.head = o; break end
+		end
+		if q.head then q.head.all += q.n else table.insert(heads, q) end
+	end
+	for _, q in order do -- the largest shade always comes before its smaller ones
 		if q.line then q.role = "keep"
+		elseif q.head then q.role = q.head.role
 		elseif q.kind == "black" then q.role = if sum.black > all * (if id == "Divine" then 0.12 else 0.35) then "main" else "keep"
 		elseif q.kind == "grey" then q.role = if sum.grey > all * 0.22 or id == "Divine" then "main" else "keep"
 		elseif math.abs((q.h - main + 0.5) % 1 - 0.5) < 0.09 or family[math.floor(q.h * 12 + 0.5) % 12] > all * 0.24 then q.role = "main"
-		else q.role = if other > all * 0.05 and q.n > all * 0.006 then "accent" else "keep" end
+		else q.role = if other > all * 0.05 and q.all > all * 0.006 then "accent" else "keep" end
+		if not q.head and q.kind == "hue" and q.v < 0.42 and q.all < all * 0.03 and q.role ~= "main" then q.role = "dark" end -- brows and other small dark parts: dark in the colour of the mutation, not of the old skin
+		if not q.head and q.role == "keep" and q.kind == "hue" then -- a very dark or very light shade of a painted thing
+			for _, o in heads do
+				if o == q then break end
+				if o.role == "accent" and o.kind == "hue" and math.abs((o.h - q.h + 0.5) % 1 - 0.5) < 0.04 and math.abs(o.s - q.s) < 0.25 and math.abs(o.v - q.v) < 0.45 then q.role = "accent"; break end
+			end
+		end
 		if q.role == "main" then mean += q.v * q.n; count += q.n end
 	end
 	mean = if count > 0 then mean / count else 0.6
@@ -238,7 +260,7 @@ function M.paint(id: string, layers: { any }): { any }
 		end
 		if L.name == "Neon" then -- glowing parts glow in the accent
 			for i in L.pal do new.pal[i] = 1 end
-			new.colors = { m.accent }
+			new.colors = { m.eye or m.accent }
 			table.insert(out, new)
 			continue
 		end
@@ -250,6 +272,7 @@ function M.paint(id: string, layers: { any }): { any }
 			local y = (L.verts[L.tris[t]].Y + L.verts[L.tris[t + 1]].Y + L.verts[L.tris[t + 2]].Y) / 3
 			local band = math.clamp(math.floor((y - lo) / math.max(hi - lo, 0.01) * BANDS), 0, BANDS - 1)
 			if q.role == "keep" then new.pal[i] = put(k, function() return col end)
+			elseif q.role == "dark" then new.pal[i] = put("dark", function() return m.low:Lerp(Color3.new(), if id == "Divine" then 0.45 else 0.68) end)
 			elseif q.role == "accent" then new.pal[i] = put(k, function() return tone(m.accent, 0.5 + 0.6 * q.v / math.max(mean, 0.3)) end)
 			else
 				new.pal[i] = put(k .. band, function()

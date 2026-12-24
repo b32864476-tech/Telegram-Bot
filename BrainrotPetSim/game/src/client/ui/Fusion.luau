@@ -28,7 +28,7 @@ local function cell(p: any, size: number, props: any): any
 	local c = block(if p then Kit.shade(T.Rarity[L.pet(p.id).rarity], 0.55) else T.Cell, { Class = "TextButton", Text = "", AutoButtonColor = false, Size = px(size, size), Radius = 10, Stroke = 3 })
 	for k, v in props do c[k] = v end
 	if p then
-		Kit.scene(L.pet(p.id).world, 11).Parent = c
+		Kit.scene(11).Parent = c
 		icon(key(p), { Size = UDim2.new(1, -4, 1, -4), Position = px(2, 2), ZIndex = 2, Parent = c })
 	else
 		text("+", size * 0.55, { Size = sc(1, 1), TextColor3 = T.Dim, Parent = c })

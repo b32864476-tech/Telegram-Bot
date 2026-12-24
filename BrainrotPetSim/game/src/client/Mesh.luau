@@ -371,8 +371,8 @@ local function dress(p: BasePart, neon: boolean)
 	p.CastShadow = not neon
 	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 end
--- folder: Pets, Props, Ground, Eggs
-function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): Model?
+-- folder: Pets, Props, Ground, Eggs. collide: the shape the physics feels, all: its glowing pieces too
+function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?, all: boolean?): Model?
 	local key = folder .. "/" .. name
 	if cache[key] then return cache[key] end
 	if busy[key] then
@@ -418,7 +418,7 @@ function M.get(folder: string, name: string, collide: Enum.CollisionFidelity?): 
 		end
 		local part: BasePart
 		if not M.broken then
-			local ok, res = patient(shape, if g.neon then Enum.CollisionFidelity.Box else collide or Enum.CollisionFidelity.Box, dye, folder == "Eggs" or folder == "Pets")
+			local ok, res = patient(shape, if g.neon and not all then Enum.CollisionFidelity.Box else collide or Enum.CollisionFidelity.Box, dye, folder == "Eggs" or folder == "Pets")
 			if ok then
 				part = res
 				local img = if folder == "Ground" or string.sub(name, 1, 4) == "Cube" then fieldImage() else studImage()

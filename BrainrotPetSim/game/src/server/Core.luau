@@ -230,6 +230,7 @@ function A.Mill(env, s)
 	s.mill[tostring(w)] = lvl + 1
 	return true, nil, lvl + 1
 end
+function A.Offered(_, s) s.offered = true; return true end -- the starter pack has shown itself, never again
 function A.Tutorial(_, s, step)
 	local n = int(step, 0, 20)
 	if not n then return false end

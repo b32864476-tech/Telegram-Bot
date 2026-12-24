@@ -95,16 +95,19 @@ local function label(parent: Instance, cf: CFrame, text: string, h: number, colo
 end
 W.label = label
 
-local TRUNK = { Oak = 2.2, Pine = 2, Palm = 1.8, CubeTree = 2.4, DeadTree = 1.8, FireTree = 1.8, SnowPine = 2, PinkTree = 2, GoldTree = 2, Lamp = 1.6, LampBlue = 1.6 } :: { [string]: number }
+local TRUNK = { Oak = 3.6, Pine = 2.9, Palm = 2.6, CubeTree = 2.9, DeadTree = 2.8, FireTree = 2.6, SnowPine = 2.9, PinkTree = 2.5, GoldTree = 2.5, Lamp = 1.9, LampBlue = 1.9 } :: { [string]: number }
 local Solids: any = require(RS:WaitForChild("Data"):WaitForChild("Solids") :: ModuleScript)
 local EXACT = { Bridge = true, RopeBridge = true, Pen = true, Dock = true, Portal = true, Arch = true, Rib = true, Boat = true, Trampoline = true, Treadmill = true }
+-- crooked things: boxes left holes in them, so the physics feels the model itself
+local SHAPE = { Windmill = true, Hoop = true, Mushroom = true, Meteor = true, CloudRock = true, Spire = true, IceSpike = true } :: { [string]: boolean }
+local function shaped(kind: string): boolean return SHAPE[kind] or string.sub(kind, 1, 4) == "Rock" and kind ~= "Rocket" or string.sub(kind, 1, 7) == "Crystal" end
 local LEAN = { Oak = 0.02, Pine = 0.016, Palm = 0.035, CubeTree = 0.018, PinkTree = 0.024, GoldTree = 0.02, FlowerBlue = 0.09, FlowerPink = 0.09, FlowerYellow = 0.09, FlowerWhite = 0.09, FlowerGlow = 0.09, Bush = 0.03, SnowPine = 0.012, FireTree = 0.03, Banner = 0.05, BannerBlue = 0.05 } :: { [string]: number }
 -- every tree has four forms (gen/trees.py), an own height, lean and tone, so neighbours never look like copies
 local FORMS = { Oak = true, Pine = true, CubeTree = true, Palm = true, DeadTree = true, Mushroom = true, SnowPine = true, FireTree = true, GoldTree = true, PinkTree = true, Alien = true, AlienB = true } :: { [string]: boolean }
 local function dice(a: number, b: number): number return math.sin(a * 12.9898 + b * 78.233) * 43758.5453 % 1 end
 local TOY = { Trampoline = true, Cannon = true, Treadmill = true, Hoop = true, JumpPad = true, Windmill = true }
 -- models without own solids: how much of their width is really in the way
-local ROUGH = { Alien = 0.4, AlienB = 0.4, Bush = 0.72 } :: { [string]: number }
+local ROUGH = { Alien = 0.4, AlienB = 0.4, Bush = 0.9 } :: { [string]: number }
 local CROWN = { Oak = 0.6, Pine = 0.42, CubeTree = 0.72, SnowPine = 0.42, GoldTree = 0.6, PinkTree = 0.6 } :: { [string]: number }
 local function starts(s: string, p: string): boolean return string.sub(s, 1, #p) == p end
 
@@ -414,7 +417,8 @@ function W.build(id: number, dead: any, ready: (() -> ())?, soon: number?)
 			cf *= CFrame.Angles((b - 0.5) * 0.1, 0, (c - 0.5) * 0.1)
 			tone = Color3.new(1 - 0.16 * a, 1 - 0.1 * c, 1 - 0.2 * b)
 		end
-		local m = Mesh.get("Props", model, if exact then Enum.CollisionFidelity.PreciseConvexDecomposition else nil)
+		local own = shaped(kind)
+		local m = Mesh.get("Props", model, if exact or own then Enum.CollisionFidelity.PreciseConvexDecomposition else nil, own)
 		if not live() then return end
 		if m then
 			local parts = Mesh.place(m, cf, sc, F)
@@ -425,19 +429,30 @@ function W.build(id: number, dead: any, ready: (() -> ())?, soon: number?)
 				if q.Name == "Neon" or q.Name == "Outline" then continue end
 				if exact then q.CanCollide, q.CanQuery = true, true elseif q.Transparency < 0.3 then q.CanQuery, q.CollisionGroup = true, "Scene" end -- only the names of ui/Sign.luau look at this group
 			end
+			if own then
+				for _, q in parts do
+					local c = q:Clone()
+					c.Name, c.Transparency, c.CastShadow, c.CanCollide, c.CanQuery, c.CollisionGroup, c.Parent = "Solid", 1, false, true, false, "Default", F
+				end
+			end
 			if not exact then
 				local tr = TRUNK[kind]
 				if kind == "Stairs" then -- ramp: walks smoother than steps
 					solid(Vector3.new(22 * sc.X, 10 * sc.Y, 20 * sc.Z), cf * CFrame.new(0, 5 * sc.Y, 10.6 * sc.Z) * CFrame.Angles(0, math.pi, 0), "WedgePart").CanQuery = true
+					for _, x in { -12, 12 } do -- the grey sides (gen/props.py, stairs): a low wall with a slope on it, and the post in front
+						solid(Vector3.new(2.2, 2.4, 20.6) * sc, cf * CFrame.new(Vector3.new(x, 1.2, 10.1) * sc)).CanQuery = true
+						solid(Vector3.new(2.2, 9.6, 20.6) * sc, cf * CFrame.new(Vector3.new(x, 7.2, 10.1) * sc) * CFrame.Angles(0, math.pi, 0), "WedgePart").CanQuery = true
+						solid(Vector3.new(3, 4.4, 3) * sc, cf * CFrame.new(Vector3.new(x, 2.2, 21) * sc)).CanQuery = true
+					end
 				elseif tr then
 					local s2 = Vector3.new(tr * sc.X, size.Y * 0.9, tr * sc.Z)
 					solid(s2, cf * CFrame.new(0, size.Y * 0.45, 0))
 					Block.add(cf * CFrame.new(0, size.Y * 0.45, 0), s2, cf.Position.Y)
 					if not starts(kind, "Lamp") then -- the leaves, two boxes one over the other
-						Block.wall(cf * CFrame.new(mid.X, size.Y * 0.56, mid.Z), Vector3.new(size.X * 0.84, size.Y * 0.36, size.Z * 0.84), false)
-						Block.wall(cf * CFrame.new(mid.X, size.Y * 0.85, mid.Z), Vector3.new(size.X * 0.6, size.Y * 0.28, size.Z * 0.6), false)
+						Block.wall(cf * CFrame.new(mid.X, size.Y * 0.56, mid.Z), Vector3.new(size.X * 0.84, size.Y * 0.36, size.Z * 0.84), true)
+						Block.wall(cf * CFrame.new(mid.X, size.Y * 0.85, mid.Z), Vector3.new(size.X * 0.6, size.Y * 0.28, size.Z * 0.6), true)
 					end
-					Block.wall(cf * CFrame.new(0, size.Y * 0.45, 0), s2, false)
+					Block.wall(cf * CFrame.new(0, size.Y * 0.45, 0), s2, tr > 2)
 					local cr = CROWN[kind]
 					if cr then
 						local d = math.min(size.X, size.Z) * cr
@@ -449,9 +464,8 @@ function W.build(id: number, dead: any, ready: (() -> ())?, soon: number?)
 					local s2, at = Vector3.new(size.X * k, size.Y * 0.9, size.Z * k), cf * CFrame.new(mid.X, size.Y * 0.45, mid.Z)
 					solid(s2, at)
 					Block.add(at, s2, cf.Position.Y)
-					Block.wall(at, Vector3.new(size.X * 0.85, size.Y * 0.9, size.Z * 0.85), false)
+					Block.wall(at, Vector3.new(size.X * 0.85, size.Y * 0.9, size.Z * 0.85), true)
 				elseif kind == "Windmill" then
-					solid(Vector3.new(size.X * 0.42, size.Y, size.Z * 0.42), cf * CFrame.new(mid))
 					Block.add(cf * CFrame.new(mid), Vector3.new(size.X * 0.42, size.Y, size.Z * 0.42), cf.Position.Y)
 					Block.wall(cf * CFrame.new(mid), Vector3.new(size.X * 0.42, size.Y, size.Z * 0.42), true)
 				elseif starts(kind, "ObbyPad") then
@@ -461,14 +475,26 @@ function W.build(id: number, dead: any, ready: (() -> ())?, soon: number?)
 					local list = Solids[kind] or {}
 					for _, q in list do
 						local r = CFrame.fromMatrix(Vector3.zero, Vector3.new(q[8], q[11], q[14]), Vector3.new(q[9], q[12], q[15]), Vector3.new(q[10], q[13], q[16]))
-						local part = solid(Vector3.new(q[5] * (r.XVector * sc).Magnitude, q[6] * (r.YVector * sc).Magnitude, q[7] * (r.ZVector * sc).Magnitude), cf * CFrame.new(Vector3.new(q[2], q[3], q[4]) * sc) * r)
-						if q[1] == "c" then (part :: any).Shape = Enum.PartType.Cylinder end
-						part.CanQuery = walk
-						Block.add(part.CFrame, part.Size, cf.Position.Y)
-						local s2 = part.Size
-						Block.wall(part.CFrame, s2, s2.X * s2.Y * s2.Z > 1200 and math.min(s2.X, s2.Y, s2.Z) > 5)
+						local s2, at = Vector3.new(q[5] * (r.XVector * sc).Magnitude, q[6] * (r.YVector * sc).Magnitude, q[7] * (r.ZVector * sc).Magnitude), cf * CFrame.new(Vector3.new(q[2], q[3], q[4]) * sc) * r
+						if not own then
+							local part = solid(s2, at)
+							if q[1] == "c" then (part :: any).Shape = Enum.PartType.Cylinder end
+							part.CanQuery = walk
+						end
+						Block.add(at, s2, cf.Position.Y)
+						Block.wall(at, s2, s2.X + s2.Y + s2.Z - math.max(s2.X, s2.Y, s2.Z) - math.min(s2.X, s2.Y, s2.Z) > 2.4) -- the camera stands behind nothing but thin poles
 					end
 					breathe(#list)
+					if walk then -- the ropes around the ring, open where the steps are; the steps and the torches beside them
+						local function post(k: number): Vector3 local a = math.rad(k * 22.5 + 11.25); return Vector3.new(22 * math.cos(a), 0, -22 * math.sin(a)) end
+						for k = 0, 15 do
+							local a, b = post(k) * sc, post(k + 1) * sc
+							solid(Vector3.new(1.4, 7, 1.4) * sc, cf * CFrame.new(a + Vector3.new(0, 5.6 * sc.Y, 0)))
+							if k ~= 11 then solid(Vector3.new(0.5, 5.2 * sc.Y, (b - a).Magnitude), cf * CFrame.lookAt((a + b) / 2, b) * CFrame.new(0, 4.8 * sc.Y, 0)) end
+						end
+						for k, h in { 1.65, 1.1, 0.55 } do solid(Vector3.new(11, h, 1.9) * sc, cf * CFrame.new(Vector3.new(0, h / 2, 22.7 + 1.7 * k) * sc)).CanQuery = true end
+						for _, x in { -15.5, 15.5 } do solid(Vector3.new(2.8, 8, 2.8) * sc, cf * CFrame.new(Vector3.new(x, 4, 26.6) * sc)) end
+					end
 				end
 			end
 			local glow = GLOW[kind]
@@ -494,7 +520,10 @@ function W.build(id: number, dead: any, ready: (() -> ())?, soon: number?)
 				table.insert(W.sway, { cf = base, parts = moving, off = off, k = LEAN[kind], seed = p[2] * 0.031 + p[4] * 0.017 })
 			end
 			if kind == "Chest" then W.chest = { cf = cf, s = sc.X, parts = parts, items = m.items } end
-			if fall then table.insert(W.falls, { cf = cf, sc = sc }) end
+			if fall then
+				solid(Vector3.new(22, 32.6, 3.6) * sc, cf * CFrame.new(Vector3.new(0, 14.3, -1.9) * sc)) -- nobody walks into the wall of water
+				table.insert(W.falls, { cf = cf, sc = sc })
+			end
 			if TOY[kind] or starts(kind, "Cave") then table.insert(W.toys, { kind = if starts(kind, "Cave") then "Cave" else kind, i = index[i], cf = cf, sc = sc, parts = parts }) end
 			if starts(kind, "Gate") then
 				local z = Places.zone(data, Vector3.new(p[2] * 1.3, 0, p[4] * 1.3))

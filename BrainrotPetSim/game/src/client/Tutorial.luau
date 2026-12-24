@@ -10,7 +10,6 @@ local L, Places, Theme = require(Shared.Logic), require(Shared.Places), require(
 local T = {}
 T.gui = nil :: Frame?
 T.step = 0
-T.point = nil :: GuiObject? -- button the 2D arrow shows
 local smooth = Fx.smooth
 
 -- ---------- the name of the game, for the pictures of the page (tests/film) ----------
@@ -116,7 +115,7 @@ function T.melt(boot: Instance)
 end
 
 -- ---------- arrows ----------
-local folder = Instance.new("Folder")
+local folder = Instance.new("Model") -- a model: one Highlight draws the yellow silhouette of all arrows, also through walls
 folder.Name, folder.Parent = "Guide", workspace
 local Mesh = require(script.Parent.Mesh)
 type Piece = { parts: { BasePart }, off: { CFrame }, size: { Vector3 } }
@@ -145,6 +144,7 @@ local function arrows(on: boolean): boolean
 			local l = {}
 			for i = 1, 14 do l[i] = piece("GuideMark") :: Piece end
 			if state ~= "load" then folder:ClearAllChildren() return end
+			Kit.new("Highlight", { Adornee = folder, FillColor = Color3.fromRGB(255, 208, 30), FillTransparency = 0.5, OutlineColor = Color3.fromRGB(255, 236, 60), OutlineTransparency = 0, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, Parent = folder })
 			arrow, trail, state = a, l, "on"
 		end)
 	elseif not on and state ~= "off" then
@@ -155,7 +155,7 @@ local function arrows(on: boolean): boolean
 end
 local shownAt = 0
 local lastGoal: Vector3? = nil
--- a thick golden arrow hops over the goal and looks at the camera, marks run to it on the ground
+-- a huge golden arrow hops over the goal and looks at the camera, small ones run to it on the ground from the feet of the player
 function T.guide(t: number, from: Vector3, goal: Vector3?)
 	if not arrows(goal ~= nil) or not goal then return end
 	if not lastGoal or (lastGoal - goal).Magnitude > 3 then shownAt = t end
@@ -163,7 +163,7 @@ function T.guide(t: number, from: Vector3, goal: Vector3?)
 	local grow = math.clamp((t - shownAt) / 0.4, 0.05, 1)
 	grow = 1 + 2.7 * (grow - 1) ^ 3 + 1.7 * (grow - 1) ^ 2
 	local eye = workspace.CurrentCamera.CFrame.Position
-	local far = math.clamp((eye - goal).Magnitude / 60, 0.85, 3.2) -- stays visible from far away
+	local far = math.clamp((eye - goal).Magnitude / 38, 1.2, 7) -- stays visible from far away
 	local x = t * 1.5 % 1
 	local hop = 4 * x * (1 - x) -- falls and springs up again; at the lowest point it is squeezed
 	local soft = math.max(0, 1 - hop * 3.2)
@@ -182,23 +182,7 @@ function T.guide(t: number, from: Vector3, goal: Vector3?)
 		put(c, if g then CFrame.lookAt(Vector3.new(p.X, g + 0.15 + up, p.Z), Vector3.new(p.X, g + 0.15 + up, p.Z) - dir) else AWAY, Vector3.new(k, 1, k))
 	end
 end
--- 2D hand next to a button
-local hand: any = nil
-function T.finger(t: number)
-	local gui = T.gui
-	local b = T.point
-	if not b or not b.Parent or not gui then
-		if hand then hand:Destroy(); hand = nil end
-		return
-	end
-	if not hand then
-		hand = Kit.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(90, 60), AnchorPoint = Vector2.new(0, 0.5), ZIndex = 50, Parent = gui }, { Kit.icon("WheelArrow", { Name = "Pic", Size = UDim2.fromOffset(62, 73), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Rotation = 90, ZIndex = 51 }) })
-	end
-	local k = (gui :: any).UIScale.Scale
-	-- places are measured from below the top bar of Roblox, this layer begins at the very top of the screen
-	local p, s = b.AbsolutePosition - (gui :: any).AbsolutePosition, b.AbsoluteSize
-	hand.Position = UDim2.fromOffset((p.X + s.X) / k + 6 + 12 * math.abs(math.sin(t * 5)), (p.Y + s.Y / 2) / k)
-end
+-- buttons of the screen: ui/Spot
 
 -- ---------- steps ----------
 -- { text, goal(state) -> world point or nil, done(state) -> bool, button = hud button name }
@@ -208,9 +192,9 @@ T.beat = false -- the first enemy is defeated, see On.Reward
 T.Steps = {
 	{ text = "Go to the spinning egg and open it!", goal = "egg", done = function(s: any) return #s.pets > 0 or (s.eggs or 0) > 0 end },
 	{ text = "Tap an enemy: your pets fight and bring you coins!", goal = "foe", done = function(_: any) return T.beat end },
-	{ text = "Open Rewards: daily present!", goal = "menu", soft = 45, done = function(s: any) return s.daily > 0 end },
+	{ text = "Open Rewards: daily present!", goal = "menu", soft = 120, done = function(s: any) return s.daily > 0 end },
 	{ text = function(s: any) local c = L.upgradeCost("power", s.up.power or 0); return if s.coins >= c then "Go to UPGRADES and buy Pet Power!" else "Beat enemies: " .. L.fmt(s.coins) .. " / " .. L.fmt(c) .. " coins for Pet Power" end, goal = "power", done = function(s: any) return (s.up.power or 0) > 0 end },
-	{ text = "Run on a treadmill: it gives coins and speed!", goal = "run", soft = 120, done = function(s: any) return s.speed > 0 end },
+	{ text = "Run on a treadmill: it gives coins and speed!", goal = "run", soft = 300, done = function(s: any) return s.speed > 0 end },
 	{ text = function(s: any) local c = L.zonePrice(1, 2); return if s.coins >= c then "Go to the gate and unlock the new zone!" else "New zone: " .. L.fmt(s.coins) .. " / " .. L.fmt(c) .. " coins. Beat enemies, open eggs!" end, goal = "gate", done = function(s: any) return s.unlocked["12"] == true end },
 } :: { any }
 T.since = nil :: number?

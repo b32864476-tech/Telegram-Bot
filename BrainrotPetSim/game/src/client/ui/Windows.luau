@@ -22,7 +22,7 @@ function W.petCard(ctx: any, p: any, click: (() -> ())?, props: any?): any
 	local col = T.Rarity[d.rarity]
 	local c = block(if p.mut then (Mut.get(p.mut) :: any).low:Lerp(T.Ink, 0.45) elseif p.tier > 1 then tierColor(p.tier) else Kit.shade(col, 0.55), { Class = "TextButton", Text = "", AutoButtonColor = false, Radius = 10, Stroke = 4 })
 	for k, v in props or {} do c[k] = v end
-	Kit.scene(d.world, 13).Parent = c
+	Kit.scene(13).Parent = c
 	Kit.rarity(d.rarity, 13, { Size = px(91, 21), Position = UDim2.new(0.5, -45, 1, -27), ZIndex = 5, Parent = c })
 	icon("pet_" .. Mut.key(p.id, p.mut, p.tier), { Size = UDim2.new(1, -8, 1, -46), Position = px(4, 6), ZIndex = 2, Parent = c })
 	Kit.power(L.fmt(L.petPower(p)), 16, { Size = px(80, 23), Position = UDim2.new(0.5, -40, 1, -51), ZIndex = 4, Parent = c })
@@ -62,15 +62,18 @@ function W.Inventory(ctx)
 	button("+", T.Yellow, { Size = px(42, 40), Position = px(166, 1), TextSize = 27, Parent = top }, function() ctx.open("Slots") end)
 	text(#s.pets .. "/" .. L.storage(s) .. " stored", 21, { Size = UDim2.new(0, 170, 1, 0), Position = px(228, 0), TextColor3 = T.Dim, TextXAlignment = LEFT, Parent = top })
 	button("Equip Best", T.Green, { Size = px(170, 42), Position = UDim2.new(1, -176, 0, 0), TextSize = 21, Parent = top }, function() ctx.act("Best") end)
-	local grid = Kit.scroll({ Size = UDim2.new(1, -290, 1, -54), Position = px(0, 54), Parent = w.body }, { Kit.grid(103, 136, 10) })
+	local grid = Kit.scroll({ Size = UDim2.new(1, -290, 1, -54), Position = px(0, 54), Parent = w.body })
+	local cards = {} -- no grid: the cards glide to their new places, see glide in Main
 	for i, p in list do
-		W.petCard(ctx, p, function() ctx.ui.pet = p.uid; ctx.redraw() end, { LayoutOrder = i, Parent = grid })
+		local at = px((i - 1) % 5 * 114, (i - 1) // 5 * 146)
+		cards[p.uid] = { b = W.petCard(ctx, p, function() ctx.ui.pet = p.uid; ctx.redraw() end, { Name = "Card", Size = px(103, 136), Position = at, Parent = grid }), at = at, eq = p.eq == true }
 	end
+	(w :: any).cards = cards
 	if #list == 0 then text("Hatch your first egg to get a pet!", 24, { Position = sc(0, 0.4), Size = UDim2.new(1, -290, 0, 40), Parent = w.body }) end
 	if sel then
 		local d = L.pet(sel.id)
 		local side = block(T.Panel2, { Size = UDim2.new(0, 274, 1, 0), Position = UDim2.new(1, -274, 0, 0), Radius = 16, Parent = w.body })
-		block(Kit.shade(T.Rarity[d.rarity], 0.5), { Size = UDim2.new(1, -24, 0, 160), Position = px(12, 12), Radius = 14, Parent = side }, { Kit.scene(d.world, 13), icon("pet_" .. Mut.key(sel.id, sel.mut, sel.tier), { Size = px(150, 150), Position = UDim2.new(0.5, -75, 0, 4), ZIndex = 2 }) })
+		block(Kit.shade(T.Rarity[d.rarity], 0.5), { Size = UDim2.new(1, -24, 0, 160), Position = px(12, 12), Radius = 14, Parent = side }, { Kit.scene(13), icon("pet_" .. Mut.key(sel.id, sel.mut, sel.tier), { Size = px(150, 150), Position = UDim2.new(0.5, -75, 0, 4), ZIndex = 2 }) })
 		local label = Mut.label(sel.mut, sel.tier)
 		if label then Kit.shine(text(label, Kit.fit(label, 24, 240), { Name = "Mutation", Position = px(8, 144), Size = UDim2.new(1, -16, 0, 30), ZIndex = 5, Parent = side }), Mut.look(sel.mut, sel.tier) :: string) end
 		Kit.rare(text(d.name, Kit.fit(d.name, 21, 250), { Position = px(8, 178), Size = UDim2.new(1, -16, 0, 26), Parent = side }), d.rarity)
@@ -99,12 +102,12 @@ function W.Upgrades(ctx)
 	for i, u in Config.Upgrades do
 		local lvl = L.level(s, u.id)
 		local max = lvl >= u.max
-		local c = block(T.Panel2, { LayoutOrder = i, Radius = 16, Parent = area })
+		local c = block(T.Panel2, { Name = "Card" .. i, LayoutOrder = i, Radius = 16, Parent = area })
 		block(T.Cell, { Size = px(104, 104), Position = px(14, 14), Radius = 14, Parent = c }, { icon(u.icon, { Size = px(74, 74), Position = px(15, 15), ZIndex = 2 }) })
 		text(u.name, 24, { Position = px(130, 10), Size = px(260, 28), TextXAlignment = LEFT, Parent = c })
 		text(u.text .. " per level", 17, { Position = px(130, 38), Size = px(260, 22), TextXAlignment = LEFT, TextColor3 = T.Dim, Parent = c })
 		Kit.bar(lvl / u.max, T.Blue, lvl .. "/" .. u.max, { Size = px(116, 34), Position = px(132, 78), Parent = c })
-		button(if max then "Max" else L.fmt(L.upgradeCost(u.id, lvl)), if max then T.Grey elseif s.coins >= L.upgradeCost(u.id, lvl) then T.Green else T.Red, { Size = px(128, 48), Position = px(258, 70), Icon = if max then nil else "Coin", TextSize = 22, Parent = c }, function() if not max then ctx.act("Upgrade", u.id) end end)
+		button(if max then "Max" else L.fmt(L.upgradeCost(u.id, lvl)), if max then T.Grey elseif s.coins >= L.upgradeCost(u.id, lvl) then T.Green else T.Red, { Name = "Buy", Size = px(128, 48), Position = px(258, 70), Icon = if max then nil else "Coin", TextSize = 22, Parent = c }, function() if not max then ctx.act("Upgrade", u.id) end end)
 	end
 	return w
 end
@@ -157,7 +160,7 @@ function W.Index(ctx)
 			local col = T.Rarity[d.rarity]
 			local c = block(if has then Kit.shade(col, 0.5) else T.Panel2, { Studs = 30, LayoutOrder = i, Radius = 14, Parent = area })
 			if has then
-				Kit.scene(d.world, 11, { Size = UDim2.new(1, -8, 0, 88), Position = px(4, 4), Parent = c })
+				Kit.scene(11, { Size = UDim2.new(1, -8, 0, 88), Position = px(4, 4), Parent = c })
 				icon("pet_" .. d.id, { Size = px(92, 86), Position = px(36, 4), ZIndex = 2, Parent = c })
 				Kit.rare(text((string.gsub(d.name, " ", "\n", 1)), Kit.fit(LONG(d.name), 17, 154), { Position = px(3, 90), Size = UDim2.new(1, -6, 0, 38), Parent = c }), d.rarity)
 				text(d.boost.title .. " +" .. d.boost.value .. "%", 14, { Position = px(2, 126), Size = UDim2.new(1, -4, 0, 18), TextColor3 = Color3.fromRGB(150, 255, 232), Parent = c })
@@ -258,7 +261,7 @@ function W.Zone(ctx)
 	local can = s.coins >= price
 	text(if open then "This zone is open" elseif can then "You have enough coins!" else "You need " .. L.fmt(price - s.coins) .. " more coins", 20, { Position = px(0, 228), Size = UDim2.new(1, 0, 0, 28), TextColor3 = if can or open then Color3.fromRGB(150, 255, 150) else Color3.fromRGB(255, 170, 160), Parent = w.body })
 	if not open then
-		button(L.fmt(price), if can then T.Green else T.Red, { Size = px(300, 66), Position = UDim2.new(0.5, -150, 0, 264), Icon = "Coin", TextSize = 30, Parent = w.body }, function() ctx.act("Unlock", wid, i) end)
+		button(L.fmt(price), if can then T.Green else T.Red, { Name = "Unlock", Size = px(300, 66), Position = UDim2.new(0.5, -150, 0, 264), Icon = "Coin", TextSize = 30, Parent = w.body }, function() ctx.act("Unlock", wid, i) end)
 	end
 	return w
 end
@@ -372,14 +375,14 @@ function W.Egg(ctx)
 		local col = T.Rarity[d.rarity]
 		local has = s.index[d.id .. 1]
 		block(Kit.shade(col, 0.5), { Studs = 30, Size = px(150, 272), LayoutOrder = i, Radius = 16, Parent = row }, {
-			Kit.scene(d.world, 11, { Size = px(142, 112), Position = px(4, 4) }),
+			Kit.scene(11, { Size = px(142, 112), Position = px(4, 4) }),
 			icon("pet_" .. d.id, { Size = px(116, 108), Position = px(17, 6), ZIndex = 2, ImageColor3 = if has then T.Text else Color3.fromRGB(20, 22, 34) }),
 			Kit.rare(text((string.gsub(d.name, " ", "\n", 1)), Kit.fit(LONG(d.name), 18, 140), { Position = px(4, 118), Size = UDim2.new(1, -8, 0, 42) }), d.rarity), text(d.boost.text, 14, { Position = px(6, 160), Size = UDim2.new(1, -12, 0, 50), TextWrapped = true, TextColor3 = Color3.fromRGB(150, 255, 232) }),
 			text(odds(c.chance), 21, { Position = px(0, 208) }), Kit.rarity(d.rarity, 17, { Size = px(126, 28), Position = UDim2.new(0.5, -63, 1, -35), ZIndex = 3 }),
 		})
 	end
 	local can = s.coins >= e.price
-	button(L.fmt(e.price), if can then T.Green else T.Red, { Size = px(250, 66), Position = UDim2.new(0.5, -404, 0, 304), Icon = "Coin", TextSize = 27, Parent = w.body }, function() ctx.act("Hatch", e.id, 1) end)
+	button(L.fmt(e.price), if can then T.Green else T.Red, { Name = "Open", Size = px(250, 66), Position = UDim2.new(0.5, -404, 0, 304), Icon = "Coin", TextSize = 27, Parent = w.body }, function() ctx.act("Hatch", e.id, 1) end)
 	button(if s.passes.Triple then "x3   " .. L.fmt(e.price * 3) else "Open 3", if s.passes.Triple then T.Yellow else T.Grey, { Size = px(250, 66), Position = UDim2.new(0.5, -125, 0, 304), TextSize = 27, Parent = w.body }, function() if s.passes.Triple then ctx.act("Hatch", e.id, 3) else ctx.act("Pass", "Triple") end end)
 	button(if ctx.ui.auto then "Auto: On" else "Auto Hatch", if ctx.ui.auto then T.Orange else T.Blue, { Size = px(250, 66), Position = UDim2.new(0.5, 154, 0, 304), TextSize = 27, Parent = w.body }, function() ctx.ui.auto = not ctx.ui.auto; if ctx.ui.auto then ctx.act("Hatch", e.id, 1) else ctx.redraw() end end)
 	return w

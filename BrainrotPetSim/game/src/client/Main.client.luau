@@ -75,11 +75,9 @@ Fuse.gui, Roam.gui, Tour.gui = topFull, topFull, topFull
 -- loading picture; studs and icons can be drawn from the very first frame
 task.spawn(Art.load)
 Kit.drawIcon, Kit.drawStuds = Art.draw, Art.studs
-Kit.drawScene = function(v: any, w: number)
-	task.spawn(function()
-		local c = Sky.scene(w)
-		if c then v.ImageContent = c end
-	end)
+Kit.drawScene = function(v: any)
+	local c = Sky.lamp()
+	if c then v.ImageContent = c end
 end
 task.spawn(Fx.preload)
 task.spawn(function()
@@ -185,7 +183,8 @@ end
 -- a prize: card in the middle, the picture jumps, square confetti flies out of it
 local prizeCard: any = nil
 -- taken: the card waits until the player claims it, then this is called; the coins fly a moment later
-local function reward(title: string, icon: string, msg: string, color: Color3, small: string?, taken: (() -> ())?)
+-- button: the card waits as well, with this word on its button
+local function reward(title: string, icon: string, msg: string, color: Color3, small: string?, taken: (() -> ())?, button: string?)
 	if prizeCard then prizeCard.root:Destroy() end
 	local r: any
 	local function shut()
@@ -196,7 +195,7 @@ local function reward(title: string, icon: string, msg: string, color: Color3, s
 		Fx.tween(r.scale, 0.2, { Scale = 0.01 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
 		task.delay(0.22, function() r.root:Destroy() end)
 	end
-	r = require(C.ui.Reward).build(title, icon, msg, color, small, if taken then "CLAIM" else nil)
+	r = require(C.ui.Reward).build(title, icon, msg, color, small, if taken then "CLAIM" else button)
 	prizeCard = r
 	r.scale = Kit.new("UIScale", { Scale = 0.1, Parent = r.card })
 	r.root.Parent = topFull
@@ -218,7 +217,7 @@ local function reward(title: string, icon: string, msg: string, color: Color3, s
 			task.wait()
 		end
 	end)
-	task.delay(if taken then 20 else 1.9, shut) -- nobody has to click
+	task.delay(if taken or button then 20 else 1.9, shut) -- nobody has to click
 end
 
 -- ---------- state ----------
@@ -301,6 +300,10 @@ local function refreshHud()
 	refreshCtx()
 	if not hud then
 		hud = Hud.build(ctx)
+		hud.card = function(uid: string): any -- the card of a pet in the open window
+			local c = win and win.w.cards and win.w.cards[uid]
+			return c and c.b
+		end
 		Gain.hud = hud
 		hud.root.Parent = hudFull
 		slide()
@@ -367,6 +370,34 @@ local function close()
 		if not win then dim.Visible = false end
 	end)
 end
+-- a window that is built again: the pictures of its pets need some frames to appear, so long the old one stays above it. No blink.
+-- Then the cards that have another place now glide there, the one that was put on or taken off above all others
+local cover: any = nil
+local function renew(old: any, new: any, w: any)
+	if cover then old:Destroy() else cover = old; old.ZIndex = 3; old.Interactable = false end
+	local mine = {}
+	if w.cards and w.old then
+		for uid, c in w.cards do
+			local o = w.old[uid]
+			if not o or o.pos == c.at then continue end
+			c.b.Position, c.b.ZIndex = o.pos, if o.eq ~= c.eq then 9 else 4
+			table.insert(mine, c)
+		end
+	end
+	task.spawn(function()
+		local t0, empty = os.clock(), true
+		while empty and os.clock() - t0 < 0.7 do -- a model that is still on its way
+			RunS.RenderStepped:Wait()
+			empty = false
+			for _, v in new:GetDescendants() do if v:IsA("ViewportFrame") and not v.CurrentCamera then empty = true break end end
+		end
+		for _ = 1, 4 do RunS.RenderStepped:Wait() end
+		if cover and (not win or win.root == new) then cover:Destroy(); cover = nil end
+		for _, c in mine do if c.b.Parent then Fx.tween(c.b, 0.42, { Position = c.at }, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut) end end
+		task.wait(0.45)
+		for _, c in mine do if c.b.Parent then c.b.ZIndex = 1 end end
+	end)
+end
 local build: (string, boolean) -> ()
 function build(name: string, animate: boolean)
 	if hatching and name == "Egg" and not animate then return end -- the pets of the window would blink and the new one would be seen before the film
@@ -380,11 +411,16 @@ function build(name: string, animate: boolean)
 	end
 	refreshCtx()
 	local keep: { [string]: Vector2 } = {}
+	local old: any, cards: any = nil, nil
 	if win then
 		for i, d in win.root:GetDescendants() do
 			if d:IsA("ScrollingFrame") then keep[tostring(#d:GetFullName())] = d.CanvasPosition end
 		end
-		win.root:Destroy()
+		if win.w.cards and win.name == name then
+			cards = {}
+			for uid, c in win.w.cards do cards[uid] = { pos = c.b.Position, eq = c.eq } end
+		end
+		if animate then win.root:Destroy() else old = win.root end
 	end
 	local w = Windows[name](ctx)
 	Rail.add(w, name, ctx, function(page) ctx.open(page) end)
@@ -395,6 +431,9 @@ function build(name: string, animate: boolean)
 	w.root.Parent = winFull
 	Kit.click(w.close, close)
 	win = { name = name, root = w.root, scale = scale, w = w }
+	w.root.ZIndex = 2;
+	(w :: any).old = cards
+	if old then renew(old, w.root, w) end
 	for _, d in w.root:GetDescendants() do
 		if d:IsA("ScrollingFrame") and keep[tostring(#d:GetFullName())] then d.CanvasPosition = keep[tostring(#d:GetFullName())] end
 	end
@@ -1459,12 +1498,64 @@ local function nearFoe(): Vector3?
 	local b = if Pets.target and Pets.target.foe then Pets.target else nearest(1000, true)
 	return if b then b.cf.Position + Vector3.new(0, (if b.foe then 12 else 8.5) * b.s + (if b == Pets.target then 3.5 else 0), 0) else nil
 end
+-- which button the player has to press now: ui/Spot makes everything else dark and lets two arrows hop to it
+local Spot = require(C.ui.Spot)
+local look = { card = 1, since = 0, shut = {}, last = nil } :: any -- the upgrade that is being shown, the windows he was already told to close
+local TELL = {
+	power = "PET POWER: your pets hit harder", luck = "EGG LUCK: rare pets hatch more often", magnet = "MAGNET: pick up coins from farther away",
+	slots = "PET SLOT: one more pet fights for you", storage = "STORAGE: room for 20 more pets",
+} :: { [string]: string }
+local SHUT = { foe = "Egg", power = "Daily", run = "Upgrades" } :: { [string]: string } -- the window the last step has left open
+local function lesson(): any
+	local def: any = Tutorial.Steps[Tutorial.step]
+	if not def or not s or not hud or locked or prizeCard or hatching or Hatch.busy or World.id ~= 1 then return nil end
+	local goal, rich = def.goal, s.coins >= L.upgradeCost("power", s.up.power or 0)
+	local gate = goal == "gate" and s.coins >= L.zonePrice(1, 2)
+	if win then
+		local r, name = win.root, win.name
+		if goal == "egg" and name == "Egg" and s.coins >= L.egg(ctx.ui.egg or "W1E1").price then
+			local b = r:FindFirstChild("Open", true)
+			return if b then { b = b, words = "Open the egg!", hold = 4 } else nil
+		elseif goal == "menu" and L.dailyReady(s, now()) and Rail.of(name) == "Rewards" then
+			if name == "Daily" then return { b = r:FindFirstChild("Claim", true), words = "Take your present!", hold = 4 } end
+			local b = r:FindFirstChild("TabDaily", true)
+			return if b then { b = b, words = "Daily present", hold = 4 } else nil
+		elseif goal == "power" and name == "Upgrades" then
+			local u = Config.Upgrades[look.card] -- first every upgrade is shown, then he buys one
+			if u then
+				if look.since == 0 then look.since = os.clock() end
+				local function on() look.card += 1; look.since = os.clock(); Fx.sound("tab") end
+				if os.clock() - look.since > 6 then on() end
+				return { b = r:FindFirstChild("Card" .. look.card, true) or r, words = (TELL[u.id] or u.name) .. "\nTAP TO GO ON   " .. look.card .. " / " .. #Config.Upgrades, any = on }
+			end
+			local c = r:FindFirstChild("Card1", true)
+			if rich and c then return { b = c:FindFirstChild("Buy"), words = "Buy Pet Power!", hold = 4 } end
+			return { b = r:FindFirstChild("Close"), words = "Beat enemies for more coins", hold = 1 }
+		elseif gate and name == "Zone" then
+			local b = r:FindFirstChild("Unlock", true)
+			return if b then { b = b, words = "Open the new zone!", hold = 4 } else nil
+		elseif SHUT[goal] == name and not look.shut[goal] then
+			look.last = goal
+			return { b = r:FindFirstChild("Close"), words = "Close the window", hold = 1 }
+		end
+		return nil
+	end
+	if look.last then look.shut[look.last], look.last = true, nil end
+	if Treadmill.running() then
+		local b = goal ~= "run" and hudFull:FindFirstChild("Off", true)
+		return if b then { b = b, words = "Step off when you have enough", dark = false, side = "right" } else nil
+	end
+	if goButton and goButton.Visible and inside and (goal == "egg" and inside.win == "Egg" or goal == "power" and inside.win == "Upgrades" and (rich or look.card == 1) or gate and inside.win == "Zone" and inside.zone == 2) then
+		return { b = goButton, words = if UIS.KeyboardEnabled and not Kit.touch then "Press E" else "Tap here", side = "right", pad = 24 }
+	end
+	if goal == "menu" and L.dailyReady(s, now()) then return { b = hud.root.Menu:FindFirstChild("Rewards"), words = "Your present is here!", side = "right" } end
+	return nil
+end
 local function tutorial(t: number, root: BasePart)
 	local step = Tutorial.step
 	local def: any = Tutorial.Steps[step]
 	if not def or not s or locked or World.id ~= 1 then
 		Tutorial.guide(t, root.Position, nil)
-		Tutorial.point = nil
 		if tutBox then tutBox.Visible = false end
 		return
 	end
@@ -1485,8 +1576,7 @@ local function tutorial(t: number, root: BasePart)
 		Tutorial.since = t
 	end
 	local goalAt: Vector3? = nil
-	Tutorial.point = nil
-	if win == nil then
+	if win == nil and not Spot.on and not Treadmill.running() then -- a dark screen with a bright button needs no other arrow
 		if def.goal == "coins" then
 			local b = Pets.target or nearest(1000)
 			if b then goalAt = b.cf.Position + Vector3.new(0, (if b.foe then 12 else 8.5) * b.s + (if b == Pets.target then 3.5 else 0), 0) end
@@ -1503,32 +1593,30 @@ local function tutorial(t: number, root: BasePart)
 			if b then goalAt = b.cf.Position + Vector3.new(0, (if b.foe then 12 else 8.5) * b.s + (if b == Pets.target then 3.5 else 0), 0) end
 		elseif def.goal == "gate" then
 			local g = World.gates[2]
-			if g and s.coins >= L.zonePrice(1, 2) then goalAt = g.cf.Position + Vector3.new(0, 14, 0) end
+			goalAt = if g and s.coins >= L.zonePrice(1, 2) then g.cf.Position + Vector3.new(0, 14, 0) else nearFoe()
 		elseif def.goal == "power" then
 			local at = spotOf("Upgrades")
 			goalAt = if s.coins >= L.upgradeCost("power", s.up.power or 0) then at and at + Vector3.new(0, 7, 0) else nearFoe()
 		elseif def.goal == "run" then
 			local near = math.huge
 			for _, x in World.toys do
-				local open_ = x.kind == "Treadmill" and s.unlocked[World.id .. "" .. Places.zone(World.data, x.cf.Position - Places.Offset[World.id])]
+				local z = Places.zone(World.data, x.cf.Position - Places.Offset[World.id]) -- 0: on the ring road, open for everybody
+				local open_ = x.kind == "Treadmill" and (z == 0 or s.unlocked[World.id .. "" .. z])
 				local d = if open_ then (x.cf.Position - root.Position).Magnitude else math.huge
-				if d < near then goalAt, near = (x.cf * CFrame.new(0, 7, 5)).Position, d end
+				if d < near then goalAt, near = (x.cf * CFrame.new(0, 15, 3)).Position, d end
 			end
-		elseif def.goal == "auto" and hud then
-			Tutorial.point = hud.auto
-		elseif def.goal == "menu" and hud then
-			Tutorial.point = hud.root.Menu:FindFirstChild("Rewards")
 		end
 	end
 	Tutorial.guide(t, root.Position - Vector3.new(0, FEET, 0), goalAt)
-	if def.done(s) or (def.soft and t - (Tutorial.since or t) > def.soft) then
+	if def.done(s) or (def.soft and win == nil and t - (Tutorial.since or t) > def.soft) then
 		Fx.sound("reveal", 1.3)
 		Tutorial.step += 1
 		task.spawn(function() Act:InvokeServer("Tutorial", step) end)
 		if not Tutorial.Steps[Tutorial.step] then
-			task.spawn(function()
-				while win or prizeCard do task.wait(0.2) end
-				note("You are ready! Beat enemies, get coins, open more eggs", true)
+			task.delay(0.9, function() -- the new zone is open: the tutorial ends here
+				if win and win.name == "Zone" then close() end
+				while win or prizeCard or locked do task.wait(0.2) end
+				reward("WELL DONE!", "Trophy", "A new zone is open!", Theme.Green, "Stronger enemies and a new egg wait for you", nil, "LET'S GO!")
 			end)
 		end
 	end
@@ -1556,13 +1644,13 @@ RunS.RenderStepped:Connect(function(dt: number)
 			o.pic.Position = o.at + px(0, math.sin(t * 2.3) * 4)
 		end
 	end
-	Tutorial.finger(t)
+	Spot.step(t, topFull, lesson())
 	local _, root, hum = character()
 	if World.id == 0 or not World.data then return end
 	table.clear(parts)
 	table.clear(frames)
 	local eye = workspace.CurrentCamera.CFrame.Position
-	Kit.stepShine(os.clock())
+	Kit.stepShine(t)
 	Pets.step(dt, t, parts, frames)
 	Stars.step(t, dt, parts, frames)
 	Pets.stepStands(dt, t, eye, parts, frames)
@@ -1712,10 +1800,11 @@ refreshHud()
 local old = (s.tutorial or 0) >= 1 and s.tutorial < #Tutorial.Steps and (s.unlocked["12"] or s.rebirths > 0) -- played before the later steps existed
 if old then task.spawn(function() Act:InvokeServer("Tutorial", #Tutorial.Steps) end) end
 Tutorial.step = if old or (s.tutorial or 0) >= #Tutorial.Steps then 0 else (s.tutorial or 0) + 1
--- the starter pack shows itself once, when the player has played a while and nothing else is going on
-if Config.StarterOffer > 0 then
+-- the starter pack shows itself once in a life: to a new player on the first visit, when he has played a while and nothing else is going on
+if Config.StarterOffer > 0 and fresh and not s.offered then
 	task.delay(Config.StarterOffer, function()
-		while locked or win or prizeCard or Hatch.busy or Treadmill.running() do task.wait(1) end
+		while locked or win or prizeCard or Hatch.busy or Treadmill.running() or Spot.on do task.wait(1) end
+		task.spawn(function() Act:InvokeServer("Offered") end)
 		if not s.passes.Starter then offered = os.clock(); open("Starter") end
 	end)
 end

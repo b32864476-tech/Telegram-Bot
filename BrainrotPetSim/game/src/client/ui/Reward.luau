@@ -17,7 +17,7 @@ function M.build(title: string, icon: string, msg: string, color: Color3, small:
 	local cell = Kit.block(T.Cell, { Name = "Cell", Size = px(190, 176), Position = px((wide - 190) / 2, 88 + more), ZIndex = 3, Parent = card })
 	local id = string.match(icon, "^pet_(%w+)")
 	local pet = id and L.pet(id)
-	if pet then Kit.scene(pet.world, 13).Parent = cell end
+	if pet then Kit.scene(13).Parent = cell end
 	local pic = Kit.icon(icon, { Name = "Pic", Size = px(156, 156), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 4, Parent = cell })
 	local what: string = string.gsub(string.gsub(string.gsub(msg, "^You got ", ""), "!$", ""), "%u?%l%l%l+", string.upper) -- 5Qi coins: only the word grows
 	Kit.text(what, Kit.fit(what, 38, wide - 60), { Name = "What", Size = px(wide, 50), Position = px(0, 274 + more), ZIndex = 3, Parent = card })

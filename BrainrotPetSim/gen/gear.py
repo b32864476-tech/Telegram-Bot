@@ -124,13 +124,12 @@ def magma():
     g.slab('Body@R',[root,(.0,.05),W,(.4,-.26)],.012,'#c81e0c')
     g.rod('Body@R',[(-.05,-.05,0),(.2,.26,0),(*W,0)],[.06,.05,.045],'#4a1612'); g.gem('Body@R',(.4,.4,0),(-.15,1,0),.26,.045,('#ffd24a','#ff9a1a'),4)
     for x,y in tips: g.rod('Body@R',[(*W,0),((W[0]+x)/2,(W[1]+y)/2+.04,0),(x,y,0)],[.036,.026,.008],'#5a1a14')
-    for (x,y),k in zip(tips,(.55,.55,.5,.5)): g.rod('Neon@R',[(W[0]+(x-W[0])*.12,W[1]+(y-W[1])*.12+.012,-.034),(W[0]+(x-W[0])*k,W[1]+(y-W[1])*k+.035,-.026)],[.012,.006],lin('#ffb020'),4)
     g.both(); g.save('Magma')
 def electric():
     g=G()
     def bolt(l,p,a,n,w,col,z,t):
         a=math.radians(a); P=[(0,-.35),(.42,-.5),(.36,-.12),(.72,-.3),(.66,-.02),(1,.05),(.52,.36),(.58,.08),(.2,.3),(.26,.12),(0,.35)]; P=[(p[0]+C(a)*x*n-S(a)*y*w,p[1]+S(a)*x*n+C(a)*y*w) for x,y in P]; g.slab(l,P,t,col,z,'#ff9d0a' if col=='#ffe22e' else None)
-    for p,a,n,w in(((.0,.04),84,.6,.17),((.08,.1),56,.95,.21),((.14,.08),28,1.02,.21),((.14,.02),0,.78,.18),((.08,-.04),-28,.5,.15)): bolt('Body@R',p,a,n,w,'#ffe22e',0,.03); bolt('Neon@R',(p[0]+.06*C(math.radians(a)),p[1]+.06*S(math.radians(a))),a,n*.78,w*.42,'#7fe4ff',0,.036)
+    for p,a,n,w in(((.0,.04),84,.6,.17),((.08,.1),56,.95,.21),((.14,.08),28,1.02,.21),((.14,.02),0,.78,.18),((.08,-.04),-28,.5,.15)): bolt('Body@R',p,a,n,w,'#ffe22e',0,.03); bolt('Neon@R',(p[0]+.06*C(math.radians(a)),p[1]+.06*S(math.radians(a))),a,n*.78,w*.42,'#7fe4ff',0,.05)
     g.both(); g.save('Electric')
 def galaxy():
     """a small spiral galaxy that turns above the head (limb H) and a ringed planet, a comet and a moon that travel around the body"""

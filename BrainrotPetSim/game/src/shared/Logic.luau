@@ -10,7 +10,7 @@ export type State = {
 	pets: { OwnedPet }, index: { [string]: boolean }, up: { [string]: number }, boosts: { [string]: number },
 	gifts: { [string]: boolean }, codes: { [string]: boolean }, settings: { [string]: any }, passes: { [string]: boolean },
 	daily: number, spin: number, spins: number, unlocked: { [string]: boolean }, joined: number, last: number, playtime: number,
-	receipts: { [string]: boolean }, eggs: number, tutorial: number,
+	receipts: { [string]: boolean }, eggs: number, tutorial: number, offered: boolean, -- offered: the starter pack has shown itself
 	streak: number, stats: { [string]: number }, quests: any, goals: { [string]: number }, book: number,
 	fuse: any, -- {} or { pets, start, ready }: what lies in the machine of the Fusion Lab
 }
@@ -57,7 +57,7 @@ function L.clock(sec: number): string
 end
 
 function L.new(now: number): State
-	return { coins = 100, gems = 10, speed = 0, rebirths = 0, world = 1, zone = 1, total = 0, donated = 0, pets = {}, fuse = {}, mill = {}, index = {}, up = {}, boosts = {}, gifts = {}, codes = {}, settings = { music = true, musicVol = 0.7, sfx = true, fast = false, others = true, auto = false, skip = false, speed = true }, passes = {}, daily = 0, spin = 0, spins = 0, unlocked = { ["11"] = true }, joined = now, last = now, playtime = 0, receipts = {}, given = {}, promise = {}, eggs = 0, tutorial = 0, streak = 0, stats = {}, quests = { day = 0, n = {}, got = {} }, goals = {}, book = 0 }
+	return { coins = 100, gems = 10, speed = 0, rebirths = 0, world = 1, zone = 1, total = 0, donated = 0, pets = {}, offered = false, fuse = {}, mill = {}, index = {}, up = {}, boosts = {}, gifts = {}, codes = {}, settings = { music = true, musicVol = 0.7, sfx = true, fast = false, others = true, auto = false, skip = false, speed = true }, passes = {}, daily = 0, spin = 0, spins = 0, unlocked = { ["11"] = true }, joined = now, last = now, playtime = 0, receipts = {}, given = {}, promise = {}, eggs = 0, tutorial = 0, streak = 0, stats = {}, quests = { day = 0, n = {}, got = {} }, goals = {}, book = 0 }
 end
 -- fills fields that old saves do not have yet
 function L.repair(s: any, now: number): State
@@ -414,7 +414,7 @@ function L.scale(s: State): number
 		local z = L.zone(tonumber(string.sub(k, 1, 1)) :: number, tonumber(string.sub(k, 2)) :: number)
 		if z then best = math.max(best, z.reward) end
 	end
-	return best
+	return best * Config.Ease.gift
 end
 
 -- ---------- reasons to come back ----------

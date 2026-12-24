@@ -31,7 +31,7 @@ local ULT: { [string]: { any } } = {
 	MammutoNucleuto = { "Sun", "ATOM CRUSH!", C(57, 230, 140), C(150, 255, 190), atom = true },
 	CapraInfernacapra = { "Geyser", "LAVA SOUP!", C(255, 106, 20) },
 	IenaMotosiena = { "Disc", "MEGA SAW!", C(255, 138, 42) },
-	GolemCatenolem = { "Chains", "HELL CHAINS!", C(255, 90, 20) },
+	GolemCatenolem = { "Chains", "LAVA CHAINS!", C(255, 90, 20) },
 	FeniceFiammice = { "Comet", "FIRE DIVE!", C(255, 120, 26), C(255, 210, 60) },
 	CerberoTrombonero = { "Trumpets", "TRUMPETS OF DOOM!", C(255, 60, 36), C(255, 180, 40) },
 	UnicornoGelatorno = { "Rainbow", "RAINBOW SMASH!", C(255, 120, 210) },

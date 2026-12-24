@@ -7,6 +7,10 @@ Kit.T = T
 -- set by the client: how to draw a flat icon, a pet or egg picture, and how to play sounds/animations (nil in the preview)
 Kit.drawIcon = nil :: ((ImageLabel) -> ())?
 Kit.drawPet = nil :: ((ViewportFrame, string) -> ())?
+-- a soft change of something on the screen (the same as Fx.tween, for the modules of the interface)
+function Kit.tween(o: Instance, t: number, props: any, style: Enum.EasingStyle?, dir: Enum.EasingDirection?)
+	game:GetService("TweenService"):Create(o, TweenInfo.new(t, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), props):Play()
+end
 Kit.press = nil :: ((GuiButton) -> ())?
 Kit.pop = nil :: ((GuiObject) -> ())?
 -- fingers instead of a mouse; phone = a small screen in the hand; low = so many units above the lower edge begin the stick and the jump button
@@ -70,43 +74,18 @@ function Kit.text(text: string, size: number, props: Props?): any
 	return l
 end
 
--- the outline does not meet in the middle of a wide hole (6, 8, 9, B), the map shines through it: ink lies under such holes, the outside stays as it is.
--- where the hole is: x in parts of the letter, y and height in parts of the text size, from the middle of the line
-local HOLE: { [string]: { number } } = {
-	["0"] = { 0.5, 0, 0.36 }, ["4"] = { 0.42, 0.03, 0.2 }, ["6"] = { 0.5, 0.1, 0.24 }, ["8"] = { 0.5, 0, 0.44 }, ["9"] = { 0.5, -0.1, 0.24 },
-	A = { 0.5, 0.02, 0.16 }, B = { 0.47, 0, 0.44 }, D = { 0.47, 0, 0.36 }, O = { 0.5, 0, 0.36 }, P = { 0.5, -0.12, 0.2 }, Q = { 0.5, 0, 0.32 },
-	a = { 0.48, 0.09, 0.18 }, d = { 0.46, 0.09, 0.18 }, o = { 0.5, 0.09, 0.18 }, p = { 0.54, 0.09, 0.18 },
-}
-local wide: { [string]: number } = {}
-local function width(face: Font, size: number, c: string): number
-	local key = face.Family .. size .. c
-	if not wide[key] then
-		local q = Instance.new("GetTextBoundsParams")
-		q.Text, q.Font, q.Size, q.Width = string.rep(c, 20), face, size, 10000 -- one letter alone is rounded up
-		local ok, v = pcall(function() return game:GetService("TextService"):GetTextBoundsAsync(q) end)
-		if not ok then return size * 0.6 end
-		wide[key] = v.X / 20
+-- the engine leaves see-through dots inside 0, 4, 6, 8, 9 however thick the outline is. Four dark copies of the word lie under it, moved by almost
+-- the thickness of the outline to each side: the holes are full and the outer edge stays exactly as smooth as the outline itself
+function Kit.plug(l: any, under: any) -- l begins at its left side, under: a frame behind it, as high and without a width (it would stretch the row)
+	local s = l:FindFirstChildOfClass("UIStroke")
+	local q = (s:GetAttribute("Base") or s.Thickness) * 0.9
+	local copies: { any } = {}
+	for _, d in { { q, 0 }, { -q, 0 }, { 0, q }, { 0, -q } } do
+		table.insert(copies, new("TextLabel", { Name = "Ink", BackgroundTransparency = 1, Size = UDim2.fromScale(0, 1), Position = UDim2.fromOffset(d[1], d[2]), Text = l.Text, TextSize = l.TextSize, FontFace = l.FontFace, TextColor3 = T.Ink, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = l.TextYAlignment, Parent = under }))
 	end
-	return wide[key]
-end
-function Kit.plug(l: any, under: any) -- l begins at its left side, under: a frame behind it, just as large
-	local round = 0
-	local function draw()
-		round += 1
-		local mine, t, size, x, spots = round, l.Text, l.TextSize, 0, {}
-		for c in t:gmatch(".") do
-			local w, o = width(l.FontFace, size, c), HOLE[c]
-			if o then table.insert(spots, { x + w * o[1], o[2] * size, o[3] * size }) end
-			x += w
-		end
-		if mine ~= round then return end -- the number has changed while the letters were measured
-		under:ClearAllChildren()
-		for _, o in spots do
-			new("Frame", { Name = "Ink", BackgroundColor3 = T.Ink, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size * 0.22, o[3]), Position = UDim2.new(0, o[1], 0.5, o[2]), Parent = under }, { Kit.corner(4) })
-		end
-	end
-	l:GetPropertyChangedSignal("Text"):Connect(draw)
-	task.spawn(draw)
+	l:GetPropertyChangedSignal("Text"):Connect(function()
+		for _, c in copies do c.Text = l.Text end
+	end)
 end
 
 -- letters in the colours of a mutation; a white light runs over them every five seconds.
@@ -138,13 +117,14 @@ function Kit.rare(label: any, rarity: string): any
 end
 local shineAt = 0
 function Kit.stepShine(t: number)
-	if t - shineAt < 0.045 then return end
-	shineAt = t
+	local all = t - shineAt > 0.1 or t < shineAt -- the light itself moves in every frame, only the resting words are looked at less often
+	if all then shineAt = t end
 	for i = #shining, 1, -1 do
 		local q = shining[i]
+		if not all and not q.ran and not (q.moving and (t + q.seed) % 5 < 0.75) then continue end
 		if not q.g.Parent or not q.g:FindFirstAncestorWhichIsA("LayerCollector") then
 			q.lost = (q.lost or 0) + 1
-			if q.lost > 60 then table.remove(shining, i) end -- its window or its pet is gone
+			if q.lost > 60 and all then table.remove(shining, i) end -- its window or its pet is gone
 			continue
 		end
 		q.lost = 0
@@ -177,13 +157,12 @@ function Kit.icon(name: string, props: Props?): any
 	return v
 end
 
--- the home world of a pet, behind its picture: fills the block it is put into. r: corner of the block
-Kit.drawScene = nil :: ((ImageLabel, number) -> ())?
-function Kit.scene(w: number, r: number, props: Props?): any
-	local v = new("ImageLabel", { Name = "Scene", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Crop, ZIndex = 1 }, { Kit.corner(r) })
+-- a clean soft light behind the picture of a pet, so that it is seen clearly: fills the block it is put into. r: corner of the block
+Kit.drawScene = nil :: ((ImageLabel) -> ())?
+function Kit.scene(r: number, props: Props?): any
+	local v = new("ImageLabel", { Name = "Scene", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Stretch, ZIndex = 1 }, { Kit.corner(r) })
 	for k, x in props or {} do v[k] = x end
-	v:SetAttribute("World", w)
-	if Kit.drawScene then Kit.drawScene(v, w) end
+	if Kit.drawScene then Kit.drawScene(v) end
 	return v
 end
 -- plate with the rarity: its two colours from the left to the right, a bright rim, a light runs over the rare ones

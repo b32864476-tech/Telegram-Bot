@@ -15,7 +15,7 @@ function M.clear()
 	grid, moving, walls = {}, {}, {}
 	M.count = 0
 end
--- big: hides the player when the camera stands behind it, so the camera stays in front of it (mountains, houses)
+-- big: hides the player when the camera stands behind it, so the camera stays in front of it (everything but thin poles)
 function M.wall(cf: CFrame, size: Vector3, big: boolean)
 	local h = size / 2 + Vector3.one * SKIN
 	local ex = math.abs(cf.XVector.X) * h.X + math.abs(cf.YVector.X) * h.Y + math.abs(cf.ZVector.X) * h.Z
