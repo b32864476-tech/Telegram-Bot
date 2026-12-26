@@ -68,7 +68,7 @@ function M.step(dt: number, t: number, eye: Vector3, hidden: boolean)
 		looked = t
 		table.clear(near)
 		local list = {}
-		local far, many = if Fx.low then 60 else 105, if Fx.low then 5 else 10
+		local far, many = if Fx.low then 60 else 115, if Fx.low then 7 else 16
 		for _, b in World.breaks do
 			if b.foe and not b.boss and b.alive and b.parts and not b.grow then
 				local d = (b.cf.Position - eye).Magnitude

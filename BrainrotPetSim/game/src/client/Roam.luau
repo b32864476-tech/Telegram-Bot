@@ -116,7 +116,7 @@ local function move(b: any, dt: number, clock: number, root: BasePart?)
 			r.n, r.stuck = n, 0
 			local rnd = Random.new(b.i * 7919 + n % 100000)
 			local a, far = rnd:NextNumber(0, 2 * math.pi), rnd:NextNumber(0.35, 1) * H.roam
-			r.dest = if rnd:NextNumber() < 0.12 then nil else b.home.Position + V(math.cos(a) * far, 0, math.sin(a) * far)
+			r.dest = if rnd:NextNumber() < 0.07 then nil else b.home.Position + V(math.cos(a) * far, 0, math.sin(a) * far)
 		end
 		goal = r.dest
 		if r.last then -- the player is gone: it looks after him for a moment
@@ -143,14 +143,30 @@ local function move(b: any, dt: number, clock: number, root: BasePart?)
 		end
 	end
 end
+local turn = 0
 function M.step(dt: number, eye: Vector3)
 	if not World.data or World.progress < 1 then return end
 	local root = body(me)
 	local clock = workspace:GetServerTimeNow()
-	local far = if Fx.low then 60 else 130
-	for _, b in World.breaks do
+	-- everybody who can be seen walks. Those far away are moved in every second or third picture only (b.lap: the time since the last one, Mob uses it too)
+	local near, far = if Fx.low then 60 else 130, if Fx.low then 170 else 330
+	World.rest(os.clock())
+	turn += 1
+	for i, b in World.breaks do
 		if not b.foe or b.boss then continue end
-		if b.alive and b.parts and not b.grow and not b.held and (b.hunt or (b.cf.Position - eye).Magnitude < far) then move(b, dt, clock, root) else b.prey, b.pace, b.face = nil, 0, nil end
+		b.lap = nil
+		if b.alive and b.parts and not b.grow and not b.held then
+			local d = if b.hunt then 0 else (b.cf.Position - eye).Magnitude
+			if d < far then
+				b.late = (b.late or 0) + dt
+				if d < near or (turn + i) % (if d < near * 1.7 then 2 else 3) == 0 then
+					b.lap, b.late = math.min(b.late, 0.1), 0
+					move(b, b.lap, clock, root)
+				end
+				continue
+			end
+		end
+		b.prey, b.pace, b.face, b.late = nil, 0, nil, nil
 	end
 end
 -- a blow of an enemy lands (from Mob): does it still reach me?

@@ -145,34 +145,60 @@ local function sign(kind: string, cf: CFrame, sc: Vector3, only: number?): (any,
 	return last, second
 end
 
--- the models of the enemies are built one by one while the player is already in the game: the nearest first
+-- the models of the enemies are built one by one while the player is already in the game: the nearest first. There are hundreds of them:
+-- only those around the player (and around the camera of a film) have a body, W.rest puts the others to sleep
 local late: { [any]: number } = {}
 local bringing = false
+local function reach(b: any, root: Vector3?): number
+	local d = (b.cf.Position - workspace.CurrentCamera.CFrame.Position).Magnitude
+	return if root then math.min(d, (b.cf.Position - root).Magnitude) else d
+end
+local function here(): Vector3?
+	local ch = game:GetService("Players").LocalPlayer.Character
+	local root = ch and ch:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return if root and root.Position.Y > -200 then root.Position else nil
+end
+local function sight(): number return if Fx.low then 190 else 340 end
 local function bring()
 	if bringing then return end
 	bringing = true
 	task.spawn(function()
 		while next(late) do
-			local ch = game:GetService("Players").LocalPlayer.Character
-			local root = ch and ch:FindFirstChild("HumanoidRootPart") :: BasePart?
-			local eye = if root and root.Position.Y > -200 then root.Position else workspace.CurrentCamera.CFrame.Position
+			local root = here()
 			local best: any, bd = nil, math.huge
 			for b in late do
 				if W.breaks[b.i] ~= b or not b.alive then late[b] = nil continue end
-				local d = (b.cf.Position - eye).Magnitude
+				local d = reach(b, root)
 				if d < bd then best, bd = b, d end
 			end
 			if not best then break end
+			if bd > sight() then task.wait(0.25) continue end
 			local tries = late[best]
 			late[best] = nil
 			local ok = Mesh.get("Props", if best.mut then best.model .. "#" .. best.mut else best.model)
 			if W.breaks[best.i] == best and best.alive and not best.parts then
 				if ok then W.breakable(best.i, true, bd > 110) elseif tries < 3 then late[best] = tries + 1; task.wait(1) end
 			end
-			task.wait(if bd < 160 then 0 else 0.05)
+			task.wait(if bd < 160 then 0 else 0.03)
 		end
 		bringing = false
 	end)
+end
+local rested = 0
+function W.rest(t: number) -- twice a second: who is far away loses his body until somebody comes near again
+	if t - rested < 0.5 then return end
+	rested = t
+	local root, far = here(), sight() + 50
+	for _, b in W.breaks do
+		if b.foe and not b.boss and b.alive and b.parts and not b.grow and not b.held and not b.hunt and t - (b.fight or 0) > 4 and reach(b, root) > far then
+			for _, p in b.parts do p:Destroy() end
+			b.parts, b.fullOf, b.full, b.mob = nil, nil, nil, nil
+			if b.aura then b.aura:Destroy(); b.aura = nil end
+			if b.wall then b.wall.CanCollide = false end
+			late[b] = 0
+			bring()
+		end
+	end
 end
 function W.breakable(i: number, alive: boolean, quick: boolean?)
 	local b = W.breaks[i]
@@ -183,7 +209,7 @@ function W.breakable(i: number, alive: boolean, quick: boolean?)
 	if alive then
 		b.hp = 1
 		local look = if b.foe and not b.boss then Mut.get(b.mut) else nil
-		if Foes.Home[b.model] and not Mesh.has("Props", if look then b.model .. "#" .. look.id else b.model) then
+		if b.foe and not b.boss and not b.parts and (reach(b, here()) > sight() or Foes.Home[b.model] and not Mesh.has("Props", if look then b.model .. "#" .. look.id else b.model)) then
 			late[b] = 0
 			bring()
 			return

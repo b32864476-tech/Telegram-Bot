@@ -618,10 +618,9 @@ local function put(b: any, items: { any }, root: CFrame, limb: { [string]: CFram
 end
 M.pose, M.put = pose, put
 function M.step(dt: number, t: number, eye: Vector3, parts: { BasePart }, frames: { CFrame })
-	local far = if Fx.low then 60 else 150
 	for _, b in World.breaks do
-		if b.foe and b.parts and b.items and not b.grow and not b.held and (b.cf.Position - eye).Magnitude < (if b.boss then 420 else far) then
-			local root, limb = pose(b, dt, t)
+		if b.foe and b.parts and b.items and not b.grow and not b.held and (b.lap or b.boss and (b.cf.Position - eye).Magnitude < 420) then -- b.lap: see Roam.step
+			local root, limb = pose(b, b.lap or dt, t)
 			local k: any = 1
 			local act_ = b.foe.act
 			if string.find("hop ghost shroom thing snake snail fish", act_) then -- soft bodies: flat and wide or thin and tall

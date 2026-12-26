@@ -26,8 +26,8 @@ return {
 	Breakables = { Coins = { hp = 1, reward = 1, respawn = 6 }, Crate = { hp = 3, reward = 3.3, respawn = 9 }, PiggyBank = { hp = 8, reward = 9.5, respawn = 14 }, Chest = { hp = 25, reward = 32, respawn = 45 }, ChestSecret = { hp = 60, reward = 90, respawn = 120 }, Boss = { hp = 300, reward = 500, respawn = 420 } } :: { [string]: { hp: number, reward: number, respawn: number } },
 	-- ordinary enemies walk (studs per second) up to `roam` studs around their place. Now and then one hunts a player within `see` studs: chance every half second, for `time` seconds,
 	-- never faster than the player; `rest`: quiet seconds afterwards. A blow takes `damage` of 100 HP, who is beaten loses the part `lose` of his coins.
-	-- Nobody is hunted before he has beaten `after` enemies. heal: HP per half second when `calm` seconds passed without a blow
-	Hunt = { walk = 7.5, run = 21, roam = 24, back = 9, see = 38, leash = 88, chance = 0.2, time = 14, rest = { 8, 18 }, damage = 14, lose = 0.05, after = 3, heal = 4, calm = 5 },
+	-- After `bites` blows it leaves him alone. Nobody is hunted before he has beaten `after` enemies. heal: HP per half second when `calm` seconds passed without a blow
+	Hunt = { walk = 9, run = 21, roam = 32, back = 9, see = 38, leash = 88, chance = 0.2, time = 14, bites = 5, rest = { 10, 20 }, damage = 14, lose = 0.05, after = 3, heal = 4, calm = 5 },
 	-- a boss visits every world with players in it: first after so many seconds, then every so many; it leaves when nobody fights it any more.
 	-- the whole loot goes to the player who did the most damage. secret, mythic: chance of its pet
 	Boss = { first = 600, every = 1800, stay = 300, hits = 300, secret = 0.12, mythic = 0.02, gems = 30, size = 2.4 },

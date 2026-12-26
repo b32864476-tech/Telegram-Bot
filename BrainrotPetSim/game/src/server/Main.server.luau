@@ -46,7 +46,7 @@ local rng = Random.new()
 local now = os.time
 
 -- ---------- breakables ----------
-type B = { hp: number, max: number, kind: string, zone: number, pos: Vector3, by: { [Player]: number }, back: number, hunt: Player?, till: number?, bit: number?, crew: { [number]: boolean }?, size: number?, mut: string?, over: number? }
+type B = { hp: number, max: number, kind: string, zone: number, pos: Vector3, by: { [Player]: number }, back: number, hunt: Player?, till: number?, bit: number?, bites: number?, crew: { [number]: boolean }?, size: number?, mut: string?, over: number? }
 local breaks: { { B } } = {}
 -- an enemy comes back, now and then in the colours of a mutation: tougher and worth more
 local function wake(w: number, b: B)
@@ -457,7 +457,7 @@ local function hunting()
 		end
 		if #near > 0 then
 			local i = near[rng:NextInteger(1, #near)]
-			breaks[w][i].hunt, breaks[w][i].till = p, t + H.time
+			breaks[w][i].hunt, breaks[w][i].till, breaks[w][i].bites = p, t + H.time, 0
 			inWorld(w, "Hunt", i, p)
 		end
 	end
@@ -467,10 +467,11 @@ function Hunt.bite(p: Player, d: P, i: any): boolean
 	local t, r = os.clock(), root(p)
 	local h = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
 	if not b or b.hunt ~= p or b.back > 0 or t - (b.bit or -99) < 0.6 or not r or not h or h.Health <= 0 then return false end
-	b.bit, d.hurt = t, t
+	b.bit, d.hurt, b.bites = t, t, (b.bites or 0) + 1
 	d.bitten = h.Health <= Config.Hunt.damage
 	Push:FireClient(p, "Health", math.max(h.Health - Config.Hunt.damage, 0) / h.MaxHealth, true)
 	h.Health = math.max(h.Health - Config.Hunt.damage, 0)
+	if (b.bites or 0) >= Config.Hunt.bites then release(d.s.world, i, b) end -- enough: nobody is beaten by a single hunt
 	return true
 end
 
@@ -484,11 +485,11 @@ local function leader(w: number, b: B): Player?
 	end
 	return best
 end
--- the more players in a world, the sooner everything comes back: with 16 of them twice as fast
+-- the more players in a world, the sooner everything comes back: with 16 of them three times as fast
 local function crowd(w: number): number
 	local n = 0
 	for _, d in all do if d.s.world == w then n += 1 end end
-	return 1 + math.max(n - 1, 0) / 15
+	return 1 + math.max(n - 1, 0) / 7.5
 end
 local function reward(w: number, i: number, b: B)
 	local sum = 0

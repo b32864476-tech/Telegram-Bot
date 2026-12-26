@@ -1,8 +1,8 @@
 """Enough places for the enemies: every zone gets at least NEED of them (15 new kinds and 2 old ones), on free level ground. Run after themes.py; safe to run again"""
-import json,math,numpy as np
-NEED=18
+import json,math,sys,numpy as np
+NEED=220
 C=lambda a:math.cos(math.radians(a)); S=lambda a:math.sin(math.radians(a))
-for w in range(1,6):
+for w in map(int,sys.argv[1:] or range(1,6)):   # herd.py 1 & herd.py 2 & ...: every world by itself
     f=f'../game/data/World{w}.json'; W=json.load(open(f)); n0=lambda k:k.startswith(('Flower','Lily'))
     P=np.array([(p[1],p[3],3.5*max(p[5],p[7]) if len(p)>7 else 4) for p in W['props'] if not n0(W['kinds'][p[0]-1])]); E=np.array([(e[1],e[3]) for e in W['eggs']]+[(e[2],e[4]) for e in W['eggs']]); sp=W['spawn']
     T=np.concatenate([np.array(q[3]).reshape(-1,3,2) for q in W['floors']]); H=np.concatenate([[q[1]]*(len(q[3])//6) for q in W['floors']]); Z=np.concatenate([[q[0]]*(len(q[3])//6) for q in W['floors']])
@@ -21,9 +21,11 @@ for w in range(1,6):
                 if any((lambda g:g is None or abs(g[0]-h[0])>.4)(at(x+C(a)*q,y+S(a)*q)) for a in range(0,360,45) for q in(7,14)): continue
                 c.append((x,h[0],y))
         got=[(b[1],b[3]) for b in have]; new=0
-        while len(got)<NEED and c:   # the place that is farthest from all the others
-            x,h,y=max(c,key=lambda q:min(math.hypot(q[0]-g[0],q[2]-g[1]) for g in got))
-            if min(math.hypot(x-g[0],y-g[1]) for g in got)<17: break
+        c=np.array(c); far=np.min([np.hypot(c[:,0]-g[0],c[:,2]-g[1]) for g in got],0)
+        while len(got)<NEED:   # the place that is farthest from all the others
+            i=int(far.argmax()); x,h,y=map(float,c[i])
+            if far[i]<17: break
+            far=np.minimum(far,np.hypot(c[:,0]-x,c[:,2]-y))
             W['br'].append(['PiggyBank',round(float(x),2),round(float(h),2),round(float(y),2),int((x*7+y*3)%360),z,round(float(size),3)]); got.append((x,y)); new+=1
         print('world',w,'zone',z,len(have),'+',new,'=',len(got),'free',len(c))
     json.dump(W,open(f,'w'),separators=(',',':'))
